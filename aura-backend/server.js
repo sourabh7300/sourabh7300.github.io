@@ -3847,6 +3847,50 @@ app.post(["/api/passive-vision", "/v1/passive-vision"], async (req, res) => {
   }
 });
 
+/* ============ QUANTUM LANE — POST /api/quantum ============
+   The app compiles a quantum question into a circuit in the page, then asks this
+   route to refine it: an AI compiler turns free-form wording into a spec, the
+   server executes it on a statevector and the measured distribution is explained
+   in the active persona. Without the route the page silently fell back to its
+   local engine only (the live backend answered 404/403), so this closes the lane.
+   The maths lives in quantum.js and is covered by quantum.test.js. */
+const quantumLane = require("./quantum");
+const quantumHits = new Map(); /* ip → { n, win } */
+const QUANTUM_RATE_MAX = parseInt(process.env.QUANTUM_RATE_MAX || "12", 10);
+function quantumRateOk(ip) {
+  if (!QUANTUM_RATE_MAX) return true;
+  const now = Date.now();
+  const rec = quantumHits.get(ip) || { n: 0, win: now };
+  if (now - rec.win > 60_000) { rec.n = 0; rec.win = now; }
+  rec.n++;
+  quantumHits.set(ip, rec);
+  if (quantumHits.size > 5000) quantumHits.clear();
+  return rec.n <= QUANTUM_RATE_MAX;
+}
+app.post("/api/quantum", async (req, res) => {
+  const body = req.body || {};
+  const prompt = String(body.prompt || "").trim().slice(0, 300);
+  if (!prompt) return res.status(400).json({ error: "prompt_required", message: "send { prompt, shots?, persona? }" });
+  if (!quantumRateOk(req.ip || "unknown")) {
+    return res.status(429).json({ error: "rate_limited", message: "at most " + QUANTUM_RATE_MAX + " quantum runs a minute — try again shortly" });
+  }
+  const shots = Math.max(1, Math.min(quantumLane.MAX_SHOTS, parseInt(body.shots, 10) || quantumLane.DEFAULT_SHOTS));
+  const persona = String(body.persona || "aura").toLowerCase() === "zeus" ? "zeus" : "aura";
+  try {
+    const out = await quantumLane.run(prompt, {
+      shots,
+      persona,
+      /* Gemini answers in a second or two; the Groq rotation is the net when it is down */
+      compile: async (messages, maxTok) => (await geminiChat(messages, maxTok, 0.1, req)) || (await llm1(messages, maxTok, req)),
+      analyse: async (messages, maxTok) => (await geminiText(messages, maxTok)) || (await llm1(messages, maxTok, req))
+    });
+    res.setHeader("Cache-Control", "no-store");
+    res.json(out);
+  } catch (e) {
+    res.status(500).json({ error: "simulation_failed", message: String((e && e.message) || e) });
+  }
+});
+
 app.post("/v1/chat/completions", async (req, res) => {
   const body = req.body || {};
   let messages = body.messages;
