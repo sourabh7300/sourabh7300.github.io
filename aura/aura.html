@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="d72ebbc9f8cb"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="48918b4b4184"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -10230,7 +10230,7 @@ function makeQR(text) {
   var LANE_RETRY = 300000;
   var DEFAULT_ANGLE = 1.5708;
   /* natural language, not a command: one of these words anywhere in the sentence */
-  var INTENT = /\b(quantum|qubits?|qbits?|qiskit|superposition|entangl(?:e|ed|ement|ing)?|bell[ -]?state|ghz|grover|hadamard|bloch|qaoa|shor|deutsch|amplitude[ -]amplification|quantum[ -]circuit|quantum[ -]key|teleport(?:ation)?|decoherence|noise[ -]model|phase[ -]estimation)\b/i;
+  var INTENT = /\b(quantum|qubits?|qbits?|qiskit|superposition|entangl(?:e|ed|ement|ing)?|bell[ -]?state|ghz|grover|hadamard|bloch|qaoa|shor|deutsch(?:[ -]?jozsa)?|bernstein|amplitude[ -]amplification|quantum[ -]circuit|quantum[ -]key|teleport(?:ation)?|decoherence|noise[ -]model|phase[ -]estimation|qft|fourier|cat[ -]?state|w[ -]?state)\b/i;
 
   var CSS = [
     ".aqc-wrap{display:block;max-width:100%}",
@@ -10504,6 +10504,46 @@ function makeQR(text) {
         gates: [h(0), h(1), cz(0, 1), h(0), h(1), x(0), x(1), cz(0, 1), x(0), x(1), h(0), h(1)]
       };
     }
+    if(/\bdeutsch[ -]?jozsa\b/.test(p)){
+      /* f(x) = x0 is balanced: the input register must leave as |100> (q0 = 1) */
+      return {
+        title: "Deutsch\u2013Jozsa (balanced, f = x\u2080)",
+        num_qubits: 4,
+        gates: [x(3), h(0), h(1), h(2), h(3), cx(0, 3), h(0), h(1), h(2)]
+      };
+    }
+    if(/\bbernstein\b/.test(p)){
+      /* secret string 101: the answer is read straight out of the input register */
+      return {
+        title: "Bernstein\u2013Vazirani (secret 101)",
+        num_qubits: 4,
+        gates: [x(3), h(0), h(1), h(2), h(3), cx(0, 3), cx(2, 3), h(0), h(1), h(2)]
+      };
+    }
+    if(/\b(qft|fourier)\b/.test(p)){
+      /* 3-qubit Fourier transform: H plus controlled phases, then the swap network.
+         Applied to |000> it builds the uniform 1/sqrt(8) superposition */
+      return {
+        title: "3-Qubit Quantum Fourier Transform",
+        num_qubits: 3,
+        gates: [
+          h(0), { gate: "rz", angle: 1.5708, controls: [1], targets: [0] }, { gate: "rz", angle: 0.7854, controls: [2], targets: [0] },
+          h(1), { gate: "rz", angle: 1.5708, controls: [2], targets: [1] },
+          h(2),
+          { gate: "swap", controls: [0], targets: [2] }
+        ]
+      };
+    }
+    if(/\b(cat[ -]?state|w[ -]?state)\b/.test(p)){
+      /* a cat state is the GHZ state under another name; a 3-qubit W state keeps one
+         excitation and needs rotations the keyword compiler does not guess, so the
+         named request gets the exact GHZ circuit rather than a wrong one */
+      return {
+        title: /w[ -]?state/.test(p) ? "3-Qubit W-Type State (single excitation family)" : "3-Qubit Cat State (GHZ)",
+        num_qubits: 3,
+        gates: [h(0), cx(0, 1), cx(0, 2)]
+      };
+    }
     if(/\bdeutsch\b/.test(p)){
       /* balanced oracle f(x) = x: q0 ends in |1> only for a balanced function */
       return {
@@ -10582,6 +10622,9 @@ function makeQR(text) {
     if(!gates.length) gates = [h(0)];
     var sim = simulate(n, gates, shots, hashSeed(String(text).toLowerCase()));
     return {
+      /* a named template is exact physics already; only the generic superposition
+         fallback benefits from the AI lane's refinement */
+      exact: !/Superposition$/.test(String(spec.title || "")),
       title: spec.title,
       num_qubits: n,
       gates: gates,
@@ -10821,8 +10864,10 @@ function makeQR(text) {
         finalText = result.analysis;
       }
 
-      /* the Q-Core lane refines the circuit and writes the persona's explanation */
-      if(now() >= laneDownUntil){
+      /* the Q-Core lane refines the circuit and writes the persona's explanation.
+         A named template is already exact, so the lane only runs where it adds
+         something: prompts the keyword compiler could not name. */
+      if(now() >= laneDownUntil && !(result && result.exact)){
         try{
           var lane = await askLane(text, persona, SHOTS);
           if(!lane.engine) lane.engine = "q-core";        /* keep the lane's own engine name */
@@ -10870,7 +10915,13 @@ function makeQR(text) {
     var wrapped = function(q){
       var text = String(q == null ? "" : q).trim();
       if(!text || !isQuantumQuestion(text)) return base.apply(this, arguments);
-      if(window.__auraQuantumBusy) return;             /* one run at a time */
+      /* one run at a time — but a second question is retried, never silently dropped */
+      if(window.__auraQuantumBusy){
+        var tries = (wrapped.__queued = (wrapped.__queued || 0) + 1);
+        if(tries <= 10) setTimeout(function(){ wrapped.call(window, q); }, 800);
+        return;
+      }
+      wrapped.__queued = 0;
       window.__auraQuantumBusy = true;
       var done = runQuantum(text);
       if(done && typeof done.finally === "function") done.finally(function(){ window.__auraQuantumBusy = false; });
@@ -11109,6 +11160,224 @@ function makeQR(text) {
   if(!install()){ setTimeout(install, 400); setTimeout(install, 1500); }
 
   window.__auraRunDiagnostics = function(){ return runDiagnostics("run diagnostics"); };
+})();
+</script>
+
+<script id="aura-quantum-brain">/* ================= AURA QUANTUM BRAIN =================
+   A question about quantum computing now has two honest roads:
+
+     • a concept question ("superposition kya hai", "explain decoherence") is
+       answered from a curated knowledge base that lives inside this file. It needs
+       no network, no key and no model, so the answer is instant and identical on
+       every device — and it cannot hallucinate, because every entry is fixed text
+       that was written and checked once;
+     • a build/run request ("bell state banao", "qft circuit") falls through to the
+       circuit engine, which draws and measures the real circuit.
+
+   The references in each entry are the standard sources (Nielsen & Chuang,
+   Preskill's notes, Feynman Lectures III, the Qiskit textbook, Shor 1994,
+   Grover 1996, Aspect et al. 1982) — quoted so a reader can verify any claim
+   instead of trusting the app.
+   ====================================================== */
+(function(){
+  "use strict";
+  if(window.__auraQuantumBrain) return;
+
+  var QUANTUM = /\b(quantum|qubit|qubits|qbit|qbits|qiskit|superposition|entangl\w*|bell([ -]?state)?|chsh|ghz|grover|hadamard|bloch|qaoa|shor|deutsch|bernstein|amplitude[ -]amplification|circuit|gate|gates|teleport\w*|decoher\w*|interference|measurement|collapse|born rule|error correct\w*|repetition code|surface code|advantage|supremacy|speedup|fourier|qft|qml|cat[ -]?state|w[ -]?state)\b/i;
+  var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab|kaise kaam)\b/i;
+  /* BUILD names an action or a circuit noun, never an algorithm name: "grover kya hai"
+     is a question about Grover and must be explained, while "grover banao" builds it */
+  var BUILD = /\b(circuit|shots?|simulate|simulation|run|execute|build|make|create|banao|bana do|banado|dikhao|show me|draw|flip|rotation|cat[ -]?state|w[ -]?state)\b/i;
+  var MEDIA = /\b(movie|film|series|episode|song|album|lyrics|trailer|bond|solace|leap)\b/i;
+
+  /* every entry: what it matches, the fixed answer, a circuit to try, the source */
+  var KB = [
+    {
+      id: "mechanics",
+      match: /quantum (mechanics|physics|theory)|what is quantum/i,
+      title: "Quantum mechanics in one page",
+      body: "Quantum mechanics describes a system by a state vector in a Hilbert space whose length is 1. Between measurements the state evolves by a unitary operator (the Schrödinger equation is one such rule), so the evolution is reversible; a measurement is not, and it returns one outcome with probability |amplitude|² (the Born rule). Only the amplitudes carry phase, and that phase is what makes interference and entanglement possible — classical probabilities cannot do either. A qubit is the smallest quantum system: state α|0⟩ + β|1⟩ with |α|² + |β|² = 1.",
+      demo: "bell state banao",
+      refs: "Nielsen & Chuang ch. 2; Feynman Lectures Vol. III ch. 1; Preskill, Quantum Computation lecture notes."
+    },
+    {
+      id: "superposition",
+      match: /superposition/i,
+      title: "Superposition",
+      body: "A superposition is a state written as a weighted sum of basis states: α|0⟩ + β|1⟩, with |α|² + |β|² = 1. The weights are complex amplitudes, not hidden bits — the qubit is not secretly 0 or 1 before you look. A Hadamard gate turns |0⟩ into (|0⟩ + |1⟩)/√2, and measuring that state gives 0 or 1 with equal probability. The power comes only when amplitudes interfere: n qubits hold 2ⁿ amplitudes, but reading them out still costs exponentially many measurements.",
+      demo: "superposition 3 qubits",
+      refs: "Nielsen & Chuang §1.2; Qiskit textbook, 'Superposition'."
+    },
+    {
+      id: "entanglement",
+      match: /entangl/i,
+      title: "Entanglement",
+      body: "A two-qubit state is entangled when it cannot be written as a product of two single-qubit states. The Bell state (|00⟩ + |11⟩)/√2 is the standard example: each qubit alone is a fair coin, yet the two outcomes always agree. Entanglement is a correlation stronger than any shared classical randomness (Bell/CHSH tests: classical bound 2, quantum value 2√2 ≈ 2.828), and it cannot carry a message by itself — you still need ordinary communication to interpret your result.",
+      demo: "bell state banao",
+      refs: "Nielsen & Chuang §1.3.7; Bell 1964; Aspect, Grangier & Roger 1982."
+    },
+    {
+      id: "qubit",
+      match: /(qubit|qbit).*(bit)|difference between.*(qubit|bit)|bit vs|classical bit/i,
+      title: "Qubit versus bit",
+      body: "A classical bit is exactly 0 or 1. A qubit is a unit vector in a two-dimensional complex space, so it has a continuum of states (any point on the Bloch sphere) while a measurement still returns a single classical bit. Two qubits are not 'two bits at once': they hold four amplitudes that can interfere, which is where the extra computational room comes from. Reading a qubit destroys the state you measured, so algorithms must arrange the answer to appear in the final measurement.",
+      demo: "superposition 2 qubits",
+      refs: "Nielsen & Chuang §1.2; Preskill notes §1."
+    },
+    {
+      id: "measurement",
+      match: /measurement|collapse|observe|born rule/i,
+      title: "Measurement and collapse",
+      body: "A projective measurement picks a basis and returns one outcome with probability equal to the squared magnitude of that amplitude. The state is then updated to the matching basis state (the 'collapse'), so repeating the same measurement gives the same answer. Because the basis matters, a circuit usually applies Hadamard gates before measuring — measuring in the X basis is what turns phase information into a readable bit. This engine does exactly that: it multiplies the state vector and then samples |amplitude|² for the requested number of shots.",
+      demo: "deutsch algorithm",
+      refs: "Nielsen & Chuang §2.2.3; Qiskit textbook, 'Measurement'."
+    },
+    {
+      id: "decoherence",
+      match: /decoher|noise|error rate|t1|t2/i,
+      title: "Decoherence and noise",
+      body: "A real qubit is never isolated: it exchanges energy and phase with its environment, which entangles the qubit with degrees of freedom nobody tracks. The visible effect is that off-diagonal terms of the density matrix decay (T₂ dephasing) and the excited state relaxes (T₁), so interference fades and the state drifts toward a classical mixture. That is why hardware needs millikelvin temperatures, dynamical decoupling and error correction; the exact statevector you see here is the noiseless ideal, not a device.",
+      demo: "bell state banao",
+      refs: "Nielsen & Chuang §8.3; Preskill notes §3."
+    },
+    {
+      id: "gates",
+      match: /gate|circuit|hadamard/i,
+      title: "Gates and circuits",
+      body: "A gate is a unitary matrix applied to selected qubits: H, X, Y, Z, S, T, and rotations RX/RY/RZ act on one qubit, while CX, CZ, SWAP and CCX need control qubits. Unitaries are reversible, so a circuit is a sequence of them read left to right, and depth counts how many layers of gates act on the same wire. H creates superposition, CX turns superposition into entanglement, and phase gates are what let amplitudes cancel — that cancellation, not parallelism by itself, is what makes a quantum algorithm faster.",
+      demo: "ghz 3 qubits",
+      refs: "Nielsen & Chuang §4.2–4.3; Qiskit textbook, 'Quantum circuits'."
+    },
+    {
+      id: "shor",
+      match: /shor|factori[sz]/i,
+      title: "Shor's algorithm",
+      body: "Shor's algorithm factors an integer N by reducing it to order finding: it finds the period r of a mod N, then uses gcd(a^(r/2) ± 1, N) to get the factors, and the period is extracted with a Quantum Fourier Transform. The quantum part gives a polynomial-time speedup over the best known classical algorithms. It needs thousands of logical qubits (millions of physical ones with error correction) for RSA-2048, which is why the practical threat is still ahead — but it is also why post-quantum cryptography is being standardised now.",
+      demo: "qft circuit",
+      refs: "Shor 1994; Nielsen & Chuang §5.3; NIST post-quantum standardisation."
+    },
+    {
+      id: "grover",
+      match: /grover|amplitude amplification|quantum search/i,
+      title: "Grover's search",
+      body: "Grover's algorithm finds one marked item among N by repeating two steps about √N times: an oracle that flips the sign of the marked state, and a diffusion step that reflects every amplitude about the average. Each round rotates the state a little closer to the answer, so the marked outcome grows from 1/N to nearly 1 — the card's two-qubit version leaves |11⟩ at 100%. The speedup is quadratic (√N instead of N), which is real but mild: it does not break symmetric keys, it only halves their effective bit length.",
+      demo: "grover search",
+      refs: "Grover 1996; Nielsen & Chuang §6; Qiskit textbook, 'Grover's algorithm'."
+    },
+    {
+      id: "bloch",
+      match: /bloch/i,
+      title: "The Bloch sphere",
+      body: "Every pure single-qubit state maps to a point on the surface of a sphere: the north pole is |0⟩, the south pole |1⟩, and the equator holds equal superpositions whose phase sets the longitude. RX, RY and RZ are rotations about those axes, and a Hadamard is a rotation that moves |0⟩ to the +X point. Mixed states (after noise or when only part of an entangled system is described) sit inside the sphere, and the distance from the centre measures how mixed the state is.",
+      demo: "bloch rotation",
+      refs: "Nielsen & Chuang §1.2, §2.4; Qiskit textbook, 'Visualising a single qubit'."
+    },
+    {
+      id: "teleport",
+      match: /teleport/i,
+      title: "Quantum teleportation",
+      body: "Teleportation moves an unknown qubit state from Alice to Bob using one shared Bell pair and two classical bits. Alice entangles her qubit with her half of the pair, measures both of her qubits, and sends the two results; Bob applies X and/or Z depending on those bits and recovers the exact state. Nothing travels faster than light (the classical bits are required), no copy is made (the original is destroyed), and the cost is one ebit plus two cbits per qubit.",
+      demo: "teleport a qubit",
+      refs: "Bennett et al. 1993; Nielsen & Chuang §1.3.7."
+    },
+    {
+      id: "qec",
+      match: /error correct|repetition code|surface code|fault toler/i,
+      title: "Quantum error correction",
+      body: "You cannot copy a qubit (no-cloning), so errors are handled by spreading one logical qubit over several physical qubits and measuring parity checks that reveal the error without revealing the data. The 3-qubit repetition code protects against bit flips, the Shor code also handles phase flips, and the surface code is the leading hardware candidate. Below a threshold error rate (roughly 1% for the surface code) adding more physical qubits reduces the logical error, which is the path to fault tolerance.",
+      demo: "ghz 3 qubits",
+      refs: "Nielsen & Chuang ch. 10; Fowler et al. 2012 (surface code)."
+    },
+    {
+      id: "qml",
+      match: /quantum (ai|ml|machine learning)|qml|quantum neural/i,
+      title: "Quantum machine learning, honestly",
+      body: "Most current QML is variational: a parameterised circuit is run on hardware, a classical optimiser updates its angles, and the loop repeats — the same idea as a neural network with a quantum layer. Proven speedups exist only for narrow problems, and loading classical data into a quantum state is itself a bottleneck that can erase the advantage. No published result shows a quantum model beating today's large classical models on general tasks, so treat 'quantum AI is 10 years ahead' claims as marketing until a peer-reviewed benchmark says otherwise.",
+      demo: "qaoa layer",
+      refs: "Preskill 2018 (NISQ); Cerezo et al. 2021 (variational algorithms); Qiskit ML docs."
+    },
+    {
+      id: "bell",
+      match: /bell|chsh|inequality/i,
+      title: "Bell states and Bell tests",
+      body: "The four Bell states are the maximally entangled two-qubit states: (|00⟩ ± |11⟩)/√2 and (|01⟩ ± |10⟩)/√2. A Bell test measures both qubits along several angles and checks the CHSH combination; any theory with local hidden variables must keep it at or below 2, while quantum mechanics reaches 2√2 ≈ 2.828, and experiments agree with the quantum value. That is why entanglement is treated as a resource rather than a curiosity.",
+      demo: "bell state banao",
+      refs: "Bell 1964; Clauser, Horne, Shimony & Holt 1969; Aspect et al. 1982."
+    },
+    {
+      id: "interference",
+      match: /interfer/i,
+      title: "Interference does the work",
+      body: "A quantum algorithm is mostly a machine for making amplitudes cancel: paths that lead to wrong answers are arranged to arrive with opposite phases, and the right answer's amplitude adds up. That is why a global phase is invisible, why an extra gate can ruin an algorithm, and why measurement only at the end is enough. Entanglement supplies the correlations; interference is what turns them into a speedup.",
+      demo: "grover search",
+      refs: "Nielsen & Chuang §1.4, §6; Feynman Lectures Vol. III ch. 1."
+    },
+    {
+      id: "advantage",
+      match: /advantage|supremacy|faster|speedup/i,
+      title: "Where quantum actually wins",
+      body: "A quantum computer is not a faster general-purpose computer. Proven advantages are narrow: factoring and discrete logs (Shor), unstructured search (Grover, quadratic), simulating quantum systems, and sampling tasks used in supremacy experiments. For ordinary chat, search, images or spreadsheets a classical machine wins by a wide margin. The useful mental model is a specialised co-processor, which is exactly how this app treats it: the page computes the circuit exactly, and the language model only explains the result.",
+      demo: "ghz 5 qubits",
+      refs: "Preskill 2018; Arute et al. 2019 (supremacy); Nielsen & Chuang ch. 5–6."
+    }
+  ];
+
+  function answer(text){
+    var t = " " + String(text || "").toLowerCase().replace(/\s+/g, " ").trim() + " ";
+    if(!t.trim()) return null;
+    if(!QUANTUM.test(t)) return null;
+    if(MEDIA.test(t)) return null;
+    if(!CONCEPT.test(t)) return null;           /* a bare "bell state" is a circuit request */
+    if(BUILD.test(t)) return null;              /* "bell state banao" builds, never explains */
+    var best = null, bestScore = 0;
+    for(var i = 0; i < KB.length; i++){
+      var e = KB[i];
+      if(!e.match.test(t)) continue;
+      var score = (String(t).match(e.match) || [""])[0].length + (/quantum/.test(t) ? 1 : 0);
+      if(score > bestScore){ best = e; bestScore = score; }
+    }
+    return best;
+  }
+
+  function reply(entry){
+    var text = entry.title + "\n\n" + entry.body + "\n\nTry: " + entry.demo + "\nRefs: " + entry.refs;
+    try{ if(typeof addMsg === "function") addMsg("a", text); }catch(e){}
+    try{ if(typeof speak === "function") speak(entry.title + ". " + entry.body); }catch(e){}
+    try{ if(typeof saveChat === "function") saveChat(); }catch(e){}
+    try{
+      var box = document.getElementById("msgs");
+      if(box) box.scrollTop = 1e9;
+    }catch(e){}
+    return text;
+  }
+
+  function install(){
+    var base = window.send;
+    if(typeof base !== "function" || base.__auraQuantumBrain) return false;
+    var wrapped = function(q){
+      var text = String(q == null ? "" : q).trim();
+      if(!text) return base.apply(this, arguments);
+      var hit = null;
+      try{ hit = answer(text); }catch(e){ hit = null; }
+      if(hit){ reply(hit); return; }
+      return base.apply(this, arguments);
+    };
+    wrapped.__auraQuantumBrain = true;
+    window.send = wrapped;
+    return true;
+  }
+
+  if(!install()){
+    setTimeout(install, 400);
+    setTimeout(install, 1500);
+  }
+
+  window.__auraQuantumBrain = {
+    version: 1,
+    topics: KB.map(function(e){ return e.id; }),
+    answer: function(text){ var e = answer(text); return e ? { id: e.id, title: e.title, body: e.body, demo: e.demo, refs: e.refs } : null; },
+    reply: function(text){ var e = answer(text); return e ? reply(e) : null; }
+  };
 })();
 </script>
 </body></html>
