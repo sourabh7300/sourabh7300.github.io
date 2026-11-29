@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="48918b4b4184"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="4ebde3f24f5e"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -10266,6 +10266,15 @@ function makeQR(text) {
     ".aqc-pct{text-align:right;color:var(--dim,#8fa6b2);font-variant-numeric:tabular-nums}",
     ".aqc-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;letter-spacing:.03em;color:var(--dim,#8fa6b2);border-top:1px solid rgba(130,220,255,.12);padding-top:7px}",
     ".aqc-meta i{font-style:normal;color:var(--ac,#4df3ff)}",
+    ".aqc-noisy{display:inline-flex;align-items:center;padding:3px 7px;border-radius:7px;font-size:8.5px;letter-spacing:.12em;color:#241503;background:linear-gradient(120deg,#ffb454,#ffd98a);font-weight:700}",
+    ".aqc-bloch{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:5px 8px;font-size:10px;letter-spacing:.02em;color:var(--dim,#8fa6b2)}",
+    ".aqc-bloch span{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:3px 7px;border-radius:7px;border:1px solid rgba(130,220,255,.14);background:rgba(70,190,255,.05)}",
+    ".aqc-bloch b{color:var(--ac,#4df3ff);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0}",
+    ".aqc-trace{font-size:10.5px;color:var(--dim,#8fa6b2)}",
+    ".aqc-trace summary{cursor:pointer;letter-spacing:.05em;padding:2px 0}",
+    ".aqc-trace-rows{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-variant-numeric:tabular-nums}",
+    ".aqc-trace-rows div{display:grid;grid-template-columns:18px 1fr auto;gap:8px}",
+    ".aqc-trace-rows em{font-style:normal;color:var(--fg,#dff2ff)}",
     ".aqc-analysis{margin:8px 0 0;font-size:13px;line-height:1.55;color:inherit;white-space:pre-wrap}",
     ".aqc-error{margin-top:2px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5;color:#ffd7dd;background:rgba(255,90,110,.09);border:1px solid rgba(255,90,110,.28)}"
   ].join("\n");
@@ -10381,14 +10390,52 @@ function makeQR(text) {
 
   /* The circuit really runs: every gate multiplies the state vector, then the
      measurement samples |amplitude|^2 exactly `shots` times. */
-  function simulate(n, gates, shots, seed){
+  function round3(v){ return Math.round(Number(v) * 1000) / 1000; }
+
+  /* "+0.00" formatting for the Bloch readout */
+  function signed(v){
+    var x = Number(v);
+    if(!isFinite(x)) x = 0;
+    return (x < 0 ? "" : "+") + x.toFixed(2);
+  }
+
+  /* reduced Bloch vector of every qubit: x = <X>, y = <Y>, z = <Z> on that qubit */
+  function blochVectors(st){
+    var n = st.n, re = st.re, im = st.im, out = [], q, step, i, j, a, d, br, bi, pr;
+    for(q = 0; q < n; q++){
+      step = 1 << q; a = 0; d = 0; br = 0; bi = 0;
+      for(i = 0; i < re.length; i++){
+        pr = re[i]*re[i] + im[i]*im[i];
+        if(i & step){ d += pr; continue; }
+        a += pr;
+        j = i | step;
+        /* rho01 = psi(q = 0) * conj(psi(q = 1)) */
+        br += re[i]*re[j] + im[i]*im[j];
+        bi += im[i]*re[j] - re[i]*im[j];
+      }
+      out.push({ q: q, x: round3(2*br), y: round3(-2*bi), z: round3(a - d) });
+    }
+    return out;
+  }
+
+  /* one readable label per gate, for the state-after-each-gate trace */
+  function gateLabel(g){
+    var name = String(g.gate || "").toUpperCase();
+    var t = (g.targets && g.targets[0]);
+    var cs = Array.isArray(g.controls) ? g.controls : [];
+    if(name === "RX" || name === "RY" || name === "RZ") name += "(" + angleLabel(g.angle) + ")";
+    if(cs.length) return name + " " + cs.map(function(c){ return "q" + c; }).join(",") + "\u2192q" + t;
+    return name + " q" + t;
+  }
+
+  function simulate(n, gates, shots, seed, noise){
     var started = now();
     n = Math.max(1, Math.min(MAX_QUBITS, parseInt(n, 10) || 1));
     shots = Math.max(1, Math.min(4096, parseInt(shots, 10) || SHOTS));
     var N = 1 << n;
     var st = { n: n, re: new Float64Array(N), im: new Float64Array(N) };
     st.re[0] = 1;
-    var depth = [], q, g, i, gate, name, t, controls, involved, layer, k;
+    var depth = [], trace = [], q, g, i, gate, name, t, controls, involved, layer, k;
     for(q = 0; q < n; q++) depth[q] = 0;
 
     for(g = 0; g < gates.length && g < MAX_GATES; g++){
@@ -10419,6 +10466,23 @@ function makeQR(text) {
       layer = 0;
       for(k = 0; k < involved.length; k++) layer = Math.max(layer, depth[involved[k]] + 1);
       for(k = 0; k < involved.length; k++) depth[involved[k]] = layer;
+
+      /* the trace keeps the state right after this gate: the heaviest basis state,
+         its amplitude, and how many states still carry weight */
+      if(gates.length <= 26){
+        var topI = 0, topP = -1, alive = 0, q2, pr2;
+        for(q2 = 0; q2 < N; q2++){
+          pr2 = st.re[q2]*st.re[q2] + st.im[q2]*st.im[q2];
+          if(pr2 > 1e-9) alive++;
+          if(pr2 > topP){ topP = pr2; topI = q2; }
+        }
+        trace.push({
+          g: gateLabel({ gate: name, targets: [t], controls: controls, angle: gate.angle }),
+          ket: pad(topI, n),
+          amp: round3(Math.sqrt(Math.max(0, topP))),
+          states: alive
+        });
+      }
     }
 
     var circuitDepth = 0;
@@ -10430,6 +10494,22 @@ function makeQR(text) {
       probs[i] = p; total += p;
     }
     if(total <= 0){ probs[0] = 1; total = 1; }
+
+    /* a depolarising channel of strength p per gate: the exact state mixes toward the
+       maximally mixed state, so every basis state keeps (1-p)^gates of its own weight
+       and gains an equal share of the rest. It is a first-order model of a real
+       device, stated as such — not a hardware calibration. */
+    var noiseInfo = null;
+    var pGate = Number(noise);
+    if(isFinite(pGate) && pGate > 0){
+      pGate = Math.min(0.25, pGate);
+      var keep = Math.pow(1 - pGate, Math.max(1, gates.length));
+      var mixed = (1 - keep) / N;
+      for(i = 0; i < N; i++) probs[i] = keep * probs[i] / total + mixed;
+      total = 0;
+      for(i = 0; i < N; i++) total += probs[i];
+      noiseInfo = { model: "depolarizing", p: pGate, gates: gates.length, mix: round3(1 - keep) };
+    }
 
     var rng = rngFrom(seed >>> 0), cum = new Float64Array(N), acc = 0;
     for(i = 0; i < N; i++){ acc += probs[i] / total; cum[i] = acc; }
@@ -10448,17 +10528,26 @@ function makeQR(text) {
       p = probs[i] * 100 / total;
       if(p >= 0.005) rows.push([pad(i, n), Math.round(p * 100) / 100]);
     }
-    rows.sort(function(a, b){ return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); });
+    /* highest weight first; equal weights keep the ket order (00, 01, 10, 11) */
+    rows.sort(function(a, b){ return b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0); });
     var probabilities = {};
     for(i = 0; i < rows.length && i < 16; i++) probabilities[rows[i][0]] = rows[i][1];
 
     var purity = qubitPurity(st);
+    /* the same channel acts on the reduced state: (1-l)^2*P + l*(1-l) + l^2/2 */
+    if(noiseInfo){
+      var lam = noiseInfo.mix;
+      purity = (1 - lam)*(1 - lam)*purity + lam*(1 - lam) + lam*lam/2;
+    }
     return {
       counts: counts,
       probabilities: probabilities,
       circuit_depth: circuitDepth + 1,          /* + the measurement layer */
       entangled: n > 1 ? purity < 0.999 : false,
       purity: Math.round(purity * 1000) / 1000,
+      bloch: blochVectors(st),
+      trace: trace,
+      noise: noiseInfo,
       states: rows.length,
       shots: shots,
       ms: Math.max(1, Math.round(now() - started))
@@ -10615,12 +10704,18 @@ function makeQR(text) {
     return out;
   }
 
+  /* a prompt that asks for a real device gets the depolarising model; every other
+     prompt keeps the exact noiseless statevector */
+  var NOISE = /\b(noise|noisy|depolariz\w*|real (device|hardware)|ibm|realistic)\b/i;
+  var NOISE_P = 0.02;
+
   function localRun(text, shots){
     var spec = compile(text);
     var n = Math.max(1, Math.min(MAX_QUBITS, parseInt(spec.num_qubits, 10) || 1));
     var gates = normaliseGates(spec.gates, n);
     if(!gates.length) gates = [h(0)];
-    var sim = simulate(n, gates, shots, hashSeed(String(text).toLowerCase()));
+    var noisy = NOISE.test(String(text || ""));
+    var sim = simulate(n, gates, shots, hashSeed(String(text).toLowerCase()), noisy ? NOISE_P : 0);
     return {
       /* a named template is exact physics already; only the generic superposition
          fallback benefits from the AI lane's refinement */
@@ -10633,6 +10728,9 @@ function makeQR(text) {
       circuit_depth: sim.circuit_depth,
       entangled: sim.entangled,
       purity: sim.purity,
+      bloch: sim.bloch,
+      trace: sim.trace,
+      noise: sim.noise,
       states: sim.states,
       shots: sim.shots,
       ms: sim.ms,
@@ -10655,6 +10753,10 @@ function makeQR(text) {
     var ent = d.entangled
       ? "The qubits are entangled: one measurement fixes the other, so this is not two separate coin flips."
       : "Each qubit keeps its own state here, so the histogram is a product of independent biases.";
+    if(d.noise){
+      ent += " A depolarising model (p = " + (d.noise.p * 100).toFixed(1) + "% per gate) spreads " +
+        (d.noise.mix * 100).toFixed(1) + "% of the weight evenly, the way a real device would.";
+    }
     if(persona === "zeus"){
       return d.title + " \u2014 " + d.num_qubits + " qubit(s), depth " + d.circuit_depth +
         ". The measurement hands you " + shown + ": " + insight + ". Next order: raise the qubit count and keep the same edge.";
@@ -10764,17 +10866,39 @@ function makeQR(text) {
                '<span><i>' + esc(Object.keys(probs).length) + '</i> states</span>' +
                (d.ms != null ? '<span><i>' + esc(d.ms) + '</i> ms</span>' : '') + '</div>';
 
+    /* the Bloch readout: one reduced vector per qubit, |r| < 1 meaning a mixed state */
+    var bloch = "";
+    if(Array.isArray(d.bloch) && d.bloch.length && d.bloch.length <= 4){
+      bloch = '<div class="aqc-bloch">' + d.bloch.map(function(b){
+        return '<span>q' + esc(b.q) + '<b>' + signed(b.x) + ' ' + signed(b.y) + ' ' + signed(b.z) + '</b></span>';
+      }).join("") + '</div>';
+    }
+
+    /* the gate-by-gate trace, folded away until a reader asks for it */
+    var trace = "";
+    if(Array.isArray(d.trace) && d.trace.length){
+      trace = '<details class="aqc-trace"><summary>state after each gate (' + d.trace.length + ')</summary><div class="aqc-trace-rows">' +
+        d.trace.map(function(r, i){
+          var states = Number(r.states) || 0;
+          return '<div><span>' + (i + 1) + '</span><em>' + esc(r.g) + '</em><span>|' + esc(r.ket) + '\u27e9 ' +
+            Number(r.amp).toFixed(3) + ' \u00b7 ' + states + (states === 1 ? ' state' : ' states') + '</span></div>';
+        }).join("") + '</div></details>';
+    }
+
     return '<div class="aqc-card">' +
              '<div class="aqc-head">' +
                '<div class="aqc-title">' + esc(d.title || "Quantum Circuit") + '</div>' +
                '<div class="aqc-badges">' +
                  (d.entangled ? '<span class="aqc-flag">ENTANGLED</span>' : '') +
+                 (d.noise ? '<span class="aqc-noisy">NOISY ' + (d.noise.p * 100).toFixed(0) + '%</span>' : '') +
                  '<span class="aqc-badge"><b>' + esc(d.num_qubits) + '</b>QUBITS</span>' +
                  '<span class="aqc-badge"><b>' + esc(d.circuit_depth != null ? d.circuit_depth : "\u2014") + '</b>DEPTH</span>' +
                '</div>' +
              '</div>' +
              '<div class="aqc-diagram">' + svgCircuit(d) + '</div>' +
              '<div class="aqc-bars">' + bars + '</div>' +
+             bloch +
+             trace +
              meta +
            '</div>';
   }
@@ -10940,7 +11064,7 @@ function makeQR(text) {
 
   /* test seam + the diagnostics check read this */
   window.__auraQuantumLocal = {
-    version: 2,
+    version: 3,
     maxQubits: MAX_QUBITS,
     compile: compile,
     simulate: simulate,
@@ -11183,7 +11307,7 @@ function makeQR(text) {
   "use strict";
   if(window.__auraQuantumBrain) return;
 
-  var QUANTUM = /\b(quantum|qubit|qubits|qbit|qbits|qiskit|superposition|entangl\w*|bell([ -]?state)?|chsh|ghz|grover|hadamard|bloch|qaoa|shor|deutsch|bernstein|amplitude[ -]amplification|circuit|gate|gates|teleport\w*|decoher\w*|interference|measurement|collapse|born rule|error correct\w*|repetition code|surface code|advantage|supremacy|speedup|fourier|qft|qml|cat[ -]?state|w[ -]?state)\b/i;
+  var QUANTUM = /\b(quantum|qubit|qubits|qbit|qbits|qiskit|superposition|entangl\w*|bell([ -]?state)?|chsh|ghz|grover|hadamard|bloch|qaoa|shor|deutsch|bernstein|amplitude[ -]amplification|circuit|gate|gates|teleport\w*|decoher\w*|interference|measurement|collapse|born rule|error correct\w*|repetition code|surface code|advantage|supremacy|speedup|fourier|qft|qml|cat[ -]?state|w[ -]?state|vqe|qaoa|qkd|bb84|nisq|no[ -]?clon\w*|anneal\w*|majorana|anyon|post[ -]?quantum|quantum chemistry|hamiltonian simulation|quantum sens\w*|atomic clock|magnetomet\w*|topolog\w* qubit)\b/i;
   var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab|kaise kaam)\b/i;
   /* BUILD names an action or a circuit noun, never an algorithm name: "grover kya hai"
      is a question about Grover and must be explained, while "grover banao" builds it */
@@ -11319,6 +11443,86 @@ function makeQR(text) {
       body: "A quantum computer is not a faster general-purpose computer. Proven advantages are narrow: factoring and discrete logs (Shor), unstructured search (Grover, quadratic), simulating quantum systems, and sampling tasks used in supremacy experiments. For ordinary chat, search, images or spreadsheets a classical machine wins by a wide margin. The useful mental model is a specialised co-processor, which is exactly how this app treats it: the page computes the circuit exactly, and the language model only explains the result.",
       demo: "ghz 5 qubits",
       refs: "Preskill 2018; Arute et al. 2019 (supremacy); Nielsen & Chuang ch. 5–6."
+    },
+    {
+      id: "vqe",
+      match: /vqe|variational quantum eigensolver|ground[ -]?state energy/i,
+      title: "VQE — a hybrid way to find ground states",
+      body: "The variational quantum eigensolver guesses a state with a parameterised circuit, measures the energy <H> by summing expectation values of Pauli terms, and hands the number to a classical optimiser that updates the angles, repeating until the energy stops falling. Its virtue is hardware cost: shallow circuits, few qubits, and the hard linear algebra left to the classical side. Its limit is a rugged landscape (barren plateaus) and the many circuit runs the optimiser needs, so small chemistry on a few dozen qubits is the honest target.",
+      demo: "qaoa layer",
+      refs: "Peruzzo et al. 2014 (VQE); Cerezo et al. 2021 (variational algorithms); Qiskit textbook, 'VQE'."
+    },
+    {
+      id: "qaoa",
+      match: /qaoa|approximate optimization|max[ -]?cut/i,
+      title: "QAOA — optimisation by alternating layers",
+      body: "QAOA prepares a uniform superposition, then repeats two layers: a phase separator that encodes the problem's cost function, and a mixer that lets amplitudes move between solutions. With p layers and 2p angles a classical optimiser tunes the circuit; deeper layers cost more coherence. For Max-Cut the cost Hamiltonian is a sum of ZZ terms and even p = 1 beats guessing, but no proof says it beats the best classical solver on real instances, which is why it is studied as a benchmark rather than sold as a win.",
+      demo: "qaoa layer",
+      refs: "Farhi, Goldstone & Gutmann 2014 (QAOA); Cerezo et al. 2021; Qiskit textbook, 'QAOA'."
+    },
+    {
+      id: "qkd",
+      match: /qkd|bb84|key distribution|e91/i,
+      title: "Quantum key distribution (BB84)",
+      body: "BB84 sends each bit as a single photon polarised in one of two bases chosen at random; the receiver also measures in a random basis, and both sides keep only the rounds where the bases matched. An eavesdropper who measures in the wrong basis disturbs the state, and that disturbance shows up when a subset of the key is compared in public, so an attack is detected and not merely made harder. The catch is practical: a real quantum channel, trusted detectors and an authenticated classical channel are required, so QKD complements post-quantum cryptography rather than replacing it.",
+      demo: "bernstein-vazirani",
+      refs: "Bennett & Brassard 1984 (BB84); Ekert 1991 (E91); NIST IR 8105 (QKD FAQ)."
+    },
+    {
+      id: "nisq",
+      match: /nisq|noisy intermediate[ -]?scale|noise[ -]?intermediate/i,
+      title: "NISQ — what today's hardware can do",
+      body: "NISQ means a few hundred noisy physical qubits without full error correction: gate error rates around 10^-3, coherence measured in microseconds, and shallow circuits only. In that regime the honest work is benchmarking, small chemistry and materials simulations, error mitigation such as zero-noise extrapolation and readout correction, and algorithm research — not running Shor. Preskill coined the term in 2018 for a transitional era, and it still describes the machines that exist: narrow measured wins, not general intelligence.",
+      demo: "ghz 5 qubits",
+      refs: "Preskill 2018 (NISQ); IBM Quantum roadmap; Qiskit textbook, 'NISQ'."
+    },
+    {
+      id: "nocloning",
+      match: /no[ -]?clon\w*|clon\w* (a |the )?(qubit|quantum state)|copy (a |the )?(qubit|quantum state)/i,
+      title: "The no-cloning theorem",
+      body: "No unitary copies an arbitrary unknown state: a copier would have to map |psi>|0> to |psi>|psi> for every psi, and linearity forbids it, because the same map applied to a superposition would have to produce a product of two copies. So a qubit cannot be backed up, which is exactly why error correction spreads one logical qubit over many physical ones instead of duplicating it, and why QKD can detect eavesdropping. Orthogonal states you already know can be copied; the theorem is about an unknown state.",
+      demo: "bell state banao",
+      refs: "Wootters & Zurek 1982; Nielsen & Chuang §1.3.5 and §12.1."
+    },
+    {
+      id: "simulation",
+      match: /hamiltonian simulation|quantum chemistry|simulat\w* (a )?(molecule|chemistry)|simulating quantum systems/i,
+      title: "Simulating quantum systems",
+      body: "Simulating a quantum system on a classical computer costs memory that grows exponentially with the number of particles, so a quantum computer simulating another quantum system is the clearest application: map the Hamiltonian onto qubits (Jordan-Wigner or Bravyi-Kitaev), evolve with Trotter-Suzuki steps or qubitisation, and read energies. This is Feynman's 1982 argument and still the least speculative advantage, but chemistry that matters needs error correction, and that is years of engineering away.",
+      demo: "qft circuit",
+      refs: "Feynman 1982; Lloyd 1996; Nielsen & Chuang §4.7; Kassal et al. 2011."
+    },
+    {
+      id: "sensing",
+      match: /quantum sens\w*|magnetomet\w*|atomic clock/i,
+      title: "Quantum sensing — the advantage shipping today",
+      body: "Sensing is where quantum physics already beats classical instruments: a superposition accumulates phase at a rate set by the field being measured, so Ramsey interferometry with atoms or with NV centres in diamond reaches sensitivities classical sensors cannot, and optical clocks now lose less than a second over the age of the universe. Entanglement (spin squeezing) can push precision past the standard quantum limit toward the Heisenberg limit, at the price of extreme fragility. This is the one quantum technology with commercial products on the market now.",
+      demo: "bloch rotation",
+      refs: "Giovannetti, Lloyd & Maccone 2011 (quantum metrology); Degen, Reinhard & Cappellaro 2017 (NV centres)."
+    },
+    {
+      id: "postquantum",
+      match: /post[ -]?quantum|rsa-?2048|quantum threat|lattice cryptograph\w*/i,
+      title: "Post-quantum cryptography",
+      body: "Shor's algorithm breaks RSA and elliptic-curve cryptography once a large enough machine exists, and an adversary can record traffic today and decrypt it later. The answer is classical algorithms whose security rests on problems with no known quantum speedup: lattices (ML-KEM/Kyber, ML-DSA/Dilithium), hash-based signatures (SLH-DSA/SPHINCS+) and code-based schemes. NIST standardised the first set in 2024, and migration is a multi-year engineering project, which is why it is happening now instead of after the hardware arrives.",
+      demo: "qft circuit",
+      refs: "Shor 1994; NIST FIPS 203/204/205 (2024); Mosca 2018 (harvest-now-decrypt-later)."
+    },
+    {
+      id: "annealing",
+      match: /anneal\w*|d[ -]?wave|ising machine/i,
+      title: "Quantum annealing",
+      body: "An annealer does not run gate circuits: it encodes a problem as the ground state of an Ising Hamiltonian, starts in an easy state, and slowly turns the problem term on so the system stays in its ground state (the adiabatic idea). D-Wave's machines carry thousands of superconducting flux qubits and are used for scheduling and sampling; whether they beat tuned classical solvers on useful problems is still disputed. It is a different model of computation, not a faster gate machine.",
+      demo: "qaoa layer",
+      refs: "Kadowaki & Nishimori 1998; Farhi et al. 2000 (adiabatic); D-Wave systems documentation."
+    },
+    {
+      id: "topology",
+      match: /topolog\w* qubit|majorana|anyon|braid\w*/i,
+      title: "Topological qubits",
+      body: "A topological qubit stores its information non-locally, in the exchange (braiding) of quasiparticles such as Majorana modes, so a local disturbance cannot read or spoil a single qubit and error rates should fall by physics rather than by active correction. That promise is why Microsoft bets on the approach, and also why the field is cautious: the signatures are hard to measure and earlier results were retracted. No topological qubit has yet demonstrated the promised protection, so treat timelines as research plans.",
+      demo: "ghz 3 qubits",
+      refs: "Kitaev 2003 (toric code); Nayak et al. 2008 (non-Abelian anyons); Microsoft Quantum research updates."
     }
   ];
 
