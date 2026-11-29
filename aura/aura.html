@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="7fe20aa020c8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="cd7d2cae602f"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -10150,12 +10150,16 @@ function makeQR(text) {
 })();
 </script>
 <script id="aura-quantum-core">/* ================= AURA QUANTUM CORE =================
-   A quantum question — typed, dictated or spoken — is recognised on its own and
-   never reaches the chat lane: it goes to POST /api/quantum, which compiles the
-   prompt into a circuit, runs it on Qiskit Aer and explains the result. The reply
-   is drawn as a circuit + probability card inside the same assistant bubble.
-   No toggle, no /command, no layout change; a slow or dead lane leaves one short
-   line in the bubble so the chat itself never stalls.
+   A quantum question — typed, dictated or spoken — never reaches the chat lane: it
+   is compiled into a circuit and executed. Two engines, one card:
+     1) LOCAL  — an in-page statevector simulator: the full gate set, exact
+        amplitudes, the requested shots, real depth, and an entanglement check.
+        It needs no network and no key, so the card is real on every host — the
+        live one included, which never deployed /api/quantum;
+     2) Q-CORE — POST /api/quantum: Qiskit Aer plus an AI-compiled circuit and the
+        explanation in the active persona's voice. When it answers, its result
+        replaces the local one; when it is missing, the local run stands alone and
+        the chat never stalls.
    ================================================================= */
 (function(){
   "use strict";
@@ -10164,9 +10168,13 @@ function makeQR(text) {
 
   var BASE = (localStorage.getItem("aura_backend_url") || "https://aura-backend-jomj.onrender.com").replace(/\/+$/, "");
   var SHOTS = 1024;
-  var TIMEOUT = 45000;
+  var MAX_QUBITS = 6;
+  var MAX_GATES = 40;
+  var LANE_TIMEOUT = 9000;
+  var LANE_RETRY = 300000;
+  var DEFAULT_ANGLE = 1.5708;
   /* natural language, not a command: one of these words anywhere in the sentence */
-  var INTENT = /\b(quantum|qubits?|qiskit|superposition|entangl(?:e|ed|ement|ing)?|bell[ -]?state|grover|hadamard|bloch|qaoa|shor|deutsch|amplitude[ -]amplification|quantum[ -]circuit|quantum[ -]key|teleport(?:ation)?|decoherence|noise[ -]model)\b/i;
+  var INTENT = /\b(quantum|qubits?|qbits?|qiskit|superposition|entangl(?:e|ed|ement|ing)?|bell[ -]?state|ghz|grover|hadamard|bloch|qaoa|shor|deutsch|amplitude[ -]amplification|quantum[ -]circuit|quantum[ -]key|teleport(?:ation)?|decoherence|noise[ -]model|phase[ -]estimation)\b/i;
 
   var CSS = [
     ".aqc-wrap{display:block;max-width:100%}",
@@ -10177,9 +10185,10 @@ function makeQR(text) {
     ".aqc-card{margin-top:4px;padding:12px 12px 10px;border-radius:14px;border:1px solid rgba(130,220,255,.18);background:linear-gradient(165deg,rgba(12,28,38,.9),rgba(6,14,20,.72));box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:10px}",
     ".aqc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}",
     ".aqc-title{font-size:13.5px;font-weight:600;letter-spacing:.01em;color:var(--fg,#e8f6ff)}",
-    ".aqc-badges{display:flex;gap:6px;flex:none}",
+    ".aqc-badges{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}",
     ".aqc-badge{display:inline-flex;align-items:baseline;gap:4px;padding:3px 7px;border-radius:7px;font-size:8.5px;letter-spacing:.12em;color:var(--dim,#8fa6b2);border:1px solid rgba(130,220,255,.22);background:rgba(70,190,255,.08)}",
     ".aqc-badge b{font-size:11px;letter-spacing:0;color:var(--ac,#4df3ff)}",
+    ".aqc-flag{display:inline-flex;align-items:center;padding:3px 7px;border-radius:7px;font-size:8.5px;letter-spacing:.12em;color:#0a1a16;background:linear-gradient(120deg,#4df3ff,#3ddc97);font-weight:700}",
     ".aqc-diagram{overflow:auto;padding:2px 0}",
     ".aqc-svg{display:block;width:100%;height:auto;max-height:190px;min-width:200px}",
     ".aqc-wire{stroke:rgba(150,215,255,.35);stroke-width:1}",
@@ -10199,6 +10208,8 @@ function makeQR(text) {
     ".aqc-track{height:6px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}",
     ".aqc-fill{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,rgba(70,190,255,.55),var(--ac,#4df3ff));box-shadow:0 0 8px rgba(77,243,255,.35)}",
     ".aqc-pct{text-align:right;color:var(--dim,#8fa6b2);font-variant-numeric:tabular-nums}",
+    ".aqc-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;letter-spacing:.03em;color:var(--dim,#8fa6b2);border-top:1px solid rgba(130,220,255,.12);padding-top:7px}",
+    ".aqc-meta i{font-style:normal;color:var(--ac,#4df3ff)}",
     ".aqc-analysis{margin:8px 0 0;font-size:13px;line-height:1.55;color:inherit;white-space:pre-wrap}",
     ".aqc-error{margin-top:2px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5;color:#ffd7dd;background:rgba(255,90,110,.09);border:1px solid rgba(255,90,110,.28)}"
   ].join("\n");
@@ -10217,6 +10228,344 @@ function makeQR(text) {
     });
   }
 
+  function now(){ return (window.performance && window.performance.now) ? window.performance.now() : Date.now(); }
+  function pad(i, n){ var s = i.toString(2); while(s.length < n) s = "0" + s; return s; }
+
+  function hashSeed(text){
+    var h = 2166136261, i;
+    for(i = 0; i < text.length; i++){ h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+
+  /* deterministic generator: the same question samples the same histogram */
+  function rngFrom(seed){
+    var a = seed >>> 0;
+    return function(){
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---- 2x2 gates as [a.re,a.im, b.re,b.im, c.re,c.im, d.re,d.im] ---- */
+  function matrix(name, angle){
+    var a = Number(angle);
+    if(!isFinite(a)) a = DEFAULT_ANGLE;
+    var c, s;
+    switch(name){
+      case "h":  return [0.7071067811865476,0, 0.7071067811865476,0, 0.7071067811865476,0, -0.7071067811865476,0];
+      case "x":  return [0,0, 1,0, 1,0, 0,0];
+      case "y":  return [0,0, 0,-1, 0,1, 0,0];
+      case "z":  return [1,0, 0,0, 0,0, -1,0];
+      case "s":  return [1,0, 0,0, 0,0, 0,1];
+      case "sdg":return [1,0, 0,0, 0,0, 0,-1];
+      case "t":  return [1,0, 0,0, 0,0, 0.7071067811865476,0.7071067811865476];
+      case "tdg":return [1,0, 0,0, 0,0, 0.7071067811865476,-0.7071067811865476];
+      case "rx": c = Math.cos(a/2); s = Math.sin(a/2); return [c,0, 0,-s, 0,-s, c,0];
+      case "ry": c = Math.cos(a/2); s = Math.sin(a/2); return [c,0, -s,0, s,0, c,0];
+      case "rz": c = Math.cos(a/2); s = Math.sin(a/2); return [c,-s, 0,0, 0,0, c,s];
+    }
+    return null;
+  }
+
+  function applyPair(re, im, i0, i1, m){
+    var x0r = re[i0], x0i = im[i0], x1r = re[i1], x1i = im[i1];
+    re[i0] = m[0]*x0r - m[1]*x0i + m[2]*x1r - m[3]*x1i;
+    im[i0] = m[0]*x0i + m[1]*x0r + m[2]*x1i + m[3]*x1r;
+    re[i1] = m[4]*x0r - m[5]*x0i + m[6]*x1r - m[7]*x1i;
+    im[i1] = m[4]*x0i + m[5]*x0r + m[6]*x1i + m[7]*x1r;
+  }
+
+  function applyOne(st, t, m){
+    var re = st.re, im = st.im, step = 1 << t, N = re.length, base, off;
+    for(base = 0; base < N; base += step << 1){
+      for(off = 0; off < step; off++) applyPair(re, im, base + off, base + off + step, m);
+    }
+  }
+
+  function applyControlled(st, controls, t, m){
+    var re = st.re, im = st.im, step = 1 << t, N = re.length, i, c, ok;
+    for(i = 0; i < N; i++){
+      if(i & step) continue;
+      ok = true;
+      for(c = 0; c < controls.length; c++){ if(!(i & (1 << controls[c]))){ ok = false; break; } }
+      if(ok) applyPair(re, im, i, i | step, m);
+    }
+  }
+
+  /* swap exchanges the amplitudes of |...c=1,t=0> and |...c=0,t=1> */
+  function applySwap(st, c, t){
+    var re = st.re, im = st.im, N = re.length, i, j, r, m;
+    var ct = 1 << c, tt = 1 << t;
+    for(i = 0; i < N; i++){
+      if((i & tt) || !(i & ct)) continue;
+      j = (i ^ ct) | tt;
+      r = re[i]; m = im[i]; re[i] = re[j]; im[i] = im[j]; re[j] = r; im[j] = m;
+    }
+  }
+
+  /* reduced purity of qubit 0: 1 means it is in its own pure state (no entanglement) */
+  function qubitPurity(st){
+    var n = st.n;
+    if(n < 2) return 1;
+    var re = st.re, im = st.im, N = re.length, i, j, pr, p0 = 0, p1 = 0, or = 0, oi = 0;
+    for(i = 0; i < N; i++){
+      pr = re[i]*re[i] + im[i]*im[i];
+      if(i & 1) p1 += pr; else {
+        p0 += pr;
+        j = i | 1;
+        or += re[i]*re[j] + im[i]*im[j];
+        oi += re[i]*im[j] - im[i]*re[j];
+      }
+    }
+    return p0*p0 + p1*p1 + 2*(or*or + oi*oi);
+  }
+
+  /* The circuit really runs: every gate multiplies the state vector, then the
+     measurement samples |amplitude|^2 exactly `shots` times. */
+  function simulate(n, gates, shots, seed){
+    var started = now();
+    n = Math.max(1, Math.min(MAX_QUBITS, parseInt(n, 10) || 1));
+    shots = Math.max(1, Math.min(4096, parseInt(shots, 10) || SHOTS));
+    var N = 1 << n;
+    var st = { n: n, re: new Float64Array(N), im: new Float64Array(N) };
+    st.re[0] = 1;
+    var depth = [], q, g, i, gate, name, t, controls, involved, layer, k;
+    for(q = 0; q < n; q++) depth[q] = 0;
+
+    for(g = 0; g < gates.length && g < MAX_GATES; g++){
+      gate = gates[g] || {};
+      name = String(gate.gate || "").toLowerCase();
+      t = gate.targets && gate.targets[0];
+      if(typeof t !== "number" || t < 0 || t >= n) continue;
+      controls = [];
+      if(Array.isArray(gate.controls)) for(k = 0; k < gate.controls.length; k++){
+        var c = gate.controls[k];
+        if(typeof c === "number" && c >= 0 && c < n && c !== t && controls.indexOf(c) < 0) controls.push(c);
+      }
+
+      if(name === "swap"){
+        if(!controls.length) continue;
+        applySwap(st, controls[0], t);
+      } else if(name === "ccx"){
+        if(controls.length < 2) continue;
+        applyControlled(st, controls.slice(0, 2), t, matrix("x"));
+      } else {
+        var m = (name === "cx") ? matrix("x") : (name === "cz") ? matrix("z") : matrix(name, gate.angle);
+        if(!m) continue;
+        if(controls.length) applyControlled(st, controls.slice(0, name === "cx" || name === "cz" ? 1 : 2), t, m);
+        else applyOne(st, t, m);
+      }
+
+      involved = [t].concat(controls);
+      layer = 0;
+      for(k = 0; k < involved.length; k++) layer = Math.max(layer, depth[involved[k]] + 1);
+      for(k = 0; k < involved.length; k++) depth[involved[k]] = layer;
+    }
+
+    var circuitDepth = 0;
+    for(q = 0; q < n; q++) circuitDepth = Math.max(circuitDepth, depth[q]);
+
+    var probs = new Float64Array(N), total = 0, p;
+    for(i = 0; i < N; i++){
+      p = st.re[i]*st.re[i] + st.im[i]*st.im[i];
+      probs[i] = p; total += p;
+    }
+    if(total <= 0){ probs[0] = 1; total = 1; }
+
+    var rng = rngFrom(seed >>> 0), cum = new Float64Array(N), acc = 0;
+    for(i = 0; i < N; i++){ acc += probs[i] / total; cum[i] = acc; }
+    cum[N - 1] = 1;
+    var counts = {}, s, lo, hi, mid, key;
+    for(s = 0; s < shots; s++){
+      var r = rng();
+      lo = 0; hi = N - 1;
+      while(lo < hi){ mid = (lo + hi) >> 1; if(cum[mid] < r) lo = mid + 1; else hi = mid; }
+      key = pad(lo, n);
+      counts[key] = (counts[key] || 0) + 1;
+    }
+
+    var rows = [];
+    for(i = 0; i < N; i++){
+      p = probs[i] * 100 / total;
+      if(p >= 0.005) rows.push([pad(i, n), Math.round(p * 100) / 100]);
+    }
+    rows.sort(function(a, b){ return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); });
+    var probabilities = {};
+    for(i = 0; i < rows.length && i < 16; i++) probabilities[rows[i][0]] = rows[i][1];
+
+    var purity = qubitPurity(st);
+    return {
+      counts: counts,
+      probabilities: probabilities,
+      circuit_depth: circuitDepth + 1,          /* + the measurement layer */
+      entangled: n > 1 ? purity < 0.999 : false,
+      purity: Math.round(purity * 1000) / 1000,
+      states: rows.length,
+      shots: shots,
+      ms: Math.max(1, Math.round(now() - started))
+    };
+  }
+
+  /* ---------- the compiler: a sentence becomes a real circuit ---------- */
+
+  var NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+
+  function wantedQubits(p){
+    var m = p.match(/\b([1-6])\s*(?:qubits?|qbits?)\b/);
+    if(m) return parseInt(m[1], 10);
+    if(/\b(?:a|an|one|single|the)\s+(?:single\s+)?(?:qubit|qbit)\b/.test(p)) return 1;
+    for(var w in NUMBER_WORDS){
+      if(NUMBER_WORDS.hasOwnProperty(w) && new RegExp("\\b" + w + "\\b").test(p)) return NUMBER_WORDS[w];
+    }
+    return 2;
+  }
+
+  function h(i){ return { gate: "h", targets: [i] }; }
+  function x(i){ return { gate: "x", targets: [i] }; }
+  function cx(c, t){ return { gate: "cx", controls: [c], targets: [t] }; }
+  function cz(c, t){ return { gate: "cz", controls: [c], targets: [t] }; }
+  function rz(a, t){ return { gate: "rz", angle: a, targets: [t] }; }
+
+  function compile(prompt){
+    var p = " " + String(prompt || "").toLowerCase().replace(/\s+/g, " ") + " ";
+    var n = Math.max(1, Math.min(MAX_QUBITS, wantedQubits(p)));
+    var gates = [], q;
+
+    if(/\bghz\b/.test(p)){
+      n = Math.max(3, n);
+      gates = [h(0)];
+      for(q = 1; q < n; q++) gates.push(cx(q - 1, q));
+      return { title: n + "-Qubit GHZ State", num_qubits: n, gates: gates };
+    }
+    if(/\b(grover|amplitude[ -]amplification|search)\b/.test(p)){
+      /* 2-qubit Grover marking |11>: one oracle call plus one diffusion step */
+      return {
+        title: "Grover Search — marks |11\u27e9",
+        num_qubits: 2,
+        gates: [h(0), h(1), cz(0, 1), h(0), h(1), x(0), x(1), cz(0, 1), x(0), x(1), h(0), h(1)]
+      };
+    }
+    if(/\bdeutsch\b/.test(p)){
+      /* balanced oracle f(x) = x: q0 ends in |1> only for a balanced function */
+      return {
+        title: "Deutsch's Algorithm (balanced)",
+        num_qubits: 2,
+        gates: [x(1), h(0), h(1), cx(0, 1), h(0)]
+      };
+    }
+    if(/\bteleport/.test(p)){
+      return {
+        title: "Teleportation Setup (Bell pair + measurement)",
+        num_qubits: 3,
+        gates: [h(1), cx(1, 2), cx(0, 1), h(0), cz(0, 2), cx(1, 2)]
+      };
+    }
+    if(/\bbloch\b/.test(p)){
+      return {
+        title: "Bloch Rotation",
+        num_qubits: 1,
+        gates: [h(0), { gate: "ry", angle: DEFAULT_ANGLE, targets: [0] }]
+      };
+    }
+    if(/\b(qaoa|optimis|optimi[sz]ation)\b/.test(p)){
+      n = Math.max(2, Math.min(n, 3));
+      gates = [];
+      for(q = 0; q < n; q++) gates.push(h(q));
+      for(q = 0; q < n; q++) gates.push(rz(0.7854, q));
+      for(q = 0; q < n - 1; q++) gates.push(cx(q, q + 1));
+      return { title: "QAOA Layer (p = 1)", num_qubits: n, gates: gates };
+    }
+    if(/\b(bell|entangl)\w*/.test(p)){
+      return { title: "Bell State Entanglement", num_qubits: 2, gates: [h(0), cx(0, 1)] };
+    }
+    if(/\b(not gate|x gate|bit flip|flip|invert)\b/.test(p)){
+      return { title: "Bit Flip", num_qubits: 1, gates: [x(0)] };
+    }
+    if(/\b(rx|ry|rotation|rotate|phase)\b/.test(p)){
+      return { title: "Qubit Rotation", num_qubits: 1, gates: [{ gate: "rx", angle: DEFAULT_ANGLE, targets: [0] }] };
+    }
+
+    gates = [];
+    for(q = 0; q < n; q++) gates.push(h(q));
+    for(q = 1; q < n; q++) gates.push(cx(0, q));
+    return {
+      title: n === 1 ? "Single Qubit Superposition" : n + "-Qubit Superposition",
+      num_qubits: n,
+      gates: gates
+    };
+  }
+
+  function normaliseGates(raw, n){
+    var out = [], i, g, name, t, controls, c;
+    for(i = 0; i < (raw || []).length && i < MAX_GATES; i++){
+      g = raw[i] || {};
+      name = String(g.gate || "").toLowerCase();
+      t = g.targets && g.targets[0];
+      if(typeof t !== "number" || t < 0 || t >= n) continue;
+      controls = [];
+      if(Array.isArray(g.controls)) for(c = 0; c < g.controls.length && c < 2; c++){
+        if(typeof g.controls[c] === "number" && g.controls[c] >= 0 && g.controls[c] < n && g.controls[c] !== t) controls.push(g.controls[c]);
+      }
+      out.push({
+        gate: name,
+        targets: [t],
+        controls: controls,
+        angle: name === "rx" || name === "ry" || name === "rz" ? (Number(g.angle) || DEFAULT_ANGLE) : undefined
+      });
+    }
+    return out;
+  }
+
+  function localRun(text, shots){
+    var spec = compile(text);
+    var n = Math.max(1, Math.min(MAX_QUBITS, parseInt(spec.num_qubits, 10) || 1));
+    var gates = normaliseGates(spec.gates, n);
+    if(!gates.length) gates = [h(0)];
+    var sim = simulate(n, gates, shots, hashSeed(String(text).toLowerCase()));
+    return {
+      title: spec.title,
+      num_qubits: n,
+      gates: gates,
+      counts: sim.counts,
+      probabilities: sim.probabilities,
+      circuit_depth: sim.circuit_depth,
+      entangled: sim.entangled,
+      purity: sim.purity,
+      states: sim.states,
+      shots: sim.shots,
+      ms: sim.ms,
+      engine: "local"
+    };
+  }
+
+  /* ---------- the explanation, written only from measured numbers ---------- */
+
+  function localAnalysis(persona, d){
+    var keys = Object.keys(d.probabilities || {});
+    var top = keys.slice(0, 3);
+    var shown = top.map(function(k){ return "|" + k + "\u27e9 " + d.probabilities[k] + "%"; }).join(", ") || "no states";
+    var lead = top.length ? Number(d.probabilities[top[0]]) : 0;
+    var second = top.length > 1 ? Number(d.probabilities[top[1]]) : 0;
+    var insight;
+    if(lead >= 95) insight = "one outcome takes almost every shot, so the gates line up instead of interfering";
+    else if(top.length > 1 && Math.abs(lead - second) <= 6) insight = "two outcomes carry the same weight, which is a balanced superposition";
+    else insight = "the weight is spread over several states, so interference decides the winner";
+    var ent = d.entangled
+      ? "The qubits are entangled: one measurement fixes the other, so this is not two separate coin flips."
+      : "Each qubit keeps its own state here, so the histogram is a product of independent biases.";
+    if(persona === "zeus"){
+      return d.title + " \u2014 " + d.num_qubits + " qubit(s), depth " + d.circuit_depth +
+        ". The measurement hands you " + shown + ": " + insight + ". Next order: raise the qubit count and keep the same edge.";
+    }
+    return d.title + " runs " + d.num_qubits + " qubit(s) at depth " + d.circuit_depth +
+      ", and " + d.shots + " shots land on " + shown + " \u2014 " + insight + ". " + ent;
+  }
+
+  /* ---------- the diagram: wires, gate boxes, controls, targets, measurement ---------- */
+
   function angleLabel(a){
     var v = Number(a);
     if(!isFinite(v) || Math.abs(v - 1.5708) < 0.002) return "\u03c0/2";
@@ -10226,23 +10575,22 @@ function makeQR(text) {
     return v.toFixed(2);
   }
 
-  /* ---- the diagram: wires, gate boxes, control dots, targets, measurement ---- */
   function svgCircuit(d){
     var n = Math.max(1, Math.min(6, parseInt(d.num_qubits, 10) || 1));
-    var gates = Array.isArray(d.gates) ? d.gates.slice(0, 40) : [];
+    var gates = Array.isArray(d.gates) ? d.gates.slice(0, MAX_GATES) : [];
     var rowH = 26, padTop = 16, labelW = 28, colW = 40, measW = 34;
     var cols = Math.max(1, gates.length);
     var W = labelW + cols * colW + measW + 12;
     var H = padTop * 2 + (n - 1) * rowH;
     function y(q){ return padTop + q * rowH; }
-    function cross(x, cy){
-      return '<line class="aqc-x" x1="' + (x - 3.2) + '" y1="' + (cy - 3.2) + '" x2="' + (x + 3.2) + '" y2="' + (cy + 3.2) + '"/>' +
-             '<line class="aqc-x" x1="' + (x - 3.2) + '" y1="' + (cy + 3.2) + '" x2="' + (x + 3.2) + '" y2="' + (cy - 3.2) + '"/>';
+    function cross(cx0, cy){
+      return '<line class="aqc-x" x1="' + (cx0 - 3.2) + '" y1="' + (cy - 3.2) + '" x2="' + (cx0 + 3.2) + '" y2="' + (cy + 3.2) + '"/>' +
+             '<line class="aqc-x" x1="' + (cx0 - 3.2) + '" y1="' + (cy + 3.2) + '" x2="' + (cx0 + 3.2) + '" y2="' + (cy - 3.2) + '"/>';
     }
-    function target(x, cy){
-      return '<circle class="aqc-tgt" cx="' + x + '" cy="' + cy + '" r="6.2"/>' +
-             '<line class="aqc-wire" x1="' + (x - 6.2) + '" y1="' + cy + '" x2="' + (x + 6.2) + '" y2="' + cy + '"/>' +
-             '<line class="aqc-wire" x1="' + x + '" y1="' + (cy - 6.2) + '" x2="' + x + '" y2="' + (cy + 6.2) + '"/>';
+    function target(cx0, cy){
+      return '<circle class="aqc-tgt" cx="' + cx0 + '" cy="' + cy + '" r="6.2"/>' +
+             '<line class="aqc-wire" x1="' + (cx0 - 6.2) + '" y1="' + cy + '" x2="' + (cx0 + 6.2) + '" y2="' + cy + '"/>' +
+             '<line class="aqc-wire" x1="' + cx0 + '" y1="' + (cy - 6.2) + '" x2="' + cx0 + '" y2="' + (cy + 6.2) + '"/>';
     }
 
     var out = '<svg class="aqc-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Quantum circuit: ' + esc(d.title || "circuit") + '">';
@@ -10258,22 +10606,22 @@ function makeQR(text) {
       var t = (g.targets && g.targets[0]);
       var cs = Array.isArray(g.controls) ? g.controls : [];
       if(typeof t !== "number" || t < 0 || t >= n) return;
-      var x = labelW + 20 + i * colW;
+      var gx = labelW + 20 + i * colW;
 
       if(name === "cx" || name === "cz" || name === "swap" || name === "ccx"){
         var ys = [y(t)], k;
         for(k = 0; k < cs.length; k++){ if(cs[k] >= 0 && cs[k] < n) ys.push(y(cs[k])); }
         if(ys.length > 1){
-          out += '<line class="aqc-conn" x1="' + x + '" y1="' + Math.min.apply(null, ys) + '" x2="' + x + '" y2="' + Math.max.apply(null, ys) + '"/>';
+          out += '<line class="aqc-conn" x1="' + gx + '" y1="' + Math.min.apply(null, ys) + '" x2="' + gx + '" y2="' + Math.max.apply(null, ys) + '"/>';
         }
         for(k = 0; k < cs.length; k++){
           if(cs[k] < 0 || cs[k] >= n) continue;
-          if(name === "swap") out += cross(x, y(cs[k]));
-          else out += '<circle class="aqc-ctrl" cx="' + x + '" cy="' + y(cs[k]) + '" r="3.3"/>';
+          if(name === "swap") out += cross(gx, y(cs[k]));
+          else out += '<circle class="aqc-ctrl" cx="' + gx + '" cy="' + y(cs[k]) + '" r="3.3"/>';
         }
-        if(name === "swap") out += cross(x, y(t));
-        else if(name === "cz") out += '<circle class="aqc-ctrl" cx="' + x + '" cy="' + y(t) + '" r="3.3"/>';
-        else out += target(x, y(t));
+        if(name === "swap") out += cross(gx, y(t));
+        else if(name === "cz") out += '<circle class="aqc-ctrl" cx="' + gx + '" cy="' + y(t) + '" r="3.3"/>';
+        else out += target(gx, y(t));
         return;
       }
 
@@ -10281,9 +10629,9 @@ function makeQR(text) {
       var angled = (name === "rx" || name === "ry" || name === "rz");
       var sub = angled ? angleLabel(g.angle) : "";
       var bw = Math.max(24, label.length * 6.6 + 12);
-      out += '<rect class="aqc-gate" x="' + (x - bw / 2) + '" y="' + (y(t) - 10) + '" width="' + bw + '" height="20" rx="5"/>';
-      out += '<text class="aqc-g" x="' + x + '" y="' + (y(t) + (angled ? -0.5 : 4)) + '">' + esc(label) + '</text>';
-      if(sub) out += '<text class="aqc-sub" x="' + x + '" y="' + (y(t) + 8) + '">' + esc(sub) + '</text>';
+      out += '<rect class="aqc-gate" x="' + (gx - bw / 2) + '" y="' + (y(t) - 10) + '" width="' + bw + '" height="20" rx="5"/>';
+      out += '<text class="aqc-g" x="' + gx + '" y="' + (y(t) + (angled ? -0.5 : 4)) + '">' + esc(label) + '</text>';
+      if(sub) out += '<text class="aqc-sub" x="' + gx + '" y="' + (y(t) + 8) + '">' + esc(sub) + '</text>';
     });
 
     var mx = labelW + cols * colW + 10;
@@ -10308,17 +10656,31 @@ function makeQR(text) {
     }
     if(!bars) bars = '<div class="aqc-bar"><span class="aqc-ket">\u2014</span><span class="aqc-track"></span><span class="aqc-pct">no data</span></div>';
 
+    var engine = d.engine === "q-core" ? "Qiskit Aer" : "local statevector";
+    var meta = '<div class="aqc-meta"><span>engine <i>' + esc(engine) + '</i></span>' +
+               '<span><i>' + esc(d.shots || SHOTS) + '</i> shots</span>' +
+               '<span><i>' + esc(Object.keys(probs).length) + '</i> states</span>' +
+               (d.ms != null ? '<span><i>' + esc(d.ms) + '</i> ms</span>' : '') + '</div>';
+
     return '<div class="aqc-card">' +
              '<div class="aqc-head">' +
                '<div class="aqc-title">' + esc(d.title || "Quantum Circuit") + '</div>' +
                '<div class="aqc-badges">' +
+                 (d.entangled ? '<span class="aqc-flag">ENTANGLED</span>' : '') +
                  '<span class="aqc-badge"><b>' + esc(d.num_qubits) + '</b>QUBITS</span>' +
-                 '<span class="aqc-badge"><b>' + esc(d.circuit_depth) + '</b>DEPTH</span>' +
+                 '<span class="aqc-badge"><b>' + esc(d.circuit_depth != null ? d.circuit_depth : "\u2014") + '</b>DEPTH</span>' +
                '</div>' +
              '</div>' +
              '<div class="aqc-diagram">' + svgCircuit(d) + '</div>' +
              '<div class="aqc-bars">' + bars + '</div>' +
+             meta +
            '</div>';
+  }
+
+  function renderResult(wrap, d){
+    if(!wrap) return;
+    var analysis = String(d && d.analysis == null ? "" : d.analysis).trim();
+    wrap.innerHTML = card(d) + (analysis ? '<p class="aqc-analysis">' + esc(analysis) + '</p>' : "");
   }
 
   /* "Quantum of Solace" and "Quantum Leap" are a film and a series, not circuits:
@@ -10339,8 +10701,31 @@ function makeQR(text) {
     try{ if(typeof state === "string" && state === "thinking") setState("idle"); }catch(e){}
   }
 
+  var laneDownUntil = 0;
+
+  async function askLane(text, persona, shots){
+    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+    var timer = setTimeout(function(){ try{ if(ctrl) ctrl.abort(); }catch(e){} }, LANE_TIMEOUT);
+    try{
+      var res = await fetch(BASE + "/api/quantum", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: text, persona: persona, shots: shots }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      var data = null;
+      try{ data = await res.json(); }catch(e){ data = null; }
+      if(!res.ok || !data || data.error || !Array.isArray(data.gates) || !data.gates.length){
+        throw new Error((data && (data.message || data.error)) || ("HTTP " + res.status));
+      }
+      return data;
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+
   async function runQuantum(text){
-    var wrap = null, statusEl = null, slow = null, persona = "aura";
+    var wrap = null, persona = "aura";
     try{ if(typeof mode === "string" && mode === "zeus") persona = "zeus"; }catch(e){}
 
     try{
@@ -10354,72 +10739,59 @@ function makeQR(text) {
       wrap = bubble && bubble.lastChild ? bubble.lastChild : bubble;
       if(bubble && bubble.classList) bubble.classList.add("aqc-bubble");
       wrap.className = "aqc-wrap";
-      wrap.innerHTML = '<div class="aqc-status"><span class="aqc-dot"></span>Initializing Q-Core &amp; running ' + SHOTS + ' quantum shots\u2026</div>';
-      statusEl = wrap.firstChild;
+      wrap.innerHTML = '<div class="aqc-status"><span class="aqc-dot"></span>Compiling the circuit and running ' + SHOTS + ' shots\u2026</div>';
 
-      slow = setTimeout(function(){
-        if(statusEl) statusEl.innerHTML = '<span class="aqc-dot"></span>Q-Core is waking from a cold start \u2014 still running ' + SHOTS + ' shots\u2026';
-      }, 12000);
-
-      var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
-      var timer = setTimeout(function(){ try{ if(ctrl) ctrl.abort(); }catch(e){} }, TIMEOUT);
-      var res, data = null;
+      var result = null, localError = null, finalText = "";
+      var t0 = now();
       try{
-        res = await fetch(BASE + "/api/quantum", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: text, persona: persona, shots: SHOTS }),
-          signal: ctrl ? ctrl.signal : undefined
-        });
-        try{ data = await res.json(); }catch(e){ data = null; }
-      }finally{
-        clearTimeout(timer);
-        clearTimeout(slow);
-        slow = null;
-      }
-      if(!res) throw new Error("no response from the Q-Core");
-      if(!res.ok || !data || data.error){
-        throw new Error((data && (data.message || data.error)) || ("HTTP " + res.status));
+        result = localRun(text, SHOTS);
+      }catch(err){
+        localError = err;
       }
 
-      if(statusEl && statusEl.parentNode) statusEl.parentNode.removeChild(statusEl);
-      statusEl = null;
-      wrap.insertAdjacentHTML("beforeend", card(data));
+      if(result){
+        result.analysis = localAnalysis(persona, result);
+        renderResult(wrap, result);                       /* real result, drawn at once */
+        finalText = result.analysis;
+      }
 
-      var analysis = String(data.analysis == null ? "" : data.analysis).trim();
-      if(analysis){
-        var p = document.createElement("p");
-        p.className = "aqc-analysis";
-        p.textContent = analysis;
-        wrap.appendChild(p);
+      /* the Q-Core lane refines the circuit and writes the persona's explanation */
+      if(now() >= laneDownUntil){
+        try{
+          var lane = await askLane(text, persona, SHOTS);
+          lane.engine = "q-core";
+          lane.shots = SHOTS;
+          lane.ms = Math.max(1, Math.round(now() - t0));
+          if(!lane.analysis) lane.analysis = localAnalysis(persona, lane);
+          renderResult(wrap, lane);
+          finalText = lane.analysis;
+        }catch(err){
+          laneDownUntil = now() + LANE_RETRY;             /* quiet for five minutes */
+        }
+      }
+
+      if(!result && !finalText){
+        throw (localError || new Error("the circuit could not be compiled"));
       }
 
       try{ setState("speaking"); }catch(e){}
-      try{ convo.push({ r: "a", t: (data.title || "Quantum run") + (analysis ? "\n\n" + analysis : "") }); }catch(e){}
+      try{ convo.push({ r: "a", t: (result ? result.title : "Quantum run") + "\n\n" + finalText }); }catch(e){}
       try{ saveChat(); }catch(e){}
-      /* the persona already speaks its chat answers; the quantum explanation joins in */
-      try{ if(analysis && typeof speak === "function") speak(analysis); }catch(e){}
+      try{ if(finalText && typeof speak === "function") speak(finalText); }catch(e){}
       try{ var m = document.getElementById("msgs"); if(m) m.scrollTop = 1e9; }catch(e){}
       try{ if(typeof slog === "function") slog("<b>QUANTUM</b> " + esc(String(text).slice(0, 40))); }catch(e){}
     }catch(err){
-      var reason = String((err && err.message) || "network error").replace(/[.\s]+$/, "");
-      var msg = (err && err.name === "AbortError")
-        ? "Q-Core timed out after " + Math.round(TIMEOUT / 1000) + "s \u2014 the lane may still be cold-starting. Your chat is unaffected; ask again in a moment."
-        : "Q-Core could not answer: " + reason + " \u2014 your chat is unaffected.";
-      try{ if(statusEl && statusEl.parentNode) statusEl.parentNode.removeChild(statusEl); }catch(e){}
+      var reason = String((err && err.message) || "unknown error").replace(/[.\s]+$/, "");
+      var msg = "The circuit could not run: " + reason + " \u2014 your chat is unaffected.";
       try{
         if(wrap){
-          var box = document.createElement("div");
-          box.className = "aqc-error";
-          box.textContent = msg;
-          wrap.appendChild(box);
+          wrap.innerHTML = '<div class="aqc-error">' + esc(msg) + '</div>';
         }
       }catch(e){}
       try{ convo.push({ r: "a", t: msg }); }catch(e){}
       try{ saveChat(); }catch(e){}
       try{ if(typeof slog === "function") slog("<b>QUANTUM</b> failed: " + esc(String(msg).slice(0, 80))); }catch(e){}
     }finally{
-      if(slow) clearTimeout(slow);
       busyOff();
     }
   }
@@ -10449,12 +10821,30 @@ function makeQR(text) {
     setTimeout(install, 1500);
   }
 
-  window.__auraQuantumRun = function(prompt, persona, shots){
-    return fetch(BASE + "/api/quantum", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: String(prompt || ""), persona: persona === "zeus" ? "zeus" : "aura", shots: Math.max(1, Math.min(2048, parseInt(shots, 10) || SHOTS)) })
-    }).then(function(r){ return r.json(); });
+  /* test seam + the diagnostics check read this */
+  window.__auraQuantumLocal = {
+    version: 2,
+    maxQubits: MAX_QUBITS,
+    compile: compile,
+    simulate: simulate,
+    run: function(text, shots){ return localRun(text, shots || SHOTS); }
+  };
+
+  window.__auraQuantumRun = async function(prompt, persona, shots){
+    var text = String(prompt || "");
+    var who = persona === "zeus" ? "zeus" : "aura";
+    var n = Math.max(1, Math.min(4096, parseInt(shots, 10) || SHOTS));
+    try{
+      var lane = await askLane(text, who, n);
+      lane.engine = "q-core";
+      lane.shots = n;
+      if(!lane.analysis) lane.analysis = localAnalysis(who, lane);
+      return lane;
+    }catch(e){
+      var local = localRun(text, n);
+      local.analysis = localAnalysis(who, local);
+      return local;
+    }
   };
 })();
 </script>
@@ -10506,14 +10896,27 @@ function makeQR(text) {
   }
 
   async function quantumCheck(){
+    /* the engine ships with the page, so this runs a real circuit instead of probing
+       a host: a Bell pair, 256 shots, and it must come back with measured states. */
+    var local = (typeof window !== "undefined") ? window.__auraQuantumLocal : null;
+    if(local && typeof local.run === "function"){
+      try{
+        var t0 = performance.now();
+        var res = local.run("bell state", 256);
+        var states = res && res.probabilities ? Object.keys(res.probabilities).length : 0;
+        return { ok: states > 0, label: "Quantum engine", note: states > 0 ? "local statevector \u00b7 " + local.maxQubits + " qubits \u00b7 " + Math.round(performance.now() - t0) + " ms" : "compiled but returned no states" };
+      }catch(e){
+        return { ok: false, label: "Quantum engine", note: "local run failed" };
+      }
+    }
     try{
       var r = await fetch(BASE + "/api/quantum", { method: "HEAD", signal: AbortSignal.timeout(5000) });
       /* the FastAPI lane answers HEAD with 405; a host without the route answers 404,
          and the Node backend's own-site guard answers 403 — neither is usable. */
       var live = [200, 400, 405, 422].indexOf(r.status) >= 0;
-      return { ok: live, label: "Quantum lane", note: live ? "reachable (HTTP " + r.status + ")" : "not deployed on this host (HTTP " + r.status + ")" };
+      return { ok: live, label: "Quantum engine", note: live ? "remote (HTTP " + r.status + ")" : "not on this host (HTTP " + r.status + ")" };
     }catch(e){
-      return { ok: false, label: "Quantum lane", note: "unreachable" };
+      return { ok: false, label: "Quantum engine", note: "unreachable" };
     }
   }
 
