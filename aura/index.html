@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="1ef798ed6631"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="fc42243dba17"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -11335,7 +11335,7 @@ function makeQR(text) {
       title: "Superposition",
       body: "A superposition is a state written as a weighted sum of basis states: α|0⟩ + β|1⟩, with |α|² + |β|² = 1. The weights are complex amplitudes, not hidden bits — the qubit is not secretly 0 or 1 before you look. A Hadamard gate turns |0⟩ into (|0⟩ + |1⟩)/√2, and measuring that state gives 0 or 1 with equal probability. The power comes only when amplitudes interfere: n qubits hold 2ⁿ amplitudes, but reading them out still costs exponentially many measurements.",
       demo: "superposition 3 qubits",
-      refs: "Nielsen & Chuang §1.2; Qiskit textbook, 'Superposition'."
+      refs: "Nielsen & Chuang §1.2; IBM Quantum Learning, 'Superposition'."
     },
     {
       id: "entanglement",
@@ -11343,7 +11343,7 @@ function makeQR(text) {
       title: "Entanglement",
       body: "A two-qubit state is entangled when it cannot be written as a product of two single-qubit states. The Bell state (|00⟩ + |11⟩)/√2 is the standard example: each qubit alone is a fair coin, yet the two outcomes always agree. Entanglement is a correlation stronger than any shared classical randomness (Bell/CHSH tests: classical bound 2, quantum value 2√2 ≈ 2.828), and it cannot carry a message by itself — you still need ordinary communication to interpret your result.",
       demo: "bell state banao",
-      refs: "Nielsen & Chuang §1.3.7; Bell 1964; Aspect, Grangier & Roger 1982."
+      refs: "Nielsen & Chuang §1.3.6 (Bell states), §2.6 (EPR and the Bell inequality); Bell 1964; Aspect, Grangier & Roger 1982."
     },
     {
       id: "qubit",
@@ -11351,7 +11351,7 @@ function makeQR(text) {
       title: "Qubit versus bit",
       body: "A classical bit is exactly 0 or 1. A qubit is a unit vector in a two-dimensional complex space, so it has a continuum of states (any point on the Bloch sphere) while a measurement still returns a single classical bit. Two qubits are not 'two bits at once': they hold four amplitudes that can interfere, which is where the extra computational room comes from. Reading a qubit destroys the state you measured, so algorithms must arrange the answer to appear in the final measurement.",
       demo: "superposition 2 qubits",
-      refs: "Nielsen & Chuang §1.2; Preskill notes §1."
+      refs: "Nielsen & Chuang §1.2; Preskill notes ch. 2 (Foundations I: States and Ensembles)."
     },
     {
       id: "measurement",
@@ -11359,7 +11359,7 @@ function makeQR(text) {
       title: "Measurement and collapse",
       body: "A projective measurement picks a basis and returns one outcome with probability equal to the squared magnitude of that amplitude. The state is then updated to the matching basis state (the 'collapse'), so repeating the same measurement gives the same answer. Because the basis matters, a circuit usually applies Hadamard gates before measuring — measuring in the X basis is what turns phase information into a readable bit. This engine does exactly that: it multiplies the state vector and then samples |amplitude|² for the requested number of shots.",
       demo: "deutsch algorithm",
-      refs: "Nielsen & Chuang §2.2.3; Qiskit textbook, 'Measurement'."
+      refs: "Nielsen & Chuang §2.2.3 (quantum measurement), §2.2.5 (projective measurements); IBM Quantum Learning, 'Measurement'."
     },
     {
       id: "decoherence",
@@ -11367,7 +11367,7 @@ function makeQR(text) {
       title: "Decoherence and noise",
       body: "A real qubit is never isolated: it exchanges energy and phase with its environment, which entangles the qubit with degrees of freedom nobody tracks. The visible effect is that off-diagonal terms of the density matrix decay (T₂ dephasing) and the excited state relaxes (T₁), so interference fades and the state drifts toward a classical mixture. That is why hardware needs millikelvin temperatures, dynamical decoupling and error correction; the exact statevector you see here is the noiseless ideal, not a device.",
       demo: "bell state banao",
-      refs: "Nielsen & Chuang §8.3; Preskill notes §3."
+      refs: "Nielsen & Chuang §8.3 (examples of quantum noise); Preskill notes ch. 3 (quantum channels: depolarising, dephasing, amplitude damping)."
     },
     {
       id: "gates",
@@ -11375,15 +11375,15 @@ function makeQR(text) {
       title: "Gates and circuits",
       body: "A gate is a unitary matrix applied to selected qubits: H, X, Y, Z, S, T, and rotations RX/RY/RZ act on one qubit, while CX, CZ, SWAP and CCX need control qubits. Unitaries are reversible, so a circuit is a sequence of them read left to right, and depth counts how many layers of gates act on the same wire. H creates superposition, CX turns superposition into entanglement, and phase gates are what let amplitudes cancel — that cancellation, not parallelism by itself, is what makes a quantum algorithm faster.",
       demo: "ghz 3 qubits",
-      refs: "Nielsen & Chuang §4.2–4.3; Qiskit textbook, 'Quantum circuits'."
+      refs: "Nielsen & Chuang §4.2 (single qubit operations), §4.3 (controlled operations); IBM Quantum Learning, 'Quantum circuits'."
     },
     {
       id: "shor",
       match: /shor|factori[sz]/i,
       title: "Shor's algorithm",
-      body: "Shor's algorithm factors an integer N by reducing it to order finding: it finds the period r of a mod N, then uses gcd(a^(r/2) ± 1, N) to get the factors, and the period is extracted with a Quantum Fourier Transform. The quantum part gives a polynomial-time speedup over the best known classical algorithms. It needs thousands of logical qubits (millions of physical ones with error correction) for RSA-2048, which is why the practical threat is still ahead — but it is also why post-quantum cryptography is being standardised now.",
+      body: "Shor's algorithm factors an integer N by reducing it to order finding: it finds the period r of a mod N, then uses gcd(a^(r/2) ± 1, N) to get the factors, and the period is extracted with a Quantum Fourier Transform. The quantum part gives a polynomial-time speedup over the best known classical algorithms. For RSA-2048 the best published resource estimates are in the thousands of logical qubits and millions of physical ones: Gidney and Ekerå (2021) put it at about 20 million noisy qubits for an eight-hour run. That is why the practical threat is still ahead — and why post-quantum cryptography is being standardised now.",
       demo: "qft circuit",
-      refs: "Shor 1994; Nielsen & Chuang §5.3; NIST post-quantum standardisation."
+      refs: "Shor 1994; Nielsen & Chuang §5.3 (order-finding and factoring); Gidney & Ekerå 2021 (RSA-2048 resource estimate); NIST post-quantum cryptography project."
     },
     {
       id: "grover",
@@ -11391,7 +11391,7 @@ function makeQR(text) {
       title: "Grover's search",
       body: "Grover's algorithm finds one marked item among N by repeating two steps about √N times: an oracle that flips the sign of the marked state, and a diffusion step that reflects every amplitude about the average. Each round rotates the state a little closer to the answer, so the marked outcome grows from 1/N to nearly 1 — the card's two-qubit version leaves |11⟩ at 100%. The speedup is quadratic (√N instead of N), which is real but mild: it does not break symmetric keys, it only halves their effective bit length.",
       demo: "grover search",
-      refs: "Grover 1996; Nielsen & Chuang §6; Qiskit textbook, 'Grover's algorithm'."
+      refs: "Grover 1996; Nielsen & Chuang §6 (quantum search algorithms); IBM Quantum Learning, 'Grover's algorithm'."
     },
     {
       id: "bloch",
@@ -11399,7 +11399,7 @@ function makeQR(text) {
       title: "The Bloch sphere",
       body: "Every pure single-qubit state maps to a point on the surface of a sphere: the north pole is |0⟩, the south pole |1⟩, and the equator holds equal superpositions whose phase sets the longitude. RX, RY and RZ are rotations about those axes, and a Hadamard is a rotation that moves |0⟩ to the +X point. Mixed states (after noise or when only part of an entangled system is described) sit inside the sphere, and the distance from the centre measures how mixed the state is.",
       demo: "bloch rotation",
-      refs: "Nielsen & Chuang §1.2, §2.4; Qiskit textbook, 'Visualising a single qubit'."
+      refs: "Nielsen & Chuang §1.2, §4.2; Preskill notes ch. 2, §2.3.2 (Bloch sphere)."
     },
     {
       id: "teleport",
@@ -11413,17 +11413,17 @@ function makeQR(text) {
       id: "qec",
       match: /error correct|repetition code|surface code|fault toler/i,
       title: "Quantum error correction",
-      body: "You cannot copy a qubit (no-cloning), so errors are handled by spreading one logical qubit over several physical qubits and measuring parity checks that reveal the error without revealing the data. The 3-qubit repetition code protects against bit flips, the Shor code also handles phase flips, and the surface code is the leading hardware candidate. Below a threshold error rate (roughly 1% for the surface code) adding more physical qubits reduces the logical error, which is the path to fault tolerance.",
+      body: "You cannot copy a qubit (no-cloning), so errors are handled by spreading one logical qubit over several physical qubits and measuring parity checks that reveal the error without revealing the data. The 3-qubit repetition code protects against bit flips, the Shor code also handles phase flips, and the surface code is the leading hardware candidate. Below a threshold error rate — about 1% per gate for the surface code in the standard circuit-level noise model, with published values between 0.5% and 1.1% — adding more physical qubits reduces the logical error, which is the path to fault tolerance.",
       demo: "ghz 3 qubits",
-      refs: "Nielsen & Chuang ch. 10; Fowler et al. 2012 (surface code)."
+      refs: "Nielsen & Chuang ch. 10; Fowler et al. 2012 (surface codes); Stephens 2014 (thresholds 0.5%–1.1%)."
     },
     {
       id: "qml",
       match: /quantum (ai|ml|machine learning)|qml|quantum neural/i,
       title: "Quantum machine learning, honestly",
-      body: "Most current QML is variational: a parameterised circuit is run on hardware, a classical optimiser updates its angles, and the loop repeats — the same idea as a neural network with a quantum layer. Proven speedups exist only for narrow problems, and loading classical data into a quantum state is itself a bottleneck that can erase the advantage. No published result shows a quantum model beating today's large classical models on general tasks, so treat 'quantum AI is 10 years ahead' claims as marketing until a peer-reviewed benchmark says otherwise.",
+      body: "Most current QML is variational: a parameterised circuit is run on hardware, a classical optimiser updates its angles, and the loop repeats — the same idea as a neural network with a quantum layer. Proven speedups exist only for narrow problems, and loading classical data into a quantum state is itself a bottleneck that can erase the advantage. Claims that a quantum model is ten years ahead of classical AI are not backed by a peer-reviewed benchmark on general tasks, so treat them as marketing until one exists.",
       demo: "qaoa layer",
-      refs: "Preskill 2018 (NISQ); Cerezo et al. 2021 (variational algorithms); Qiskit ML docs."
+      refs: "Preskill 2018 (NISQ); Cerezo et al. 2021 (variational algorithms); Qiskit Machine Learning documentation."
     },
     {
       id: "bell",
@@ -11455,7 +11455,7 @@ function makeQR(text) {
       title: "VQE — a hybrid way to find ground states",
       body: "The variational quantum eigensolver guesses a state with a parameterised circuit, measures the energy <H> by summing expectation values of Pauli terms, and hands the number to a classical optimiser that updates the angles, repeating until the energy stops falling. Its virtue is hardware cost: shallow circuits, few qubits, and the hard linear algebra left to the classical side. Its limit is a rugged landscape (barren plateaus) and the many circuit runs the optimiser needs, so small chemistry on a few dozen qubits is the honest target.",
       demo: "qaoa layer",
-      refs: "Peruzzo et al. 2014 (VQE); Cerezo et al. 2021 (variational algorithms); Qiskit textbook, 'VQE'."
+      refs: "Peruzzo et al. 2014 (VQE); Cerezo et al. 2021 (variational algorithms); IBM Quantum Learning, 'VQE'."
     },
     {
       id: "qaoa",
@@ -11463,7 +11463,7 @@ function makeQR(text) {
       title: "QAOA — optimisation by alternating layers",
       body: "QAOA prepares a uniform superposition, then repeats two layers: a phase separator that encodes the problem's cost function, and a mixer that lets amplitudes move between solutions. With p layers and 2p angles a classical optimiser tunes the circuit; deeper layers cost more coherence. For Max-Cut the cost Hamiltonian is a sum of ZZ terms and even p = 1 beats guessing, but no proof says it beats the best classical solver on real instances, which is why it is studied as a benchmark rather than sold as a win.",
       demo: "qaoa layer",
-      refs: "Farhi, Goldstone & Gutmann 2014 (QAOA); Cerezo et al. 2021; Qiskit textbook, 'QAOA'."
+      refs: "Farhi, Goldstone & Gutmann 2014 (QAOA); Cerezo et al. 2021 (variational algorithms); IBM Quantum Learning, 'QAOA'."
     },
     {
       id: "qkd",
@@ -11471,7 +11471,7 @@ function makeQR(text) {
       title: "Quantum key distribution (BB84)",
       body: "BB84 sends each bit as a single photon polarised in one of two bases chosen at random; the receiver also measures in a random basis, and both sides keep only the rounds where the bases matched. An eavesdropper who measures in the wrong basis disturbs the state, and that disturbance shows up when a subset of the key is compared in public, so an attack is detected and not merely made harder. The catch is practical: a real quantum channel, trusted detectors and an authenticated classical channel are required, so QKD complements post-quantum cryptography rather than replacing it.",
       demo: "bernstein-vazirani",
-      refs: "Bennett & Brassard 1984 (BB84); Ekert 1991 (E91); NIST IR 8105 (QKD FAQ)."
+      refs: "Bennett & Brassard 1984 (BB84); Ekert 1991 (E91); Nielsen & Chuang §12.6.3 (quantum key distribution)."
     },
     {
       id: "nisq",
@@ -11479,7 +11479,7 @@ function makeQR(text) {
       title: "NISQ — what today's hardware can do",
       body: "NISQ means a few hundred noisy physical qubits without full error correction: gate error rates around 10^-3, coherence measured in microseconds, and shallow circuits only. In that regime the honest work is benchmarking, small chemistry and materials simulations, error mitigation such as zero-noise extrapolation and readout correction, and algorithm research — not running Shor. Preskill coined the term in 2018 for a transitional era, and it still describes the machines that exist: narrow measured wins, not general intelligence.",
       demo: "ghz 5 qubits",
-      refs: "Preskill 2018 (NISQ); IBM Quantum roadmap; Qiskit textbook, 'NISQ'."
+      refs: "Preskill 2018 (NISQ); Arute et al. 2019 (the supremacy experiment)."
     },
     {
       id: "nocloning",
@@ -11487,7 +11487,7 @@ function makeQR(text) {
       title: "The no-cloning theorem",
       body: "No unitary copies an arbitrary unknown state: a copier would have to map |psi>|0> to |psi>|psi> for every psi, and linearity forbids it, because the same map applied to a superposition would have to produce a product of two copies. So a qubit cannot be backed up, which is exactly why error correction spreads one logical qubit over many physical ones instead of duplicating it, and why QKD can detect eavesdropping. Orthogonal states you already know can be copied; the theorem is about an unknown state.",
       demo: "bell state banao",
-      refs: "Wootters & Zurek 1982; Nielsen & Chuang §1.3.5 and §12.1."
+      refs: "Wootters & Zurek 1982; Nielsen & Chuang §1.3.5 (qubit copying circuit?)."
     },
     {
       id: "simulation",
@@ -11519,7 +11519,7 @@ function makeQR(text) {
       title: "Quantum annealing",
       body: "An annealer does not run gate circuits: it encodes a problem as the ground state of an Ising Hamiltonian, starts in an easy state, and slowly turns the problem term on so the system stays in its ground state (the adiabatic idea). D-Wave's machines carry thousands of superconducting flux qubits and are used for scheduling and sampling; whether they beat tuned classical solvers on useful problems is still disputed. It is a different model of computation, not a faster gate machine.",
       demo: "qaoa layer",
-      refs: "Kadowaki & Nishimori 1998; Farhi et al. 2000 (adiabatic); D-Wave systems documentation."
+      refs: "Kadowaki & Nishimori 1998; Farhi et al. 2000 (quantum computation by adiabatic evolution)."
     },
     {
       id: "topology",
@@ -11527,7 +11527,7 @@ function makeQR(text) {
       title: "Topological qubits",
       body: "A topological qubit stores its information non-locally, in the exchange (braiding) of quasiparticles such as Majorana modes, so a local disturbance cannot read or spoil a single qubit and error rates should fall by physics rather than by active correction. That promise is why Microsoft bets on the approach, and also why the field is cautious: the signatures are hard to measure and earlier results were retracted. No topological qubit has yet demonstrated the promised protection, so treat timelines as research plans.",
       demo: "ghz 3 qubits",
-      refs: "Kitaev 2003 (toric code); Nayak et al. 2008 (non-Abelian anyons); Microsoft Quantum research updates."
+      refs: "Kitaev 2003 (fault-tolerant quantum computation by anyons); Nayak et al. 2008 (non-Abelian anyons and topological quantum computation)."
     }
   ];
 
