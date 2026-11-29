@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="cd7d2cae602f"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="d72ebbc9f8cb"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -6930,6 +6930,9 @@ function makeQR(text) {
         var claimed = false;
         try{ claimed = !!(window.__auraIntent && window.__auraIntent(t)); }catch(e){ claimed = false; }
         if(claimed){ try{ inpEl.value = ''; }catch(e){} return; }
+        /* spoken words deserve a spoken answer: the ear only spoke back when the wake
+           word set V.expect, so a mic-dictated question was answered in text only */
+        try{ window.__auraWantVoiceReply = true; }catch(e){}
         sendBtn.click();
       }
       function stop(){
@@ -8455,7 +8458,7 @@ function makeQR(text) {
       }
       var said = String(text).replace(/[*_`#>]/g, " ").replace(/\s+/g, " ").slice(0, 600);
       var u = new SpeechSynthesisUtterance(said);
-      u.rate = 1; u.pitch = 1;
+      u.rate = 0.93; u.pitch = 1.07; u.volume = 0.92;
       u.lang = /[\u0900-\u097F]/.test(String(text)) ? "hi-IN" : "en-IN";
       if(V.rec){ try{ V.rec.onend = null; V.rec.abort(); }catch(e){} }
       if(P.open) sheetSet("speaking", null, said);
@@ -8463,6 +8466,53 @@ function makeQR(text) {
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     }catch(e){ if(V.armed) V.timer = setTimeout(wakeListen, 420); }
   }
+  /* ---- one calm, polite voice for every spoken line ----
+     Each module used to build its own utterance with the platform default: a flat,
+     robotic read at rate 1. The wrapper tunes every utterance once (slow, warm, a
+     little soft) and picks a pleasant voice when the device has one, so the reply
+     sounds spoken to a person instead of announced by a machine. */
+  function voicePick(lang){
+    var sp = window.speechSynthesis;
+    var list = [];
+    try{ list = (sp && sp.getVoices && sp.getVoices()) || []; }catch(e){ list = []; }
+    if(!list.length) return null;
+    var want = lang === "hi"
+      ? [/google\s+hindi|\u0939\u093f\u0928\u094d\u0926\u0940/i, /microsoft\s+(swara|kalpana|neerja)/i, /lekha/i, /google\s+uk\s+english\s+female/i]
+      : [/google\s+uk\s+english\s+female/i, /samantha|karen|moira|tessa|fiona|serena/i,
+         /microsoft\s+(zira|aria|jenny|eva|heera)/i, /google\s+us\s+english/i, /female/i];
+    for(var w = 0; w < want.length; w++){
+      for(var i = 0; i < list.length; i++){
+        if(want[w].test(String(list[i].name || ""))) return list[i];
+      }
+    }
+    var pref = lang === "hi" ? ["hi-IN", "hi", "en-IN"] : ["en-IN", "en-GB", "en-US", "en"];
+    for(var p = 0; p < pref.length; p++){
+      for(var j = 0; j < list.length; j++){
+        if(String(list[j].lang || "").toLowerCase().indexOf(pref[p].toLowerCase()) === 0) return list[j];
+      }
+    }
+    return list[0];
+  }
+  (function tuneVoice(){
+    var sp = window.speechSynthesis;
+    if(!sp || sp.__auraTuned) return;
+    sp.__auraTuned = true;
+    var orig = sp.speak.bind(sp);
+    sp.speak = function(u){
+      try{
+        if(u && !u.__auraTuned){
+          u.__auraTuned = true;
+          var lang = /^hi/i.test(String(u.lang || "")) ? "hi" : "en";
+          var v = voicePick(lang);
+          if(v){ u.voice = v; if(!u.lang) u.lang = v.lang; }
+          u.rate = 0.93; u.pitch = 1.07; u.volume = 0.92;
+        }
+      }catch(e){}
+      return orig(u);
+    };
+    try{ if(sp.addEventListener) sp.addEventListener("voiceschanged", function(){ voicePick("en"); }); }catch(e){}
+  })();
+
   function beep(freq, dur){
     try{
       var AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
@@ -8763,7 +8813,13 @@ function makeQR(text) {
     var orig = window.addMsg;
     window.addMsg = function(role, text, noSave){
       var d = orig.apply(this, arguments);
-      try{ if(String(role) === "a" && V.expect){ V.expect = false; say(String(text || "")); } }catch(e){}
+      /* V.expect is the wake-word path; __auraWantVoiceReply is the mic/dictation path */
+      try{
+        if(String(role) === "a" && (V.expect || window.__auraWantVoiceReply)){
+          V.expect = false; window.__auraWantVoiceReply = false;
+          say(String(text || ""));
+        }
+      }catch(e){}
       return d;
     };
     window.addMsg.__auraVoice = true;
@@ -10656,7 +10712,10 @@ function makeQR(text) {
     }
     if(!bars) bars = '<div class="aqc-bar"><span class="aqc-ket">\u2014</span><span class="aqc-track"></span><span class="aqc-pct">no data</span></div>';
 
-    var engine = d.engine === "q-core" ? "Qiskit Aer" : "local statevector";
+    /* the label names the engine that really produced the numbers: Qiskit Aer only
+       when the FastAPI service says so, the Node lane is a server statevector */
+    var engines = { "qiskit-aer": "Qiskit Aer", "server-statevector": "server statevector", "local": "local statevector", "q-core": "Qiskit Aer" };
+    var engine = engines[d.engine] || "local statevector";
     var meta = '<div class="aqc-meta"><span>engine <i>' + esc(engine) + '</i></span>' +
                '<span><i>' + esc(d.shots || SHOTS) + '</i> shots</span>' +
                '<span><i>' + esc(Object.keys(probs).length) + '</i> states</span>' +
@@ -10686,6 +10745,9 @@ function makeQR(text) {
   /* "Quantum of Solace" and "Quantum Leap" are a film and a series, not circuits:
      a title mentioned next to a media word keeps its normal chat answer */
   var NOT_COMPUTING = /\b(movie|film|series|episode|song|album|lyrics|trailer|bond|solace|leap|quantum of solace|quantum leap)\b/i;
+  /* "what is / explain / kya hai" wants an explanation; "banao / run / qubits 4" wants a circuit */
+  var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab)\b/i;
+  var BUILD = /\b(circuit|qubits?|qbits?|shots?|simulate|simulation|run|execute|build|make|create|banao|bana do|banado|dikhao|show me|draw|bell|ghz|grover|deutsch|teleport\w*|qaoa|bloch|hadamard|flip|rotation)\b/i;
 
   function isQuantumQuestion(text){
     if(!text) return false;
@@ -10693,6 +10755,10 @@ function makeQR(text) {
     if(!INTENT.test(text)) return false;
     try{ if(typeof parseCmd === "function" && parseCmd(text)) return false; }catch(e){}
     if(NOT_COMPUTING.test(text) && !/\b(qubit|circuit|qiskit|hadamard|grover|qaoa|shots?)\b/i.test(text)) return false;
+    /* A concept question is answered in words, not forced into a circuit: "quantum
+       mechanics kya hai" used to land on a superposition card, which reads like a
+       wrong answer. Only an explicit build/run request gets the card. */
+    if(CONCEPT.test(text) && !BUILD.test(text)) return false;
     return true;
   }
 
@@ -10759,7 +10825,7 @@ function makeQR(text) {
       if(now() >= laneDownUntil){
         try{
           var lane = await askLane(text, persona, SHOTS);
-          lane.engine = "q-core";
+          if(!lane.engine) lane.engine = "q-core";        /* keep the lane's own engine name */
           lane.shots = SHOTS;
           lane.ms = Math.max(1, Math.round(now() - t0));
           if(!lane.analysis) lane.analysis = localAnalysis(persona, lane);
@@ -10836,7 +10902,7 @@ function makeQR(text) {
     var n = Math.max(1, Math.min(4096, parseInt(shots, 10) || SHOTS));
     try{
       var lane = await askLane(text, who, n);
-      lane.engine = "q-core";
+      if(!lane.engine) lane.engine = "q-core";
       lane.shots = n;
       if(!lane.analysis) lane.analysis = localAnalysis(who, lane);
       return lane;
