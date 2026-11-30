@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="01466d151520"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="764ce5d7aa05"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -7109,7 +7109,9 @@ function makeQR(text) {
         pill.style.display = 'flex';
         pill.style.borderColor = live ? 'rgba(120,215,255,.6)' : 'rgba(255,255,255,.18)';
       }
-      function hide(){ pill.style.display = 'none'; }
+      /* clear the words as well: the pill is reused, and a hidden "Transcribing…" that
+         shows up again on the next tap reads as a stuck mic */
+      function hide(){ pill.style.display = 'none'; try{ pill.textContent = ''; }catch(e){} }
       function mark(on){
         try{ mic.classList.toggle('on', !!on); }catch(e){}
         mic.style.boxShadow = on ? '0 0 0 3px rgba(120,215,255,.28)' : '';
@@ -10924,6 +10926,7 @@ function makeQR(text) {
   function x(i){ return { gate: "x", targets: [i] }; }
   function cx(c, t){ return { gate: "cx", controls: [c], targets: [t] }; }
   function cz(c, t){ return { gate: "cz", controls: [c], targets: [t] }; }
+  function ccx(a, b, t){ return { gate: "ccx", controls: [a, b], targets: [t] }; }
   function rz(a, t){ return { gate: "rz", angle: a, targets: [t] }; }
 
   function compile(prompt){
@@ -10938,11 +10941,30 @@ function makeQR(text) {
       return { title: n + "-Qubit GHZ State", num_qubits: n, gates: gates };
     }
     if(/\b(grover|amplitude[ -]amplification|search)\b/.test(p)){
-      /* 2-qubit Grover marking |11>: one oracle call plus one diffusion step */
+      /* Grover follows the qubit count in the question. 2 and 3 qubits are exact with
+         the gates this engine has (one iteration for 2, two for 3) and the oracle marks
+         |11…1⟩; the old template was hard-wired to 2, so "grover 3 qubits" drew a
+         2-qubit circuit. Anything larger keeps the 3-qubit demo, said in the title. */
+      var gn = Math.max(2, Math.min(3, n));
+      var oracle = function(){
+        return gn === 2 ? [cz(0, 1)] : [h(2), ccx(0, 1, 2), h(2)];
+      };
+      var diffuse = function(){
+        var d = [], i;
+        for(i = 0; i < gn; i++) d.push(h(i));
+        for(i = 0; i < gn; i++) d.push(x(i));
+        d = d.concat(oracle());
+        for(i = 0; i < gn; i++) d.push(x(i));
+        for(i = 0; i < gn; i++) d.push(h(i));
+        return d;
+      };
+      var g = [], it;
+      for(it = 0; it < gn; it++) g.push(h(it));
+      for(it = 0; it < (gn === 3 ? 2 : 1); it++) g = g.concat(oracle()).concat(diffuse());
       return {
-        title: "Grover Search — marks |11\u27e9",
-        num_qubits: 2,
-        gates: [h(0), h(1), cz(0, 1), h(0), h(1), x(0), x(1), cz(0, 1), x(0), x(1), h(0), h(1)]
+        title: gn + "-Qubit Grover Search \u2014 marks |" + new Array(gn + 1).join("1") + "\u27e9",
+        num_qubits: gn,
+        gates: g
       };
     }
     if(/\bdeutsch[ -]?jozsa\b/.test(p)){
@@ -11093,20 +11115,29 @@ function makeQR(text) {
   /* ---------- the explanation, written only from measured numbers ---------- */
 
   function localAnalysis(persona, d){
-    var keys = Object.keys(d.probabilities || {});
+    /* heaviest first: object keys come back in numeric order, so a 3-qubit Grover used
+       to describe the 0.78% leftovers and call a 94.5% win "balanced" */
+    var probs = d.probabilities || {};
+    var keys = Object.keys(probs).sort(function(a, b){
+      return (Number(probs[b]) || 0) - (Number(probs[a]) || 0);
+    });
     var top = keys.slice(0, 3);
     var shown = top.map(function(k){ return "|" + k + "\u27e9 " + d.probabilities[k] + "%"; }).join(", ") || "no states";
     var lead = top.length ? Number(d.probabilities[top[0]]) : 0;
     var second = top.length > 1 ? Number(d.probabilities[top[1]]) : 0;
     var insight;
-    if(lead >= 95) insight = "one outcome takes almost every shot, so the gates line up instead of interfering";
+    if(lead >= 90) insight = "one outcome takes almost every shot, so the gates line up instead of interfering";
     else if(top.length > 1 && Math.abs(lead - second) <= 6) insight = "two outcomes carry the same weight, which is a balanced superposition";
+    else if(lead - second > 15) insight = "the strongest outcome leads clearly, so the interference favours it";
     else insight = "the weight is spread over several states, so interference decides the winner";
     var ent = d.entangled
       ? "The qubits are entangled: one measurement fixes the other, so this is not two separate coin flips."
       : "Each qubit keeps its own state here, so the histogram is a product of independent biases.";
     if(d.noise){
-      var nkeys = Object.keys(d.noise.probabilities || {});
+      var nprobs = d.noise.probabilities || {};
+      var nkeys = Object.keys(nprobs).sort(function(a, b){
+        return (Number(nprobs[b]) || 0) - (Number(nprobs[a]) || 0);
+      });
       ent += " A depolarising model (p = " + (d.noise.p * 100).toFixed(1) + "% per gate) spreads " +
         (d.noise.mix * 100).toFixed(1) + "% of the weight evenly, the way a real device would";
       if(nkeys.length){
@@ -11304,6 +11335,19 @@ function makeQR(text) {
   var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab)\b/i;
   var BUILD = /\b(circuit|qubits?|qbits?|shots?|simulate|simulation|run|execute|build|make|create|banao|bana do|banado|dikhao|show me|draw|bell|ghz|grover|deutsch|teleport\w*|qaoa|bloch|hadamard|flip|rotation)\b/i;
 
+  /* the lane's words must match the histogram on the card, or they describe another
+     circuit — the prompt asked for an explanation of the numbers, not of a guess */
+  function sameDistribution(a, b){
+    var ka = Object.keys(a || {}), kb = Object.keys(b || {});
+    if(!ka.length || ka.length !== kb.length) return false;
+    for(var i = 0; i < ka.length; i++){
+      var k = ka[i];
+      if(!(k in b)) return false;
+      if(Math.abs(Number(a[k]) - Number(b[k])) > 2) return false;
+    }
+    return true;
+  }
+
   /* two gate lists are the same circuit when every gate lands on the same qubits */
   function gateSig(list){
     return (list || []).map(function(g){
@@ -11409,19 +11453,35 @@ function makeQR(text) {
           lane.shots = SHOTS;
           lane.ms = Math.max(1, Math.round(now() - t0));
           if(!lane.analysis) lane.analysis = localAnalysis(persona, lane);
-          /* The lane answers with the circuit, the measured distribution and the
-             persona's words; the Bloch vectors, the gate trace and the noise model are
-             computed in the page. When both sides describe the same circuit those
-             extras are still exact, so they stay on the card instead of disappearing
-             with the local render. */
-          if(result && gateSig(result.gates) === gateSig(lane.gates)){
-            if(!lane.bloch && result.bloch) lane.bloch = result.bloch;
-            if(!lane.trace && result.trace) lane.trace = result.trace;
-            if(!lane.noise && result.noise) lane.noise = result.noise;
-            if(lane.purity == null && result.purity != null) lane.purity = result.purity;
+          if(result && result.exact){
+            /* A named algorithm compiled in the page is exact, and the lane's free-form
+               compile can drift: a 3-qubit Grover came back as a flat 50/50 from the AI
+               compiler. For those prompts the page keeps its own circuit and numbers and
+               the lane supplies the persona's explanation — one API call, no wrong
+               histogram on screen. */
+            if(lane.analysis && sameDistribution(result.probabilities, lane.probabilities)){
+              result.analysis = lane.analysis;
+            } else {
+              /* the lane compiled a different circuit: its explanation would describe
+                 numbers this card does not show, so the page writes its own */
+              result.analysis = localAnalysis(persona, result);
+            }
+            renderResult(wrap, result);
+            finalText = result.analysis || "";
+          } else {
+            /* The lane answers with the circuit, the measured distribution and the
+               persona's words; Bloch vectors, the gate trace and the noise model are
+               computed in the page. When both sides describe the same circuit those
+               extras are still exact, so they stay on the card. */
+            if(result && gateSig(result.gates) === gateSig(lane.gates)){
+              if(!lane.bloch && result.bloch) lane.bloch = result.bloch;
+              if(!lane.trace && result.trace) lane.trace = result.trace;
+              if(!lane.noise && result.noise) lane.noise = result.noise;
+              if(lane.purity == null && result.purity != null) lane.purity = result.purity;
+            }
+            renderResult(wrap, lane);
+            finalText = lane.analysis;
           }
-          renderResult(wrap, lane);
-          finalText = lane.analysis;
         }catch(err){
           laneDownUntil = now() + LANE_RETRY;             /* quiet for five minutes */
         }
