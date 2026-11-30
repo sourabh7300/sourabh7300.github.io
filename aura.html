@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="79c6b8031aa2"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="21f2fe3b3855"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -10275,6 +10275,10 @@ function makeQR(text) {
     ".aqc-trace-rows{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-variant-numeric:tabular-nums}",
     ".aqc-trace-rows div{display:grid;grid-template-columns:18px 1fr auto;gap:8px}",
     ".aqc-trace-rows em{font-style:normal;color:var(--fg,#dff2ff)}",
+    ".aqc-bloch i{font-style:normal;color:var(--dim,#8fa6b2);font-variant-numeric:tabular-nums;margin-left:6px}",
+    ".aqc-angles{font-size:9.5px;letter-spacing:.04em;color:var(--dim,#8fa6b2);font-variant-numeric:tabular-nums}",
+    ".aqc-idealhead{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--ac,#4df3ff);opacity:.85}",
+    ".aqc-noisehead{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#ffb454;border-top:1px solid rgba(255,180,84,.18);padding-top:7px}",
     ".aqc-analysis{margin:8px 0 0;font-size:13px;line-height:1.55;color:inherit;white-space:pre-wrap}",
     ".aqc-error{margin-top:2px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5;color:#ffd7dd;background:rgba(255,90,110,.09);border:1px solid rgba(255,90,110,.28)}"
   ].join("\n");
@@ -10413,7 +10417,17 @@ function makeQR(text) {
         br += re[i]*re[j] + im[i]*im[j];
         bi += im[i]*re[j] - re[i]*im[j];
       }
-      out.push({ q: q, x: round3(2*br), y: round3(-2*bi), z: round3(a - d) });
+      /* the vector plus its exact spherical angles: r < 1 means a mixed state, and
+         the angles are only defined while the vector has a length */
+      var bx = round3(2*br), by = round3(-2*bi), bz = round3(a - d);
+      var blen = Math.sqrt(bx*bx + by*by + bz*bz);
+      var theta = null, phi = null;
+      if(blen > 0.0005){
+        theta = Math.round(Math.acos(Math.max(-1, Math.min(1, bz / blen))) * 1800 / Math.PI) / 10;
+        phi = Math.round(Math.atan2(by, bx) * 1800 / Math.PI) / 10;
+        if(phi < 0) phi = Math.round((phi + 360) * 10) / 10;
+      }
+      out.push({ q: q, x: bx, y: by, z: bz, r: round3(blen), theta: theta, phi: phi });
     }
     return out;
   }
@@ -10495,20 +10509,33 @@ function makeQR(text) {
     }
     if(total <= 0){ probs[0] = 1; total = 1; }
 
-    /* a depolarising channel of strength p per gate: the exact state mixes toward the
+    /* A depolarising channel of strength p per gate: the exact state mixes toward the
        maximally mixed state, so every basis state keeps (1-p)^gates of its own weight
-       and gains an equal share of the rest. It is a first-order model of a real
-       device, stated as such — not a hardware calibration. */
+       and gains an equal share of the rest. The ideal distribution stays untouched and
+       the noisy one is built beside it, so the card shows both histograms from the same
+       statevector — no API, no second run. First-order model of a real device, stated
+       as such: not a hardware calibration. */
     var noiseInfo = null;
     var pGate = Number(noise);
     if(isFinite(pGate) && pGate > 0){
       pGate = Math.min(0.25, pGate);
       var keep = Math.pow(1 - pGate, Math.max(1, gates.length));
       var mixed = (1 - keep) / N;
-      for(i = 0; i < N; i++) probs[i] = keep * probs[i] / total + mixed;
-      total = 0;
-      for(i = 0; i < N; i++) total += probs[i];
-      noiseInfo = { model: "depolarizing", p: pGate, gates: gates.length, mix: round3(1 - keep) };
+      var nrows = [], nprobs = {}, npct;
+      for(i = 0; i < N; i++){
+        npct = (keep * probs[i] / total + mixed) * 100;
+        if(npct >= 0.005) nrows.push([pad(i, n), Math.round(npct * 100) / 100]);
+      }
+      nrows.sort(function(a, b){ return b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0); });
+      for(i = 0; i < nrows.length && i < 16; i++) nprobs[nrows[i][0]] = nrows[i][1];
+      noiseInfo = {
+        model: "depolarizing",
+        p: pGate,
+        gates: gates.length,
+        mix: round3(1 - keep),
+        probabilities: nprobs,
+        states: nrows.length
+      };
     }
 
     var rng = rngFrom(seed >>> 0), cum = new Float64Array(N), acc = 0;
@@ -10534,10 +10561,11 @@ function makeQR(text) {
     for(i = 0; i < rows.length && i < 16; i++) probabilities[rows[i][0]] = rows[i][1];
 
     var purity = qubitPurity(st);
-    /* the same channel acts on the reduced state: (1-l)^2*P + l*(1-l) + l^2/2 */
+    /* the same channel acts on the reduced state: (1-l)^2*P + l*(1-l) + l^2/2.
+       The ideal purity stays on `purity`, the noisy one travels with the noise block */
     if(noiseInfo){
       var lam = noiseInfo.mix;
-      purity = (1 - lam)*(1 - lam)*purity + lam*(1 - lam) + lam*lam/2;
+      noiseInfo.purity = round3((1 - lam)*(1 - lam)*purity + lam*(1 - lam) + lam*lam/2);
     }
     return {
       counts: counts,
@@ -10754,8 +10782,13 @@ function makeQR(text) {
       ? "The qubits are entangled: one measurement fixes the other, so this is not two separate coin flips."
       : "Each qubit keeps its own state here, so the histogram is a product of independent biases.";
     if(d.noise){
+      var nkeys = Object.keys(d.noise.probabilities || {});
       ent += " A depolarising model (p = " + (d.noise.p * 100).toFixed(1) + "% per gate) spreads " +
-        (d.noise.mix * 100).toFixed(1) + "% of the weight evenly, the way a real device would.";
+        (d.noise.mix * 100).toFixed(1) + "% of the weight evenly, the way a real device would";
+      if(nkeys.length){
+        ent += "; its strongest outcome is |" + nkeys[0] + "\u27e9 at " + d.noise.probabilities[nkeys[0]] +
+          "%, against " + (d.probabilities[nkeys[0]] != null ? d.probabilities[nkeys[0]] + "% ideal" : "no weight in the ideal run") + ".";
+      } else ent += ".";
     }
     if(persona === "zeus"){
       return d.title + " \u2014 " + d.num_qubits + " qubit(s), depth " + d.circuit_depth +
@@ -10843,24 +10876,41 @@ function makeQR(text) {
     return out + '</svg>';
   }
 
-  function card(d){
-    var probs = (d.probabilities && typeof d.probabilities === "object") ? d.probabilities : {};
+  /* one histogram renderer, used for the ideal bars and again for the noisy ones */
+  function barsFor(probs){
+    probs = (probs && typeof probs === "object") ? probs : {};
     /* a plain object lists "10"/"11" before "00"/"01", so the bars sort themselves:
        heaviest first, then plain ket order */
     var keys = Object.keys(probs).sort(function(a, b){
       var va = Number(probs[a]) || 0, vb = Number(probs[b]) || 0;
       return (vb - va) || (a < b ? -1 : a > b ? 1 : 0);
     });
-    var bars = "", i, k, v;
+    var out = "", i, k, v;
     for(i = 0; i < keys.length && i < 12; i++){
       k = keys[i];
       v = Number(probs[k]);
       if(!isFinite(v)) v = 0;
-      bars += '<div class="aqc-bar"><span class="aqc-ket">|' + esc(k) + '\u27e9</span>' +
+      out += '<div class="aqc-bar"><span class="aqc-ket">|' + esc(k) + '\u27e9</span>' +
               '<span class="aqc-track"><span class="aqc-fill" style="width:' + Math.max(0, Math.min(100, v)) + '%"></span></span>' +
               '<span class="aqc-pct">' + v.toFixed(2) + '%</span></div>';
     }
-    if(!bars) bars = '<div class="aqc-bar"><span class="aqc-ket">\u2014</span><span class="aqc-track"></span><span class="aqc-pct">no data</span></div>';
+    if(!out) out = '<div class="aqc-bar"><span class="aqc-ket">\u2014</span><span class="aqc-track"></span><span class="aqc-pct">no data</span></div>';
+    return out;
+  }
+
+  function card(d){
+    var probs = (d.probabilities && typeof d.probabilities === "object") ? d.probabilities : {};
+    var bars = barsFor(probs);
+
+    /* both histograms come from the same exact statevector: the ideal run is always
+       drawn, and the depolarising model adds its own underneath for comparison */
+    var ideal = "", noisy = "";
+    if(d.noise && d.noise.probabilities){
+      ideal = '<div class="aqc-idealhead">ideal \u00b7 exact statevector \u00b7 purity ' + Number(d.purity).toFixed(3) + '</div>';
+      noisy = '<div class="aqc-noisehead">noisy \u00b7 depolarising ' + (d.noise.p * 100).toFixed(1) + '% per gate \u00b7 ' +
+        (d.noise.mix * 100).toFixed(1) + '% mixed \u00b7 purity ' + Number(d.noise.purity).toFixed(3) + '</div>' +
+        '<div class="aqc-bars">' + barsFor(d.noise.probabilities) + '</div>';
+    }
 
     /* the label names the engine that really produced the numbers: Qiskit Aer only
        when the FastAPI service says so, the Node lane is a server statevector */
@@ -10875,8 +10925,15 @@ function makeQR(text) {
     var bloch = "";
     if(Array.isArray(d.bloch) && d.bloch.length && d.bloch.length <= 4){
       bloch = '<div class="aqc-bloch">' + d.bloch.map(function(b){
-        return '<span>q' + esc(b.q) + '<b>' + signed(b.x) + ' ' + signed(b.y) + ' ' + signed(b.z) + '</b></span>';
+        var r = b.r == null ? Math.sqrt(b.x*b.x + b.y*b.y + b.z*b.z) : b.r;
+        return '<span>q' + esc(b.q) + ' <b>x' + signed(b.x) + ' y' + signed(b.y) + ' z' + signed(b.z) + '</b>' +
+               '<i>|r| ' + Number(r).toFixed(3) + '</i></span>';
       }).join("") + '</div>';
+      /* a single qubit also gets the sphere's own angles, straight from the vector */
+      if(d.bloch.length === 1 && d.bloch[0].theta != null){
+        bloch += '<div class="aqc-angles">\u03b8 ' + Number(d.bloch[0].theta).toFixed(1) + '\u00b0 \u00b7 \u03c6 ' +
+          Number(d.bloch[0].phi).toFixed(1) + '\u00b0 \u2014 exact Bloch sphere angles</div>';
+      }
     }
 
     /* the gate-by-gate trace, folded away until a reader asks for it */
@@ -10901,7 +10958,9 @@ function makeQR(text) {
                '</div>' +
              '</div>' +
              '<div class="aqc-diagram">' + svgCircuit(d) + '</div>' +
+             ideal +
              '<div class="aqc-bars">' + bars + '</div>' +
+             noisy +
              bloch +
              trace +
              meta +
