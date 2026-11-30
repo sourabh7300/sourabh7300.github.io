@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="bbbc7c402357"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="c3cd5acde5c5"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -11821,16 +11821,17 @@ function makeQR(text) {
        circuit engine, which draws and measures the real circuit.
 
    The references in each entry are the standard sources (Nielsen & Chuang,
-   Preskill's notes, Feynman Lectures III, the Qiskit textbook, Shor 1994,
-   Grover 1996, Aspect et al. 1982) — quoted so a reader can verify any claim
-   instead of trusting the app.
+   Preskill's notes, Feynman Lectures III, Shor 1994, Grover 1996, Aspect et al.
+   1982, Cerezo et al. 2021, McClean et al. 2018, Havlíček et al. 2019, Benedetti
+   et al. 2019, Schuld & Petruccione 2021) — quoted so a reader can verify any
+   claim instead of trusting the app.
    ====================================================== */
 (function(){
   "use strict";
   if(window.__auraQuantumBrain) return;
 
-  var QUANTUM = /\b(quantum|qubit|qubits|qbit|qbits|qiskit|superposition|entangl\w*|bell([ -]?state)?|chsh|ghz|grover|hadamard|bloch|qaoa|shor|deutsch|bernstein|amplitude[ -]amplification|circuit|gate|gates|teleport\w*|decoher\w*|interference|measurement|collapse|born rule|error correct\w*|repetition code|surface code|advantage|supremacy|speedup|fourier|qft|qml|cat[ -]?state|w[ -]?state|vqe|qaoa|qkd|bb84|nisq|no[ -]?clon\w*|anneal\w*|majorana|anyon|post[ -]?quantum|quantum chemistry|hamiltonian simulation|quantum sens\w*|atomic clock|magnetomet\w*|topolog\w* qubit)\b/i;
-  var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab|kaise kaam)\b/i;
+  var QUANTUM = /\b(quantum|qubit|qubits|qbit|qbits|qiskit|superposition|entangl\w*|bell([ -]?state)?|chsh|ghz|grover|hadamard|bloch|qaoa|shor|deutsch|bernstein|amplitude[ -]amplification|circuit|gate|gates|teleport\w*|decoher\w*|interference|measurement|collapse|born rule|error correct\w*|repetition code|surface code|advantage|supremacy|speedup|fourier|qft|qml|cat[ -]?state|w[ -]?state|vqe|qaoa|qkd|bb84|nisq|no[ -]?clon\w*|anneal\w*|majorana|anyon|post[ -]?quantum|quantum chemistry|hamiltonian simulation|quantum sens\w*|atomic clock|magnetomet\w*|topolog\w* qubit|barren[ -]?plateau|parameter[ -]?shift|parameteri[sz]ed circuit|feature map|quantum kernel|angle encoding|amplitude encoding|data encod\w*)\b/i;
+  var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is|to|can|should|would|i)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab|kaise)\b/i;
   /* BUILD names an action or a circuit noun, never an algorithm name: "grover kya hai"
      is a question about Grover and must be explained, while "grover banao" builds it */
   var BUILD = /\b(circuit|shots?|simulate|simulation|run|execute|build|make|create|banao|bana do|banado|dikhao|show me|draw|flip|rotation|cat[ -]?state|w[ -]?state)\b/i;
@@ -11936,11 +11937,51 @@ function makeQR(text) {
     },
     {
       id: "qml",
-      match: /quantum (ai|ml|machine learning)|qml|quantum neural/i,
+      match: /quantum (ai|ml|machine learning)|qml|quantum neural|machine learning/i,
       title: "Quantum machine learning, honestly",
-      body: "Most current QML is variational: a parameterised circuit is run on hardware, a classical optimiser updates its angles, and the loop repeats — the same idea as a neural network with a quantum layer. Proven speedups exist only for narrow problems, and loading classical data into a quantum state is itself a bottleneck that can erase the advantage. Claims that a quantum model is ten years ahead of classical AI are not backed by a peer-reviewed benchmark on general tasks, so treat them as marketing until one exists.",
+      body: "A quantum model is a parameterised circuit: gates with free angles act like the weights of a network. Fix a circuit family, encode a data point into gate angles, run the circuit, and measure an observable — that expectation value is the prediction. Training is the same idea as in deep learning: define a loss on the measured output, estimate its gradient, move the angles downhill. What is genuinely demonstrated is narrow. Kernel methods and small supervised tasks on a handful of qubits can beat a matched classical baseline on carefully built data, and no peer-reviewed result yet shows a quantum model winning on a general, useful task at a size a classical machine cannot reach. Two honest bottlenecks sit in the way: loading classical data into a quantum state can cost more than the speedup, and gradients shrink as circuits grow wider (barren plateaus). Claims that a quantum model is years ahead of classical AI are marketing until such a benchmark exists.",
       demo: "qaoa layer",
-      refs: "Preskill 2018 (NISQ); Cerezo et al. 2021 (variational algorithms); Qiskit Machine Learning documentation."
+      refs: "Cerezo et al. 2021, Nat. Rev. Phys. 3, 625–644 (variational algorithms); Benedetti et al. 2019, Quantum Sci. Technol. 4, 043001 (parameterised circuits as models); Schuld & Petruccione 2021 (Machine Learning with Quantum Computers, 2nd ed.)."
+    },
+    {
+      id: "aiwork",
+      match: /(\bhow\b|\bkaise\b)[^.?!]{0,25}\b(ai|llm|model|gpt|chatgpt)\b[^.?!]{0,25}\b(quantum|qubit)\b|(quantum|qubit)[^.?!]{0,25}\b(ai|llm|model|gpt|chatgpt)\b[^.?!]{0,25}\b(work|together|sath|saath|kaam)\b|ai ke s(?:ath|aath)/i,
+      title: "How an AI model and a quantum engine work together",
+      body: "The split that works is boring and reliable: the model reads the request and writes prose, the machine does every number. This app is built exactly that way. The question reaches the page's circuit engine, which builds or receives a gate list, runs an exact statevector simulation and samples the requested shots; the language model is only asked to explain the result it was handed. Where the model is allowed to propose a circuit (the /api/quantum lane), the server sanity-checks the compiled circuit against the algorithm the prompt named — a 3-qubit Grover that came back as a flat 50/50 is replaced by the exact keyword template before anything is drawn. Those rules generalise to any LLM-plus-tool setup: ask the model for structure (a gate list, a plan), never for numbers it should compute itself; pin the qubit count and shot budget in the request; check a compiled circuit against the named algorithm's expected signature; and treat the model's explanation as commentary on measured data, never as the source of the data. Where the model genuinely earns its keep is the soft part — turning a vague wish into a concrete gate list, choosing the right algorithm, and saying what the distribution means.",
+      demo: "bell state banao",
+      refs: "Cerezo et al. 2021 (the hybrid quantum-classical loop); Benedetti et al. 2019 (classical pre- and post-processing around a circuit); Nielsen & Chuang ch. 4 (the gate model this engine simulates)."
+    },
+    {
+      id: "training",
+      match: /train\w*|gradient|parameter[ -]?shift|optimis\w*|optimiz\w*/i,
+      title: "Training a quantum model — the loop and its cost",
+      body: "Training is a loop, not a single run. For each data point the circuit is executed, an observable is measured, the loss is computed, and a classical optimiser nudges the angles. Two details separate this from ordinary backpropagation. First, gradients are usually estimated with the parameter-shift rule: evaluate the same circuit at θ ± π/2 and subtract, which is exact but costs two extra circuit executions per parameter, so a hundred-angle ansatz needs hundreds of runs per optimisation step. Second, every loss value is a finite sample — with 1000 shots the estimate carries roughly 1/√1000 ≈ 3% noise — so the learning rate has to tolerate it or the optimiser ends up chasing shot noise. That is why a quantum training run can take hundreds of thousands of shot-limited circuit executions for a model whose classical counterpart trains in seconds. The loop is real and it works; the economics are what decide whether it is worth running.",
+      demo: "qaoa layer",
+      refs: "Cerezo et al. 2021 (cost functions, parameter-shift gradients, optimisers); Benedetti et al. 2019 (training as a hybrid loop); Schuld & Petruccione 2021."
+    },
+    {
+      id: "barren",
+      match: /barren|trainab\w*|vanishing gradient|gradient\w* (vanish|decay|small)/i,
+      title: "Barren plateaus — why wide quantum models stop learning",
+      body: "Initialise a deep parameterised circuit at random and the gradient of almost every parameter is exponentially small in the number of qubits. The landscape is flat, the optimiser has nothing to follow, and adding qubits makes it worse rather than better. McClean and coauthors proved this for global cost functions on random circuits in 2018; it is the quantum cousin of the vanishing-gradient problem, except that a better initialisation alone does not fix it. The known escapes are structural: shallow or physically motivated ansätze, local cost functions that look at few qubits at a time, layer-by-layer training, and starting from a classically pre-trained point. The practical reading is blunt — a quantum model with more qubits than your data and circuit design can support is a model you cannot train, whatever the benchmark slide says.",
+      demo: "ghz 5 qubits",
+      refs: "McClean et al. 2018, Nat. Commun. 9, 4812 (barren plateaus); Cerezo et al. 2021; Bharti et al. 2022, Rev. Mod. Phys. 94, 015004."
+    },
+    {
+      id: "kernel",
+      match: /kernel|feature map|quantum feature/i,
+      title: "Quantum kernels and feature maps",
+      body: "A kernel method needs one number: how similar two data points are. A quantum kernel encodes a point x into a state |φ(x)⟩ and defines similarity as |⟨φ(x)|φ(x′)⟩|², which a circuit estimates by preparing both states and measuring their overlap with a swap or fidelity test. Havlíček and coauthors ran exactly this on a superconducting device in 2019: a small classification problem where the quantum feature map separated data that a classical kernel of the same form could not. The caveats matter more than the headline. The feature map has to be genuinely hard to compute classically, or there is no advantage; every overlap is a shot-limited estimate, so the kernel matrix is expensive; and several proposed quantum kernels were later shown to be classically simulable because of how the data was encoded. A quantum kernel is a real idea with a narrow, checkable win — not a general replacement for a support vector machine.",
+      demo: "bell state banao",
+      refs: "Havlíček et al. 2019, Nature 567, 209–212; Schuld & Petruccione 2021 (quantum feature maps and kernel methods); Benedetti et al. 2019."
+    },
+    {
+      id: "encoding",
+      match: /data (encod|load)\w*|angle encod\w*|amplitude encod\w*|encod\w* (data|classical)|qram/i,
+      title: "Loading data — the unglamorous bottleneck",
+      body: "A quantum algorithm is useless until the input is inside the qubits, and that step is where many claimed speedups quietly die. Angle encoding puts one number into one gate rotation: cheap, one gate per feature, but it spends a qubit per feature and compresses nothing. Amplitude encoding stores 2ⁿ numbers in the amplitudes of n qubits, which looks free until you count the gates: preparing a generic state costs exponentially many operations, and QRAM — the device that would load it quickly — has never been built at a useful scale. So the fair question for any quantum-AI claim is not 'how many qubits' but 'what does it cost to load the data, and does that cost exceed the speedup?' If a paper skips that question, the advantage it reports is usually in the encoding, not in the quantum part.",
+      demo: "superposition 3 qubits",
+      refs: "Schuld & Petruccione 2021 (state preparation and data encoding); Benedetti et al. 2019; Nielsen & Chuang ch. 4 (gate model and universal gate sets)."
     },
     {
       id: "bell",
