@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="418d922ae184"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e8189059aed5"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4269,6 +4269,143 @@ function makeQR(text) {
       tell('Co-Pilot off');
     }
 
+    /* ---------- one recorder, one transcript ----------
+       AURA's own Whisper lane is the only speech path that behaves the same on every
+       network: no dependency on the browser's speech service, no "network" error, and
+       Hinglish is handled by the model instead of a grammar. Records 16 kHz mono WAV in
+       the page, uploads once, retries once. */
+    function copWav(chunks, rate){
+      var total = 0, i, k;
+      for(i = 0; i < chunks.length; i++) total += chunks[i].length;
+      var buf = new ArrayBuffer(44 + total * 2), view = new DataView(buf);
+      function tag(off, s){ for(var j = 0; j < s.length; j++) view.setUint8(off + j, s.charCodeAt(j)); }
+      tag(0, 'RIFF'); view.setUint32(4, 36 + total * 2, true); tag(8, 'WAVE'); tag(12, 'fmt ');
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      tag(36, 'data'); view.setUint32(40, total * 2, true);
+      var off = 44;
+      for(i = 0; i < chunks.length; i++){
+        var c = chunks[i];
+        for(k = 0; k < c.length; k++){ view.setInt16(off, c[k], true); off += 2; }
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+    function copCleanSpeech(t){
+      var s = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+      /* Whisper invents a line when the take was silence — never send that as a question */
+      if(/^(thank you[.!]?|thanks[.!]?|thank you for watching[.!]?|you[.!]?|subtitles? by .*|\[music\])$/i.test(s)) return '';
+      /* it also likes to open a take with a greeting/hesitation: "You, what is on my
+         screen" is the same question with a word glued on the front */
+      s = s.replace(/^(you(\s+there)?|so|okay|ok|um+|uh+|hmm+)[,.:;!\s-]+/i, '');
+      s = s.replace(/[\s,;]*(thank you|thanks)[.!]?$/i, '');
+      return s.trim();
+    }
+    function copSTT(blob){
+      var once = function(){
+        return new Promise(function(resolve, reject){
+          var fr = new FileReader();
+          fr.onload = function(){
+            var b64 = String(fr.result || '').split(',')[1] || '';
+            if(!b64) return reject({ code: 'network' });
+            fetch(BASE + '/v1/stt', {
+              method: 'POST', headers: hdrs(),
+              body: JSON.stringify({ audio: b64 }),
+              signal: AbortSignal.timeout(30000)
+            }).then(function(r){
+              return r.json().catch(function(){ return {}; }).then(function(j){
+                if(!r.ok || j.ok === false) return reject({ code: 'network' });
+                resolve(String(j.text || ''));
+              });
+            }).catch(function(){ reject({ code: 'network' }); });
+          };
+          fr.onerror = function(){ reject({ code: 'network' }); };
+          fr.readAsDataURL(blob);
+        });
+      };
+      /* the lane answers in under a second when warm; a cold start gets a second try */
+      return once().catch(function(){ return once(); });
+    }
+    /* levels drive the little meter; silence and a hard cap both end the take */
+    function copRecord(opts){
+      opts = opts || {};
+      var cancelled = false, finished = false, stop = null;
+      var rate = 16000, maxMs = opts.maxMs || 15000, silenceMs = opts.silenceMs || 1200;
+      var promise = new Promise(function(resolve, reject){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        var fail = function(code){ if(finished) return; finished = true; if(stop) stop(); reject({ code: code }); };
+        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AC) return fail('unsupported');
+        var ctx = null, src = null, proc = null, stream = null, chunks = [], total = 0;
+        var heard = false, lastVoice = 0, timer = null;
+        /* a small state mirror: when a mic looks dead, the diagnostics can say which
+           step never happened (no blocks / quiet / no context) instead of guessing */
+        var dbg = window.__auraHearDbg = { blocks: 0, rms: 0, peak: 0, total: 0, ctx: '', heard: false, done: '', code: '' };
+        stop = function(){
+          try{ proc && proc.disconnect(); }catch(e){}
+          try{ src && src.disconnect(); }catch(e){}
+          try{ stream && stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+          try{ ctx && ctx.close(); }catch(e){}
+          clearTimeout(timer);
+        };
+        var finish = function(){
+          if(finished) return;
+          finished = true;
+          stop();
+          dbg.done = 'finish';
+          if(cancelled) return reject({ code: 'cancelled' });
+          if(!heard || !chunks.length){ dbg.code = 'silent'; return reject({ code: 'silent' }); }
+          resolve(copWav(chunks, rate));
+        };
+        navigator.mediaDevices.getUserMedia({
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        }).then(function(s){
+          stream = s;
+          if(finished){ try{ s.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} return; }
+          try{
+            ctx = new AC();
+            if(ctx.state === 'suspended'){ try{ ctx.resume(); }catch(e){} }
+            var ratio = ctx.sampleRate / rate;
+            src = ctx.createMediaStreamSource(s);
+            proc = ctx.createScriptProcessor(4096, 1, 1);
+          }catch(e){ return fail('unsupported'); }
+          proc.onaudioprocess = function(ev){
+            if(finished) return;
+            var input = ev.inputBuffer.getChannelData(0);
+            /* never echo the mic into the speakers: it comes back into the take */
+            try{ var ob = ev.outputBuffer.getChannelData(0); for(var z = 0; z < ob.length; z++) ob[z] = 0; }catch(e){}
+            var n = Math.floor(input.length / ratio) || 1;
+            var pcm = new Int16Array(n), sum = 0, peak = 0, i;
+            for(i = 0; i < n; i++){
+              var v = input[Math.floor(i * ratio)] || 0;
+              sum += v * v;
+              var a = v < 0 ? -v : v;
+              if(a > peak) peak = a;
+              pcm[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32767)));
+            }
+            chunks.push(pcm); total += n;
+            var rms = Math.sqrt(sum / n);
+            dbg.blocks++; dbg.rms = Math.round(rms * 10000) / 10000; dbg.peak = Math.round(peak * 1000) / 1000;
+            dbg.total = total; dbg.ctx = ctx ? ctx.state : '';
+            if(opts.onLevel) try{ opts.onLevel(Math.min(1, rms * 8)); }catch(e){}
+            if(rms > 0.006 || peak > 0.05){ heard = true; lastVoice = Date.now(); dbg.heard = true; }
+            if(heard && Date.now() - lastVoice > silenceMs) finish();
+            else if(total > rate * 10) finish();
+          };
+          src.connect(proc);
+          proc.connect(ctx.destination);
+          timer = setTimeout(finish, maxMs);
+        }).catch(function(err){
+          var name = String((err && (err.name || err.message)) || err);
+          fail(/NotAllowed|Permission|Security/i.test(name) ? 'blocked' :
+               /NotFound|Devices|Overconstrained/i.test(name) ? 'device' : 'failed');
+        });
+      });
+      return {
+        promise: promise,
+        cancel: function(){ if(finished) return; cancelled = true; if(stop) stop(); if(!finished){ finished = true; } }
+      };
+    }
+
     /* ---------------- the panel ----------------
        A passive watcher alone is not useful: people want to point at the screen and ask
        something. This is one small window — toggle, mode, one question box, one answer.
@@ -4624,7 +4761,7 @@ function makeQR(text) {
           copAnswer(out.answer, out.model);
           if(copVoiceOn()) copSpeak(out.answer);
         } else {
-          copAnswer('The screen could not be read this time. Keep the share running and tap Ask once more — or paste the text you see here and I will answer from it.');
+          copAnswer('Could not read the screen — ask once more.');
         }
       };
       [].forEach.call(p.querySelectorAll('.auracop-chip'), function(ch){
@@ -4644,74 +4781,50 @@ function makeQR(text) {
       if(voiceCb) voiceCb.checked = copVoiceOn();
       if(voiceCb) voiceCb.onchange = function(){ copSetVoice(voiceCb.checked); if(voiceCb.checked) copSpeak('Voice answers on'); };
       /* ---- the mic ----
-         The old handler waited for one final result with no interim feedback, so a
-         sentence spoken a beat after the tap (or with any background noise) produced
-         nothing on screen and read as "it never hears me". This one: shows every word
-         as it lands, submits the first final phrase, says why it failed in plain words
-         (blocked / too quiet / offline), and a second tap cancels instead of stacking
-         another recogniser on top. */
+         Recorded here and transcribed by AURA's own Whisper lane, not by the browser's
+         speech service: that service needs Google's servers and answers "network" on
+         plenty of connections, which looked exactly like a dead microphone. One tap
+         listens (with a level meter), the first pause sends, a second tap cancels, and
+         every failure is one short line with what to do next. */
       var micBtn = p.querySelector('#auraCopMic');
-      var micRec = null;
-      function micReset(){ micRec = null; if(micBtn) micBtn.textContent = '\uD83C\uDFA4'; }
-      function micStop(){ var r = micRec; micReset(); if(r){ try{ r.onend = null; r.onresult = null; r.onerror = null; r.stop(); }catch(e){} } }
+      var micJob = null;
+      function micIdle(){ micJob = null; if(micBtn) micBtn.textContent = '\uD83C\uDFA4'; }
       if(micBtn) micBtn.onclick = function(){
-        if(micRec){ micStop(); copProgress(''); return; }
-        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if(!SR) return copAnswer('This browser has no voice input. Type the question instead.');
-        try{
-          var r = new SR();
-          r.lang = 'en-IN'; r.continuous = false; r.interimResults = true; r.maxAlternatives = 1;
-          micRec = r;
-          micBtn.textContent = '\u25A0';
-          copAnswer('');
-          copProgress('\uD83C\uDFA4 Listening \u2014 speak now\u2026');
-          var finals = '', settled = false;
-          var settle = function(text){
-            if(settled) return;
-            settled = true;
-            micStop();
-            if(!text) return;
-            p.querySelector('#auraCopQ').value = text;
-            copProgress('');
-            ask(text);
-          };
-          r.onresult = function(ev){
-            var interim = '';
-            for(var i = ev.resultIndex || 0; i < ev.results.length; i++){
-              var res = ev.results[i];
-              var piece = String((res[0] && res[0].transcript) || '');
-              if(res.isFinal) finals += piece + ' ';
-              else interim += piece;
-            }
-            var shown = (finals + interim).replace(/\s+/g, ' ').trim();
-            if(shown) copProgress('\uD83C\uDFA4 ' + shown);
-            if(finals.trim()) settle(finals.replace(/\s+/g, ' ').trim());
-          };
-          r.onerror = function(e){
-            if(settled) return;
-            settled = true;
-            micStop();
-            var code = String((e && e.error) || 'unknown');
-            if(code === 'not-allowed' || code === 'service-not-allowed'){
-              copAnswer('The microphone is blocked. Allow it in the address bar (padlock \u2192 Microphone), then tap \uD83C\uDFA4 again \u2014 or type the question.');
-            } else if(code === 'no-speech'){
-              copAnswer('I did not hear anything. Tap \uD83C\uDFA4 and start speaking straight away.');
-            } else if(code === 'network'){
-              copAnswer('Speech needs a network connection and it is not reachable right now \u2014 type the question instead.');
-            } else {
-              copAnswer('Voice input stopped (' + code + '). Tap \uD83C\uDFA4 once more, or type the question.');
-            }
-          };
-          r.onend = function(){
-            if(settled) return;
-            settle(finals.replace(/\s+/g, ' ').trim());
-            if(!finals.trim()) copAnswer('I did not catch that. Tap \uD83C\uDFA4 and speak a little closer to the mic.');
-          };
-          r.start();
-        }catch(e){
-          micReset();
-          copAnswer('The microphone did not start (' + String(e && e.message || e).slice(0, 60) + '). Type the question instead.');
-        }
+        if(micJob){ try{ micJob.cancel(); }catch(e){} micIdle(); copProgress(''); return; }
+        micBtn.textContent = '\u25A0';
+        copAnswer('');
+        copProgress('\uD83C\uDFA4 Listening \u2014 speak now\u2026');
+        var job = copRecord({
+          maxMs: 15000,
+          silenceMs: 1200,
+          onLevel: function(l){
+            var bars = '\u2581\u2582\u2583\u2584\u2585\u2586\u2587';
+            var n = Math.max(1, Math.min(7, Math.round(l * 7)));
+            copProgress('\uD83C\uDFA4 ' + bars.slice(0, n) + ' listening\u2026');
+          }
+        });
+        micJob = job;
+        job.promise.then(function(blob){
+          micIdle();
+          copProgress('Writing down what you said\u2026');
+          return copSTT(blob);
+        }).then(function(text){
+          var said = copCleanSpeech(text);
+          if(!said){ copProgress(''); copAnswer('I did not catch that \u2014 tap the mic and say it once more.'); return; }
+          p.querySelector('#auraCopQ').value = said;
+          copProgress('');
+          ask(said);
+        }).catch(function(err){
+          micIdle();
+          copProgress('');
+          var code = String((err && err.code) || '');
+          if(code === 'cancelled') return;
+          copAnswer(code === 'blocked' ? 'Microphone is blocked \u2014 allow it for this site, then tap the mic again.' :
+                     code === 'silent' ? 'Nothing came through \u2014 tap the mic and speak.' :
+                     code === 'device' ? 'No microphone found \u2014 check the device, then tap again.' :
+                     code === 'unsupported' ? 'This browser cannot record audio \u2014 type the question.' :
+                     'I could not hear that \u2014 tap the mic and try again.');
+        });
       };
       var photoBtn = p.querySelector('#auraCopPhoto');
       if(photoBtn) photoBtn.onclick = function(){ copPickPhoto(); };
@@ -4799,9 +4912,19 @@ function makeQR(text) {
           'border:0!important;border-radius:0!important;box-shadow:none!important;max-height:100%!important}' +
           '#auraCopHead{cursor:default}' +
           '#auraCopAnswer{max-height:38vh}' +
+          /* the shared tab itself, big enough to work from without switching back */
+          '#auraCopMini{padding:0 10px 6px!important}' +
+          '#auraCopPrev{width:100%!important;height:124px!important;object-fit:contain!important;' +
+          'background:#050a11!important;border-radius:10px}' +
           'button{font-family:inherit}';
         pipWin.document.head.appendChild(st);
         pipWin.document.body.appendChild(p);
+        /* the preview has to be re-bound after the move to the new document, otherwise
+           the floating panel shows a black box instead of the tab being shared */
+        try{
+          var pv = p.querySelector('#auraCopPrev');
+          if(pv && co.stream){ pv.srcObject = co.stream; pv.muted = true; pv.play().catch(function(){}); }
+        }catch(e){}
         var restore = function(){
           try{ document.body.appendChild(p); p.style.display = 'none'; }catch(e){}
           pipWin = null;
@@ -5113,6 +5236,10 @@ function makeQR(text) {
         co.askBusy = false;
       }
     }
+
+    /* the recorder seam: the mic can be tested end to end (a TTS WAV in, the words
+       that Whisper heard out) without a human at the microphone */
+    window.__auraHear = { record: copRecord, stt: copSTT, clean: copCleanSpeech };
 
     window.__auraCopilot = {
       on: function(){ return co.on; },
@@ -7088,8 +7215,47 @@ function makeQR(text) {
         capture = null;
         hide();
       }
+      /* One recorder for the whole page. The older copy of this code, kept below for
+         browsers without the shared helper, was measured against a fake microphone and
+         never delivered an audio block — the mic lit up and nothing else happened. The
+         shared recorder (the one the co-pilot uses) turns the same input into a clean
+         WAV and AURA's Whisper lane turns that into words, so the composer now rides
+         the same path instead of a second implementation. */
+      var startHD = function(){
+        if(!window.__auraHear || !window.__auraHear.record){
+          return tell('Voice is not available on this page \u2014 reload it and try again');
+        }
+        mark(true);
+        show('\uD83C\uDFA4 Listening\u2026 speak now', true);
+        listening = true;
+        var job = window.__auraHear.record({ maxMs: 20000, silenceMs: 1200 });
+        capture = { close: function(){ try{ job.cancel(); }catch(e){} } };
+        job.promise.then(function(blob){
+          listening = false; capture = null; mark(false);
+          show('\uD83C\uDFA4 Transcribing\u2026', true);
+          return window.__auraHear.stt(blob);
+        }).then(function(text){
+          listening = false; capture = null; mark(false);
+          var t = tidySpeech(window.__auraHear.clean(text));
+          hide();
+          if(!t){ tell('I did not catch that \u2014 tap the mic and speak'); return; }
+          said = t;
+          sent = false;
+          sendNow();
+        }).catch(function(err){
+          listening = false; capture = null; mark(false); hide();
+          var code = String((err && err.code) || '');
+          if(code === 'cancelled') return;
+          if(code === 'blocked') tell('Microphone is blocked \u2014 allow it in the address bar, then tap the mic again');
+          else if(code === 'silent') tell('I did not hear anything \u2014 tap the mic and speak');
+          else if(code === 'device') tell('No microphone found \u2014 check the device');
+          else if(code === 'unsupported') tell('This browser cannot record audio \u2014 type instead');
+          else tell('Voice is not available right now \u2014 type instead');
+        });
+      };
       function start(){
         if(listening) return;
+        if(window.__auraHear && window.__auraHear.record) return startHD();
         said = ''; sent = false; speechHeard = false; silenceAt = 0;
         var AC = window.AudioContext || window.webkitAudioContext;
         if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AC){
