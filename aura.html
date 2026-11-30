@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e8189059aed5"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="01466d151520"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -10550,6 +10550,7 @@ function makeQR(text) {
   var MAX_QUBITS = 6;
   var MAX_GATES = 40;
   var LANE_TIMEOUT = 9000;
+  var LANE_WAKE_TIMEOUT = 15000;   /* one retry long enough for a cold backend */
   var LANE_RETRY = 300000;
   var DEFAULT_ANGLE = 1.5708;
   /* natural language, not a command: one of these words anywhere in the sentence */
@@ -11303,6 +11304,16 @@ function makeQR(text) {
   var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab)\b/i;
   var BUILD = /\b(circuit|qubits?|qbits?|shots?|simulate|simulation|run|execute|build|make|create|banao|bana do|banado|dikhao|show me|draw|bell|ghz|grover|deutsch|teleport\w*|qaoa|bloch|hadamard|flip|rotation)\b/i;
 
+  /* two gate lists are the same circuit when every gate lands on the same qubits */
+  function gateSig(list){
+    return (list || []).map(function(g){
+      return String(g && g.gate || "").toLowerCase() + ":" +
+        (Array.isArray(g && g.targets) ? g.targets.join(",") : "") + ":" +
+        (Array.isArray(g && g.controls) ? g.controls.join(",") : "") +
+        (g && g.angle != null ? ":" + Number(g.angle).toFixed(3) : "");
+    }).join("|");
+  }
+
   function isQuantumQuestion(text){
     if(!text) return false;
     if(/^[\/!]/.test(text)) return false;                    /* real commands stay commands */
@@ -11323,9 +11334,10 @@ function makeQR(text) {
 
   var laneDownUntil = 0;
 
-  async function askLane(text, persona, shots){
+  /* one call to Q-Core, with its own deadline; the caller decides what a failure means */
+  async function askLaneOnce(text, persona, shots, ms){
     var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
-    var timer = setTimeout(function(){ try{ if(ctrl) ctrl.abort(); }catch(e){} }, LANE_TIMEOUT);
+    var timer = setTimeout(function(){ try{ if(ctrl) ctrl.abort(); }catch(e){} }, ms);
     try{
       var res = await fetch(BASE + "/api/quantum", {
         method: "POST",
@@ -11341,6 +11353,16 @@ function makeQR(text) {
       return data;
     }finally{
       clearTimeout(timer);
+    }
+  }
+  /* Render sleeps after an idle period, so the first request of the day can take far
+     longer than a warm one. A short try keeps the chat snappy; one longer retry wakes
+     the service up instead of giving up on the first cold start. */
+  async function askLane(text, persona, shots){
+    try{
+      return await askLaneOnce(text, persona, shots, LANE_TIMEOUT);
+    }catch(e){
+      return await askLaneOnce(text, persona, shots, LANE_WAKE_TIMEOUT);
     }
   }
 
@@ -11359,7 +11381,7 @@ function makeQR(text) {
       wrap = bubble && bubble.lastChild ? bubble.lastChild : bubble;
       if(bubble && bubble.classList) bubble.classList.add("aqc-bubble");
       wrap.className = "aqc-wrap";
-      wrap.innerHTML = '<div class="aqc-status"><span class="aqc-dot"></span>Compiling the circuit and running ' + SHOTS + ' shots\u2026</div>';
+      wrap.innerHTML = '<div class="aqc-status"><span class="aqc-dot"></span>Initializing Q-Core & running ' + SHOTS + ' quantum shots\u2026</div>';
 
       var result = null, localError = null, finalText = "";
       var t0 = now();
@@ -11375,16 +11397,29 @@ function makeQR(text) {
         finalText = result.analysis;
       }
 
-      /* the Q-Core lane refines the circuit and writes the persona's explanation.
-         A named template is already exact, so the lane only runs where it adds
-         something: prompts the keyword compiler could not name. */
-      if(now() >= laneDownUntil && !(result && result.exact)){
+      /* Every quantum question reaches Q-Core. The local card above is the instant
+         preview and the lane refines the circuit and writes the persona's explanation;
+         the exact templates used to skip the lane, which is why /api/quantum was never
+         called for the most common prompts. If the lane fails the preview stays and the
+         chat is untouched. */
+      if(now() >= laneDownUntil){
         try{
           var lane = await askLane(text, persona, SHOTS);
           if(!lane.engine) lane.engine = "q-core";        /* keep the lane's own engine name */
           lane.shots = SHOTS;
           lane.ms = Math.max(1, Math.round(now() - t0));
           if(!lane.analysis) lane.analysis = localAnalysis(persona, lane);
+          /* The lane answers with the circuit, the measured distribution and the
+             persona's words; the Bloch vectors, the gate trace and the noise model are
+             computed in the page. When both sides describe the same circuit those
+             extras are still exact, so they stay on the card instead of disappearing
+             with the local render. */
+          if(result && gateSig(result.gates) === gateSig(lane.gates)){
+            if(!lane.bloch && result.bloch) lane.bloch = result.bloch;
+            if(!lane.trace && result.trace) lane.trace = result.trace;
+            if(!lane.noise && result.noise) lane.noise = result.noise;
+            if(lane.purity == null && result.purity != null) lane.purity = result.purity;
+          }
           renderResult(wrap, lane);
           finalText = lane.analysis;
         }catch(err){
@@ -11403,8 +11438,7 @@ function makeQR(text) {
       try{ var m = document.getElementById("msgs"); if(m) m.scrollTop = 1e9; }catch(e){}
       try{ if(typeof slog === "function") slog("<b>QUANTUM</b> " + esc(String(text).slice(0, 40))); }catch(e){}
     }catch(err){
-      var reason = String((err && err.message) || "unknown error").replace(/[.\s]+$/, "");
-      var msg = "The circuit could not run: " + reason + " \u2014 your chat is unaffected.";
+      var msg = "The quantum lane is not answering right now \u2014 your chat still works.";
       try{
         if(wrap){
           wrap.innerHTML = '<div class="aqc-error">' + esc(msg) + '</div>';
