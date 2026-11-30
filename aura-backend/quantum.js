@@ -258,6 +258,7 @@ const h = (i) => ({ gate: "h", targets: [i] });
 const x = (i) => ({ gate: "x", targets: [i] });
 const cx = (c, t) => ({ gate: "cx", controls: [c], targets: [t] });
 const cz = (c, t) => ({ gate: "cz", controls: [c], targets: [t] });
+const ccx = (a, b, t) => ({ gate: "ccx", controls: [a, b], targets: [t] });
 const rz = (a, t) => ({ gate: "rz", angle: a, targets: [t] });
 
 function heuristicSpec(prompt) {
@@ -272,11 +273,25 @@ function heuristicSpec(prompt) {
     return { title: n + "-Qubit GHZ State", num_qubits: n, gates };
   }
   if (/\b(grover|amplitude[ -]amplification|search)\b/.test(p)) {
-    return {
-      title: "Grover Search — marks |11\u27e9",
-      num_qubits: 2,
-      gates: [h(0), h(1), cz(0, 1), h(0), h(1), x(0), x(1), cz(0, 1), x(0), x(1), h(0), h(1)]
+    /* Grover follows the qubit count in the question: 2 qubits need one iteration with a
+       CZ oracle, 3 qubits two iterations with a CCX oracle. Both are exact and the oracle
+       marks |11…1⟩; the template used to be hard-wired to 2 qubits, which made it a poor
+       fallback for a drifting 3-qubit compile. */
+    const gn = Math.max(2, Math.min(3, n));
+    const oracle = () => gn === 2 ? [cz(0, 1)] : [h(2), ccx(0, 1, 2), h(2)];
+    const diffuse = () => {
+      const d = [];
+      for (let i = 0; i < gn; i++) d.push(h(i));
+      for (let i = 0; i < gn; i++) d.push(x(i));
+      d.push(...oracle());
+      for (let i = 0; i < gn; i++) d.push(x(i));
+      for (let i = 0; i < gn; i++) d.push(h(i));
+      return d;
     };
+    const gates = [];
+    for (let i = 0; i < gn; i++) gates.push(h(i));
+    for (let i = 0; i < (gn === 3 ? 2 : 1); i++) gates.push(...oracle(), ...diffuse());
+    return { title: gn + "-Qubit Grover Search — marks |" + "1".repeat(gn) + "\u27e9", num_qubits: gn, gates };
   }
   if (/\bdeutsch\b/.test(p)) {
     return { title: "Deutsch's Algorithm (balanced)", num_qubits: 2, gates: [x(1), h(0), h(1), cx(0, 1), h(0)] };
@@ -444,6 +459,46 @@ async function analysisText(persona, d, ai) {
   return templateAnalysis(persona, d);
 }
 
+/* ---------- does the circuit answer the question? ----------
+   The AI compiler is good at new wording and unreliable at the physics it half
+   remembers: "grover 3 qubits" came back as three Hadamards, a flat 50/50. These are
+   the signatures of the algorithms the keyword compiler also knows, so a drifting AI
+   circuit is replaced by the exact template instead of being shown as an answer. */
+function namedAlgorithm(prompt) {
+  const p = " " + String(prompt || "").toLowerCase() + " ";
+  if (/\bghz\b/.test(p)) return "ghz";
+  if (/\b(grover|amplitude[ -]amplification)\b/.test(p)) return "grover";
+  if (/\b(bell|entangl)\w*/.test(p)) return "bell";
+  return null;
+}
+
+function answersAlgorithm(id, d) {
+  const probs = d && d.probabilities ? d.probabilities : {};
+  const entries = Object.keys(probs).map(k => ({ k, v: Number(probs[k]) || 0 }));
+  const lead = entries.slice().sort((a, b) => b.v - a.v)[0] || { k: "", v: 0 };
+  if (id === "grover") {
+    /* the marked state is all ones and has to dominate: 100% at two qubits, ~94.5% at
+       three. 80% leaves room without accepting a 50/50 spread */
+    return /^1+$/.test(lead.k) && lead.v >= 80;
+  }
+  if (id === "bell") {
+    const got = entries.filter(e => e.v >= 1);
+    return got.length === 2 && got.every(e => e.k === "00" || e.k === "11") &&
+      Math.abs(Number(probs["00"]) - Number(probs["11"])) <= 5;
+  }
+  if (id === "ghz") {
+    /* the width comes from the keys themselves: simulate() reports probabilities, not
+       num_qubits, and a check that silently reads undefined rejects every real GHZ */
+    const n = entries.reduce((w, e) => /^[01]+$/.test(e.k) ? Math.max(w, e.k.length) : w, 0);
+    if (!n) return false;
+    const zeros = "0".repeat(n), ones = "1".repeat(n);
+    const got = entries.filter(e => e.v >= 1);
+    return got.length === 2 && got.every(e => e.k === zeros || e.k === ones) &&
+      Math.abs((Number(probs[zeros]) || 0) - (Number(probs[ones]) || 0)) <= 5;
+  }
+  return true;
+}
+
 /* ---------- the lane ---------- */
 
 async function run(prompt, opts) {
@@ -469,14 +524,31 @@ async function run(prompt, opts) {
   if (!spec) spec = fallback;
   if (!spec.gates.length) { spec = fallback; via = "keyword-compiler"; }
 
-  const sim = simulate(spec.num_qubits, spec.gates, o.shots, hashSeed(text.toLowerCase()));
+  let sim = simulate(spec.num_qubits, spec.gates, o.shots, hashSeed(text.toLowerCase()));
+  let corrected = false;
+
+  /* an AI circuit that does not do what the prompt names is replaced by the keyword
+     template — but only when the template really passes the same check, so a bad
+     prompt never swaps one wrong circuit for another */
+  const wanted = via === "ai-compiler" ? namedAlgorithm(text) : null;
+  if (wanted && !answersAlgorithm(wanted, sim)) {
+    const alt = simulate(fallback.num_qubits, fallback.gates, o.shots, hashSeed(text.toLowerCase()));
+    if (answersAlgorithm(wanted, alt)) {
+      spec = fallback;
+      sim = alt;
+      via = "keyword-fallback";
+      corrected = true;
+    }
+  }
+
   const out = Object.assign({
     title: spec.title,
     num_qubits: spec.num_qubits,
     gates: spec.gates,
     engine: "server-statevector",
     via,
-    aiCompiled: via === "ai-compiler"
+    aiCompiled: via === "ai-compiler",
+    corrected
   }, sim);
   out.analysis = await analysisText(persona, out, o.analyse);
   return out;
@@ -485,5 +557,6 @@ async function run(prompt, opts) {
 module.exports = {
   MAX_QUBITS, MAX_GATES, MAX_SHOTS, DEFAULT_SHOTS, DEFAULT_ANGLE,
   ALLOWED, gateMatrix, simulate, heuristicSpec, normaliseSpec, parseSpec,
+  namedAlgorithm, answersAlgorithm,
   templateAnalysis, plainText, withTimeout, COMPILE_BUDGET, ANALYSE_BUDGET, run
 };

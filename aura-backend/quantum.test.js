@@ -123,6 +123,39 @@ function sum(obj) { return Object.keys(obj).reduce((s, k) => s + Number(obj[k]),
   ok("latex is stripped from the explanation", latex.indexOf("\\") < 0 && latex.indexOf("$") < 0, latex);
   ok("latex kets stay readable", /\|00\u27e9/.test(latex) && /\u221a2/.test(latex), latex);
 
+  /* ---- the AI compiler drifts, the named-algorithm check catches it ---- */
+  const driftAI = (spec) => async () => JSON.stringify(spec);
+  const grover3 = await q.run("grover 3 qubits", { shots: 1024 });
+  ok("keyword Grover follows the qubit count", grover3.num_qubits === 3, grover3.num_qubits);
+  ok("3-qubit Grover amplifies |111>", near(grover3.probabilities["111"], 94.5, 1), grover3.probabilities["111"]);
+  ok("the template is not marked corrected", grover3.corrected === false && grover3.via === "keyword-compiler", grover3.via);
+
+  const flat3 = { title: "Grover", num_qubits: 3, gates: [{ gate: "h", targets: [0] }, { gate: "h", targets: [1] }, { gate: "h", targets: [2] }] };
+  const drift = await q.run("grover 3 qubits", { shots: 1024, compile: driftAI(flat3) });
+  ok("a drifting AI Grover is corrected, not shown", drift.corrected === true && drift.via === "keyword-fallback", drift.via);
+  ok("the corrected circuit is a real Grover", drift.num_qubits === 3 && near(drift.probabilities["111"], 94.5, 1), JSON.stringify(drift.probabilities));
+  ok("the explanation is written from the corrected numbers", /111/.test(drift.analysis), drift.analysis.slice(0, 90));
+  ok("the correction says which compiler answered", drift.aiCompiled === false, String(drift.aiCompiled));
+
+  const keptAI = await q.run("grover 3 qubits", { shots: 512, compile: driftAI(q.heuristicSpec("grover 3 qubits")) });
+  ok("a correct AI Grover is left alone", keptAI.corrected === false && keptAI.via === "ai-compiler", keptAI.via);
+
+  const badBell = { title: "Bell", num_qubits: 2, gates: [{ gate: "x", targets: [0] }] };
+  const fixedBell = await q.run("bell state banao", { shots: 512, compile: driftAI(badBell) });
+  ok("a drifting AI Bell is corrected", fixedBell.corrected === true && near(fixedBell.probabilities["00"], 50, 1) && near(fixedBell.probabilities["11"], 50, 1), JSON.stringify(fixedBell.probabilities));
+
+  const badGhz = { title: "GHZ", num_qubits: 3, gates: [{ gate: "h", targets: [0] }] };
+  const fixedGhz = await q.run("ghz 3 qubits", { shots: 512, compile: driftAI(badGhz) });
+  ok("a drifting AI GHZ is corrected", fixedGhz.corrected === true && near(fixedGhz.probabilities["000"], 50, 1) && near(fixedGhz.probabilities["111"], 50, 1), JSON.stringify(fixedGhz.probabilities));
+
+  const odd = { title: "Two Qubit Mix", num_qubits: 2, gates: [{ gate: "ry", angle: 0.5, targets: [0] }] };
+  const oddRun = await q.run("prepare something interesting", { shots: 256, compile: driftAI(odd) });
+  ok("an unnamed circuit is never overwritten", oddRun.corrected === false && oddRun.via === "ai-compiler", oddRun.via);
+
+  ok("the check rejects a flat Grover", q.answersAlgorithm("grover", { num_qubits: 3, probabilities: { "000": 12.5, "111": 12.5 } }) === false);
+  ok("the check accepts the real Grover", q.answersAlgorithm("grover", { num_qubits: 3, probabilities: { "111": 94.53 } }) === true);
+  ok("the check names only known algorithms", q.namedAlgorithm("grover 3 qubits") === "grover" && q.namedAlgorithm("what is love") === null);
+
   console.log("");
   if (fail) { console.log(fail + " check(s) failed, " + pass + " passed"); process.exit(1); }
   console.log("all " + pass + " quantum lane checks passed");
