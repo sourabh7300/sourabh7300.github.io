@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="21f2fe3b3855"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="418d922ae184"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4198,13 +4198,25 @@ function makeQR(text) {
     async function copStart(){
       if(co.on) return;
       if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
-        copProgress((co.qline || "") + "Screen sharing is blocked in this browser — Android and iOS do not allow it. Tap 📷 and send a photo or screenshot; AURA reads that instead.");
+        copAnswer("Screen sharing is blocked in this browser — Android and iOS do not allow it. Tap 📷 and send a photo or screenshot; AURA reads that instead.");
         try{ tell("Screen sharing is blocked on mobile · use 📷"); }catch(e){}
         return;
+      }
+      /* Ask the browser for the always-on-top window inside this same tap, before the
+         screen picker uses the gesture up. The panel then lands over the tab you are
+         actually working in (Gmail, docs, anything), so answering a question no longer
+         means switching back to AURA every time. If the browser refuses, nothing breaks:
+         the request is dropped and the picker carries on as before. */
+      var floatReq = null;
+      if(copCanFloat() && copFloatAuto() && !pipWin){
+        try{ floatReq = window.documentPictureInPicture.requestWindow({ width: 420, height: 600 }); }catch(e){ floatReq = null; }
       }
       try{
         co.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: false });
       }catch(e){
+        if(floatReq){
+          try{ floatReq.then(function(w){ try{ w.close(); }catch(x){} }, function(){}); }catch(x){}
+        }
         return tell('Screen share cancelled');
       }
       var video = document.createElement('video');
@@ -4230,6 +4242,15 @@ function makeQR(text) {
       tell('Co-Pilot on \u00b7 sharing this screen');
       var b = document.getElementById('auraCopBtn');
       if(b) b.textContent = '\uD83D\uDC41 Co-Pilot: on';
+      if(floatReq){
+        try{
+          var fw = await Promise.race([
+            floatReq,
+            new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('float timeout')); }, 6000); })
+          ]);
+          await copFloat(true, fw);
+        }catch(e){}
+      }
     }
 
     function copStop(){
@@ -4257,6 +4278,8 @@ function makeQR(text) {
     function copMode(){
       try{ return (typeof window.mode === 'string' && /zeus/i.test(window.mode)) ? 'Zeus Mode' : 'Standard'; }catch(e){ return 'Standard'; }
     }
+    function copFloatAuto(){ try{ return localStorage.getItem('aura_cop_float') !== '0'; }catch(e){ return true; } }
+    function copSetFloatAuto(on){ try{ localStorage.setItem('aura_cop_float', on ? '1' : '0'); }catch(e){} }
     function copStatus(){
       var dot = document.getElementById("auraCopDot");
       if(dot){ dot.style.background = co.on ? "#5ee7a0" : "#6a7787"; dot.style.boxShadow = co.on ? "0 0 9px #5ee7a0" : "none"; }
@@ -4268,13 +4291,16 @@ function makeQR(text) {
           : "Not sharing \u2014 tap start and AURA can see this screen";
       }
       copSyncMini();
-      if(advEl) advEl.textContent = "Frames sent " + co.sent + " · skipped " + co.skipped + " · questions " + (co.asked || 0) + " · mode " + copMode();
+      var stats = document.getElementById("auraCopStats");
+      if(stats) stats.textContent = "Frames sent " + co.sent + " · skipped " + co.skipped + " · questions " + (co.asked || 0) + " · mode " + copMode();
     }
     function copAnswer(text, meta){
       if(!answerEl) return;
-      answerEl.style.display = 'block';
-      answerEl.textContent = text;
+      var s = String(text == null ? '' : text);
+      answerEl.style.display = s ? 'block' : 'none';
+      answerEl.textContent = s;
       if(meta){ answerEl.setAttribute('data-model', meta); }
+      if(s) copProgress('');
     }
     /* a small floating pill while sharing: the panel can be closed and the co-pilot is
        still running, so there has to be something to tap */
@@ -4291,17 +4317,12 @@ function makeQR(text) {
       el.onclick = function(){ copPanel(true); };
       document.body.appendChild(el);
     }
+    /* the last answers stay in co.log as context for the next question, but they are no
+       longer drawn in the panel: that echo of the question and its answer, twice, was
+       exactly the "it keeps repeating itself" report */
     function copLogRender(){
       var box = document.getElementById('auraCopLog');
-      if(!box) return;
-      var last = co.log.slice(-2);
-      if(!last.length){ box.style.display = 'none'; return; }
-      box.style.display = 'block';
-      box.innerHTML = last.map(function(e){
-        return '<div style="padding:8px 0 0;font-size:11.6px;line-height:1.45">' +
-          '<div style="color:#7f8b9a">Q: ' + String(e.q).replace(/[<>&]/g, '').slice(0, 80) + '</div>' +
-          '<div style="color:#cfe9ff">' + String(e.a).replace(/[<>&]/g, '').slice(0, 110) + '</div></div>';
-      }).join('');
+      if(box) box.style.display = 'none';
     }
     function copVoiceOn(){ try{ return localStorage.getItem('aura_cop_voice') === '1'; }catch(e){ return false; } }
     function copSetVoice(on){ try{ localStorage.setItem('aura_cop_voice', on ? '1' : '0'); }catch(e){} }
@@ -4546,7 +4567,8 @@ function makeQR(text) {
           '<button class="auracop-chip" data-q="What should I do next on this screen?">What next?</button>' +
           '<button class="auracop-chip" data-q="Summarise what is on my screen in 3 short lines.">Summarise</button>' +
         '</div>' +
-        '<div id="auraCopLog" style="display:none;margin:0 12px 8px;padding:6px 0 0;border-top:1px solid rgba(255,255,255,.07)"></div>' +
+        '<div id="auraCopProg" style="display:none;margin:0 12px 8px;font-size:11.6px;color:#8ea1b2;font-variant-numeric:tabular-nums"></div>' +
+        '<div id="auraCopLog" style="display:none"></div>' +
         '<div id="auraCopAnswer" style="display:none;margin:0 12px 10px;padding:9px 11px;border-radius:10px;max-height:34vh;overflow:auto;' +
           'background:rgba(120,215,255,.08);border:1px solid rgba(120,215,255,.18);font-size:12.6px;white-space:pre-wrap"></div>' +
         '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 9px;font:11px Inter,system-ui,sans-serif;color:#8ea1b2">' +
@@ -4579,26 +4601,41 @@ function makeQR(text) {
         p.querySelector('#auraCopMode').textContent = copMode() === 'Zeus Mode' ? 'Zeus' : 'Standard';
         copStatus();
       };
-      var ask = async function(){
-        var q = (p.querySelector('#auraCopQ').value || '').trim();
+      /* One question, one answer. The old version printed the question back as "Q: …",
+         left "Looking at your screen…" in the answer box when the lane failed, and let a
+         second tap stack another copy on top. Now the box below carries only the answer,
+         a slim status line carries the step, and Ask locks while a question is in flight. */
+      var asking = false;
+      var ask = async function(override){
+        if(asking) return;
+        var q = String(override != null ? override : (p.querySelector('#auraCopQ').value || '')).trim();
         if(!q) return;
-        var qline = 'Q: ' + q + '\n\n';
-        co.qline = qline;
+        asking = true;
+        var btn = p.querySelector('#auraCopAsk');
+        if(btn){ btn.disabled = true; btn.style.opacity = '.6'; btn.textContent = '\u2026'; }
+        co.qline = '';
+        copAnswer('');
         copProgress(co.on ? 'Looking at your screen\u2026' : 'Starting the screen share\u2026');
-        var out = await copAsk(q);
-        if(out){
-          copAnswer(qline + out.answer, out.model);
+        var out = null;
+        try{ out = await copAsk(q); }catch(e){ out = null; }
+        asking = false;
+        if(btn){ btn.disabled = false; btn.style.opacity = '1'; btn.textContent = 'Ask'; }
+        if(out && out.answer){
+          copAnswer(out.answer, out.model);
           if(copVoiceOn()) copSpeak(out.answer);
         } else {
-          copAnswer(qline + 'I could not read the screen. Keep sharing and send it once more — or paste the error text here.');
+          copAnswer('The screen could not be read this time. Keep the share running and tap Ask once more — or paste the text you see here and I will answer from it.');
         }
       };
       [].forEach.call(p.querySelectorAll('.auracop-chip'), function(ch){
         ch.style.cssText = 'padding:5px 9px;border-radius:999px;border:1px solid rgba(120,215,255,.22);' +
           'background:rgba(120,215,255,.07);color:#cfe9ff;font:11px Inter,system-ui,sans-serif;cursor:pointer';
         ch.onclick = function(){
-          p.querySelector('#auraCopQ').value = ch.getAttribute('data-q');
-          ask();
+          if(asking) return;
+          /* the chip is a shortcut, not a prompt to look at: it asks its question
+             without typing itself into the box and leaving it there */
+          p.querySelector('#auraCopQ').value = '';
+          ask(ch.getAttribute('data-q'));
         };
       });
       var shut = p.querySelector('#auraCopShut');
@@ -4606,22 +4643,75 @@ function makeQR(text) {
       var voiceCb = p.querySelector('#auraCopVoice');
       if(voiceCb) voiceCb.checked = copVoiceOn();
       if(voiceCb) voiceCb.onchange = function(){ copSetVoice(voiceCb.checked); if(voiceCb.checked) copSpeak('Voice answers on'); };
+      /* ---- the mic ----
+         The old handler waited for one final result with no interim feedback, so a
+         sentence spoken a beat after the tap (or with any background noise) produced
+         nothing on screen and read as "it never hears me". This one: shows every word
+         as it lands, submits the first final phrase, says why it failed in plain words
+         (blocked / too quiet / offline), and a second tap cancels instead of stacking
+         another recogniser on top. */
       var micBtn = p.querySelector('#auraCopMic');
+      var micRec = null;
+      function micReset(){ micRec = null; if(micBtn) micBtn.textContent = '\uD83C\uDFA4'; }
+      function micStop(){ var r = micRec; micReset(); if(r){ try{ r.onend = null; r.onresult = null; r.onerror = null; r.stop(); }catch(e){} } }
       if(micBtn) micBtn.onclick = function(){
+        if(micRec){ micStop(); copProgress(''); return; }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if(!SR) return copAnswer('Voice input is not supported in this browser. Type the question instead.');
+        if(!SR) return copAnswer('This browser has no voice input. Type the question instead.');
         try{
-          var r = new SR(); r.lang = 'en-IN'; r.interimResults = false; r.maxAlternatives = 1;
-          copAnswer('\uD83C\uDFA4 Listening\u2026');
-          r.onresult = function(ev){
-            var said = String(ev.results[0][0].transcript || '').trim();
-            if(!said) return copAnswer('I did not catch that \u2014 try again.');
-            p.querySelector('#auraCopQ').value = said;
-            ask();
+          var r = new SR();
+          r.lang = 'en-IN'; r.continuous = false; r.interimResults = true; r.maxAlternatives = 1;
+          micRec = r;
+          micBtn.textContent = '\u25A0';
+          copAnswer('');
+          copProgress('\uD83C\uDFA4 Listening \u2014 speak now\u2026');
+          var finals = '', settled = false;
+          var settle = function(text){
+            if(settled) return;
+            settled = true;
+            micStop();
+            if(!text) return;
+            p.querySelector('#auraCopQ').value = text;
+            copProgress('');
+            ask(text);
           };
-          r.onerror = function(e){ copAnswer('Mic error: ' + (e && e.error || 'not allowed') + '. Type the question instead.'); };
+          r.onresult = function(ev){
+            var interim = '';
+            for(var i = ev.resultIndex || 0; i < ev.results.length; i++){
+              var res = ev.results[i];
+              var piece = String((res[0] && res[0].transcript) || '');
+              if(res.isFinal) finals += piece + ' ';
+              else interim += piece;
+            }
+            var shown = (finals + interim).replace(/\s+/g, ' ').trim();
+            if(shown) copProgress('\uD83C\uDFA4 ' + shown);
+            if(finals.trim()) settle(finals.replace(/\s+/g, ' ').trim());
+          };
+          r.onerror = function(e){
+            if(settled) return;
+            settled = true;
+            micStop();
+            var code = String((e && e.error) || 'unknown');
+            if(code === 'not-allowed' || code === 'service-not-allowed'){
+              copAnswer('The microphone is blocked. Allow it in the address bar (padlock \u2192 Microphone), then tap \uD83C\uDFA4 again \u2014 or type the question.');
+            } else if(code === 'no-speech'){
+              copAnswer('I did not hear anything. Tap \uD83C\uDFA4 and start speaking straight away.');
+            } else if(code === 'network'){
+              copAnswer('Speech needs a network connection and it is not reachable right now \u2014 type the question instead.');
+            } else {
+              copAnswer('Voice input stopped (' + code + '). Tap \uD83C\uDFA4 once more, or type the question.');
+            }
+          };
+          r.onend = function(){
+            if(settled) return;
+            settle(finals.replace(/\s+/g, ' ').trim());
+            if(!finals.trim()) copAnswer('I did not catch that. Tap \uD83C\uDFA4 and speak a little closer to the mic.');
+          };
           r.start();
-        }catch(e){ copAnswer('Mic unavailable: ' + e.message); }
+        }catch(e){
+          micReset();
+          copAnswer('The microphone did not start (' + String(e && e.message || e).slice(0, 60) + '). Type the question instead.');
+        }
       };
       var photoBtn = p.querySelector('#auraCopPhoto');
       if(photoBtn) photoBtn.onclick = function(){ copPickPhoto(); };
@@ -4630,9 +4720,21 @@ function makeQR(text) {
       /* the PiP button needs BOTH the API and a top-level page: inside an app frame
          (the Anna window is an iframe) requestWindow cannot work, so hiding it is
          honest instead of offering a button that always throws. */
+      var pipBtn = p.querySelector('#auraCopPip');
       if(!copCanFloat()){
-        var pipBtn = p.querySelector('#auraCopPip');
         if(pipBtn) pipBtn.style.display = 'none';
+      } else if(pipBtn){
+        /* one button, two directions: float out, or come back to the docked panel */
+        pipBtn.onclick = function(){ if(!copDock()) copFloat(); };
+        pipBtn.title = 'Float over other apps / dock';
+      }
+      /* the float preference, with the raw counters under it */
+      if(advEl){
+        advEl.innerHTML = '<label style="display:flex;gap:6px;align-items:center;cursor:pointer">' +
+          '<input type="checkbox" id="auraCopFloatAuto"> Open the floating panel when I start sharing</label>' +
+          '<div id="auraCopStats" style="margin-top:6px"></div>';
+        var fa = advEl.querySelector('#auraCopFloatAuto');
+        if(fa){ fa.checked = copFloatAuto(); fa.onchange = function(){ copSetFloatAuto(fa.checked); }; }
       }
       return p;
     }
@@ -4648,12 +4750,13 @@ function makeQR(text) {
 
     /* float the panel over other apps as a real always-on-top window */
     var pipWin = null;
-    async function copFloat(){
+    async function copFloat(silent, preWin){
       try{
         if(pipWin){ try{ pipWin.close(); }catch(e){} pipWin = null; }
         var p = buildPanel();
-        var win = null;
-        if('documentPictureInPicture' in window && !copTopLevel()){
+        var win = preWin || null;
+        /* preWin: the caller already asked the browser for the window inside its own tap */
+        if(!win && 'documentPictureInPicture' in window && !copTopLevel()){
           /* not an error the visitor can fix — say what is true and give them a bigger
              docked panel instead of the old "Float failed: …" line */
           p.dataset.wide = '1';
@@ -4662,7 +4765,7 @@ function makeQR(text) {
           tell('This window cannot float a separate panel \u2014 Co-Pilot is docked and widened here');
           return;
         }
-        if('documentPictureInPicture' in window){
+        if(!win && 'documentPictureInPicture' in window){
           /* Chrome only opens this window for a REAL tap. Without one the promise can sit
              pending for ever, which looked like a dead button — so it gets a deadline and
              an honest message instead of silence. */
@@ -4672,7 +4775,7 @@ function makeQR(text) {
               setTimeout(function(){ rej(new Error('the browser did not open the floating window — tap \u29c9 again, and allow popups for this site')); }, 6000);
             })
           ]);
-        } else {
+        } else if(!win){
           /* no Document PiP (Firefox/Safari/older Chrome): a plain popup still gives a
              separate window you can drag beside another app. It is NOT always-on-top,
              and the label says so instead of pretending. */
@@ -4722,14 +4825,27 @@ function makeQR(text) {
         try{ localStorage.setItem('aura_pip_last', JSON.stringify({ at: Date.now(), ok: false, err: String((e && e.message) || e) })); }catch(x){}
         /* never surface a raw DOM exception to a visitor: widen the docked panel and
            leave one plain sentence in the toast */
-        var panel = panelEl; 
-        if(panel){
-          panel.dataset.wide = '1';
-          panel.style.width = 'min(540px,calc(100vw - 16px))';
-          try{ copClamp(panel); }catch(x){}
+        if(!silent){
+          var panel = panelEl;
+          if(panel){
+            panel.dataset.wide = '1';
+            panel.style.width = 'min(540px,calc(100vw - 16px))';
+            try{ copClamp(panel); }catch(x){}
+          }
+          tell('Floating is not available in this window \u2014 Co-Pilot is docked and widened instead');
         }
-        tell('Floating is not available in this window \u2014 Co-Pilot is docked and widened instead');
       }
+    }
+
+    /* bring the panel back into AURA's own tab */
+    function copDock(){
+      if(!pipWin) return false;
+      var w = pipWin;
+      pipWin = null;
+      try{ w.close(); }catch(e){}
+      setTimeout(function(){ try{ copPanel(true); }catch(e){} }, 60);
+      tell('Co-Pilot docked in AURA \u00b7 tap \u29c9 to float it again');
+      return true;
     }
 
     function copMinimise(){
@@ -4780,10 +4896,14 @@ function makeQR(text) {
         tog.style.borderColor = co.on ? 'rgba(255,120,120,.5)' : 'rgba(120,215,255,.45)';
       }
     }
+    /* the step line lives on its own, so a slow lane never looks like an answer and the
+       question is never printed back */
     function copProgress(msg){
-      if(!answerEl) return;
-      answerEl.style.display = 'block';
-      answerEl.textContent = (co.qline || '') + msg;
+      var el = document.getElementById('auraCopProg');
+      if(!el) return;
+      var t = String(msg == null ? '' : msg);
+      el.textContent = t;
+      el.style.display = t ? 'block' : 'none';
     }
 
     /* grab one frame right now (used by the Ask box, ignores the change gate) */
@@ -4888,20 +5008,20 @@ function makeQR(text) {
       copAskPhoto.busy = true;
       try{
       var q = (document.getElementById('auraCopQ').value || '').trim() || 'What is in this picture? Answer in 3 short lines.';
-      var qline = 'Q: ' + q + '\n\n';
-      co.qline = qline;
-      copProgress(qline + 'Reading the photo\u2026');
+      co.qline = '';
+      copAnswer('');
+      copProgress('Reading the photo\u2026');
       var cv = await copPhotoCanvas(file);
-      if(!cv) return copAnswer(qline + 'That photo did not open — send it again.');
+      if(!cv) return copAnswer('That photo did not open — send it again.');
       var out = await copVision(cv, q);
-      if(out){ copAnswer(qline + out.answer, out.model); if(copVoiceOn()) copSpeak(out.answer); return; }
-      copProgress(qline + 'Reading the text\u2026');
+      if(out){ copAnswer(out.answer, out.model); if(copVoiceOn()) copSpeak(out.answer); return; }
+      copProgress('Reading the text\u2026');
       var text = await copOCR(cv);
       if(text && text.replace(/\s/g, '').length > 10){
         var ans = await copAskText(text, q);
-        if(ans){ copAnswer(qline + ans, 'photo-text'); if(copVoiceOn()) copSpeak(ans); return; }
+        if(ans){ copAnswer(ans, 'photo-text'); if(copVoiceOn()) copSpeak(ans); return; }
       }
-      copAnswer(qline + 'Nothing readable in that photo. Zoom in or send a clearer shot.');
+      copAnswer('Nothing readable in that photo. Zoom in or send a clearer shot.');
       } finally { copAskPhoto.busy = false; }
     }
 
@@ -4934,38 +5054,64 @@ function makeQR(text) {
       return null;
     }
 
+    /* every step gets a deadline: the OCR library and a slow lane could otherwise sit
+       there with "Looking at your screen…" on screen until the tab was reloaded */
+    function copWithin(p, ms, fallback){
+      var timer;
+      return Promise.race([
+        Promise.resolve(p).catch(function(){ return fallback; }),
+        new Promise(function(res){ timer = setTimeout(function(){ res(fallback); }, ms); })
+      ]).then(function(v){ clearTimeout(timer); return v; });
+    }
+    function copRemember(question, answer){
+      co.asked = (co.asked || 0) + 1;
+      co.log.push({ q: question, a: answer });
+      if(co.log.length > 6) co.log.shift();
+      copLogRender();
+      copStatus();
+    }
+
     async function copAsk(question){
-      if(!co.on){
-        await copStart();
-        if(!co.on) return null;
-      }
-      /* the first frame arrives a moment after the share starts — wait for a real one
-         instead of failing the question in the first 200ms */
-      var cv = copNow();
-      for(var i = 0; i < 30 && !cv; i++){
-        await new Promise(function(res){ setTimeout(res, 200); });
-        cv = copNow();
-      }
-      if(!cv) return null;
-      copProgress((co.qline || '') + 'Looking at your screen\u2026');
-      var out = await copVision(cv, question);
-      if(out) return out;
-      /* vision quota gone → read the words on the screen locally, answer with the text brain */
-      copProgress((co.qline || '') + 'Reading the text on your screen\u2026');
-      var text = await copOCR(cv);
-      if(text && text.replace(/\s/g, '').length > 10){
-        copProgress((co.qline || '') + 'Thinking about what it says\u2026');
-        var ans = await copAskText(text, question);
+      if(co.askBusy) return null;
+      co.askBusy = true;
+      try{
+        if(!co.on){
+          await copStart();
+          if(!co.on) return null;
+        }
+        /* the first frame arrives a moment after the share starts — wait for a real one
+           instead of failing the question in the first 200ms */
+        var cv = copNow();
+        for(var i = 0; i < 30 && !cv; i++){
+          await new Promise(function(res){ setTimeout(res, 200); });
+          cv = copNow();
+        }
+        if(!cv) return null;
+        copProgress('Looking at your screen\u2026');
+        var out = await copWithin(copVision(cv, question), 22000, null);
+        if(out) return out;
+        /* vision quota gone → read the words on the screen locally, answer with the text brain */
+        copProgress('Reading the text on your screen\u2026');
+        var text = await copWithin(copOCR(cv), 20000, '');
+        if(!text || text.replace(/\s/g, '').length <= 10){
+          copProgress('');
+          return null;
+        }
+        copProgress('Thinking about what it says\u2026');
+        var ans = await copWithin(copAskText(text, question), 30000, null);
+        if(!ans) ans = await copWithin(copAskText(text, question), 30000, null);
         if(ans){
-          co.asked = (co.asked || 0) + 1;
-          co.log.push({ q: question, a: ans });
-          if(co.log.length > 6) co.log.shift();
-          copLogRender();
-          copStatus();
+          copRemember(question, ans);
           return { action: 'ANSWER', answer: ans, model: 'screen-text' };
         }
+        copProgress('');
+        return null;
+      }catch(e){
+        copProgress('');
+        return null;
+      }finally{
+        co.askBusy = false;
       }
-      return null;
     }
 
     window.__auraCopilot = {
@@ -7014,16 +7160,27 @@ function makeQR(text) {
           proc.onaudioprocess = function(ev){
             if(!listening) return;
             var input = ev.inputBuffer.getChannelData(0);
+            /* the processor has to be connected to reach the audio graph, but its output
+               is silence: the old version sent the microphone straight to the speakers,
+               so the room echoed back into the recording and the words got mangled */
+            try{
+              var outBuf = ev.outputBuffer.getChannelData(0);
+              for(var z = 0; z < outBuf.length; z++) outBuf[z] = 0;
+            }catch(e){}
             var n = Math.floor(input.length / ratio) || 1;
-            var pcm = new Int16Array(n), sum = 0, i;
+            var pcm = new Int16Array(n), sum = 0, peak = 0, i;
             for(i = 0; i < n; i++){
               var s = input[Math.floor(i * ratio)] || 0;
               sum += s * s;
+              var a = s < 0 ? -s : s;
+              if(a > peak) peak = a;
               pcm[i] = Math.max(-32768, Math.min(32767, Math.round(s * 32767)));
             }
             chunks.push(pcm); total += n;
+            /* speech is measured on loudness AND on a peak: a quiet laptop mic sat
+               under the old 0.012 RMS gate, so a normal voice counted as silence */
             var rms = Math.sqrt(sum / n);
-            if(rms > 0.012){ speechHeard = true; silenceAt = Date.now(); }
+            if(rms > 0.006 || peak > 0.05){ speechHeard = true; silenceAt = Date.now(); }
             if(speechHeard){
               /* a real pause ends the sentence; every new word pushes it back out */
               if(Date.now() - silenceAt > 1200) finish();
