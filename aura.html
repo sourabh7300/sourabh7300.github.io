@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="851347ce4d41"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="bbbc7c402357"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -11322,6 +11322,24 @@ function makeQR(text) {
            '</div>';
   }
 
+  /* Which card, and whose words? A named algorithm compiled here is exact and the
+     lane's free-form compile can drift (a 3-qubit Grover came back flat 50/50), so the
+     card keeps its own numbers and the lane may only speak when its numbers are the ones
+     on the card. Everything else shows the lane's circuit. Kept as one function so the
+     card and the sentence can only ever come from the same distribution. */
+  function pickQuantumCard(result, lane, persona){
+    var shown = lane;
+    if(result && result.exact){
+      if(lane && lane.analysis && sameDistribution(result.probabilities, lane.probabilities)){
+        result.analysis = lane.analysis;
+      }
+      shown = result;
+    } else if(lane && !lane.analysis){
+      lane.analysis = localAnalysis(persona, lane);
+    }
+    return shown;
+  }
+
   function renderResult(wrap, d){
     if(!wrap) return;
     var analysis = String(d && d.analysis == null ? "" : d.analysis).trim();
@@ -11448,15 +11466,7 @@ function makeQR(text) {
              can drift (a 3-qubit Grover came back flat 50/50), so for those prompts the
              card keeps its own circuit and numbers and the lane only speaks when its
              numbers are the ones on the card. Everything else shows the lane's circuit. */
-          var shown = lane;
-          if(result && result.exact){
-            if(lane.analysis && sameDistribution(result.probabilities, lane.probabilities)){
-              result.analysis = lane.analysis;
-            }
-            shown = result;
-          } else if(!lane.analysis){
-            lane.analysis = localAnalysis(persona, lane);
-          }
+          var shown = pickQuantumCard(result, lane, persona);
           renderResult(wrap, shown);
           finalText = shown.analysis || "";
         }catch(err){
@@ -11562,6 +11572,9 @@ function makeQR(text) {
     setTimeout(install, 400);
     setTimeout(install, 1500);
   }
+
+  /* the card/words decision, exposed so a regression can prove they never disagree */
+  window.__auraQuantumPick = { pick: pickQuantumCard, render: renderResult, analysis: localAnalysis };
 
   /* test seam + the diagnostics check read this */
   window.__auraQuantumLocal = {
