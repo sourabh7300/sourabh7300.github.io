@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="764ce5d7aa05"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="851347ce4d41"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -11335,8 +11335,8 @@ function makeQR(text) {
   var CONCEPT = /\b(what is|what are|what\s+does|why|who|how (does|do|is)|explain|meaning|define|definition|difference|history|usage|uses|applications?|career|future|interview|kya hai|kya hota|kya hoti|samjha|samjhao|samjhado|batao|bata do|matlab)\b/i;
   var BUILD = /\b(circuit|qubits?|qbits?|shots?|simulate|simulation|run|execute|build|make|create|banao|bana do|banado|dikhao|show me|draw|bell|ghz|grover|deutsch|teleport\w*|qaoa|bloch|hadamard|flip|rotation)\b/i;
 
-  /* the lane's words must match the histogram on the card, or they describe another
-     circuit — the prompt asked for an explanation of the numbers, not of a guess */
+  /* the lane's words are only used when they describe the histogram on the card; a
+     different circuit means different numbers and the page writes its own sentence */
   function sameDistribution(a, b){
     var ka = Object.keys(a || {}), kb = Object.keys(b || {});
     if(!ka.length || ka.length !== kb.length) return false;
@@ -11346,16 +11346,6 @@ function makeQR(text) {
       if(Math.abs(Number(a[k]) - Number(b[k])) > 2) return false;
     }
     return true;
-  }
-
-  /* two gate lists are the same circuit when every gate lands on the same qubits */
-  function gateSig(list){
-    return (list || []).map(function(g){
-      return String(g && g.gate || "").toLowerCase() + ":" +
-        (Array.isArray(g && g.targets) ? g.targets.join(",") : "") + ":" +
-        (Array.isArray(g && g.controls) ? g.controls.join(",") : "") +
-        (g && g.angle != null ? ":" + Number(g.angle).toFixed(3) : "");
-    }).join("|");
   }
 
   function isQuantumQuestion(text){
@@ -11403,11 +11393,13 @@ function makeQR(text) {
      longer than a warm one. A short try keeps the chat snappy; one longer retry wakes
      the service up instead of giving up on the first cold start. */
   async function askLane(text, persona, shots){
-    try{
-      return await askLaneOnce(text, persona, shots, LANE_TIMEOUT);
-    }catch(e){
-      return await askLaneOnce(text, persona, shots, LANE_WAKE_TIMEOUT);
+    var waits = [LANE_TIMEOUT, LANE_WAKE_TIMEOUT];
+    var lastErr = null;
+    for(var i = 0; i < waits.length; i++){
+      try{ return await askLaneOnce(text, persona, shots, waits[i]); }
+      catch(e){ lastErr = e; }
     }
+    throw lastErr;
   }
 
   async function runQuantum(text){
@@ -11452,36 +11444,21 @@ function makeQR(text) {
           if(!lane.engine) lane.engine = "q-core";        /* keep the lane's own engine name */
           lane.shots = SHOTS;
           lane.ms = Math.max(1, Math.round(now() - t0));
-          if(!lane.analysis) lane.analysis = localAnalysis(persona, lane);
+          /* A named algorithm compiled here is exact and the lane's free-form compile
+             can drift (a 3-qubit Grover came back flat 50/50), so for those prompts the
+             card keeps its own circuit and numbers and the lane only speaks when its
+             numbers are the ones on the card. Everything else shows the lane's circuit. */
+          var shown = lane;
           if(result && result.exact){
-            /* A named algorithm compiled in the page is exact, and the lane's free-form
-               compile can drift: a 3-qubit Grover came back as a flat 50/50 from the AI
-               compiler. For those prompts the page keeps its own circuit and numbers and
-               the lane supplies the persona's explanation — one API call, no wrong
-               histogram on screen. */
             if(lane.analysis && sameDistribution(result.probabilities, lane.probabilities)){
               result.analysis = lane.analysis;
-            } else {
-              /* the lane compiled a different circuit: its explanation would describe
-                 numbers this card does not show, so the page writes its own */
-              result.analysis = localAnalysis(persona, result);
             }
-            renderResult(wrap, result);
-            finalText = result.analysis || "";
-          } else {
-            /* The lane answers with the circuit, the measured distribution and the
-               persona's words; Bloch vectors, the gate trace and the noise model are
-               computed in the page. When both sides describe the same circuit those
-               extras are still exact, so they stay on the card. */
-            if(result && gateSig(result.gates) === gateSig(lane.gates)){
-              if(!lane.bloch && result.bloch) lane.bloch = result.bloch;
-              if(!lane.trace && result.trace) lane.trace = result.trace;
-              if(!lane.noise && result.noise) lane.noise = result.noise;
-              if(lane.purity == null && result.purity != null) lane.purity = result.purity;
-            }
-            renderResult(wrap, lane);
-            finalText = lane.analysis;
+            shown = result;
+          } else if(!lane.analysis){
+            lane.analysis = localAnalysis(persona, lane);
           }
+          renderResult(wrap, shown);
+          finalText = shown.analysis || "";
         }catch(err){
           laneDownUntil = now() + LANE_RETRY;             /* quiet for five minutes */
         }
