@@ -766,6 +766,141 @@ function countAgent(req) {
 
 app.use(express.json({ limit: "8mb" })); /* room for base64 photos (vision) */
 
+/* ================= CONTROL ROOM — the owner's page at /admin =================
+   Mounted BEFORE the private gate: a browser opening /admin sends no Origin, and the
+   gate would 403 the page itself. The room keeps its own lock (see admin.js): an
+   HttpOnly session cookie, CSRF + same-origin checks on anything that changes state,
+   and a per-IP login throttle. Every value here is presence or a count — never a key.
+   ============================================================================ */
+const ADMIN = require("./admin");
+const ADMIN_ROOM = ADMIN.create({
+  env: process.env,
+  build: () => BUILD,
+  crashes: () => bootCrashes,
+  overview: () => {
+    const now = Date.now();
+    let q = {};
+    try { q = { maxQubits: quantumLane.MAX_QUBITS, maxShots: quantumLane.MAX_SHOTS, maxGates: quantumLane.MAX_GATES, compileBudgetMs: quantumLane.COMPILE_BUDGET }; } catch (e) {}
+    return {
+      build: BUILD, srcBuild: SRC_BUILD, node: process.version,
+      uptime: Math.round(process.uptime()),
+      started: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+      rssMB: Math.round(process.memoryUsage().rss / 1048576),
+      crashes: bootCrashes.length,
+      lastCrash: bootCrashes[bootCrashes.length - 1] || null,
+      bootStage: BOOT.stage, bootErr: BOOT.err,
+      keys: {
+        total: KEY_POOL.length,
+        live: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length,
+        reserve: !!RESERVE_KEY, code: !!CODE_KEY, admin: !!ADMIN_KEY, vision: !!GEMINI_API_KEY
+      },
+      accounts: fbAdmin ? "online" : (FB_PROJECT ? "configured" : "not-configured"),
+      push: (function () {
+        const p = String(process.env.VAPID_PUBLIC || "").trim(), s = String(process.env.VAPID_PRIVATE || "").trim();
+        if (!p || !s) return "missing";
+        return p.length === 87 && s.length === 43 ? "ready" : "bad-length";
+      })(),
+      quantum: q
+    };
+  },
+  integrations: () => {
+    const now = Date.now();
+    const liveKeys = KEY_POOL.filter(k => !(keyCool.get(k) > now)).length;
+    let search = "off";
+    try { search = String(searchProvider() || "off"); } catch (e) { search = "unknown"; }
+    const pushReady = (function () {
+      const p = String(process.env.VAPID_PUBLIC || "").trim(), s = String(process.env.VAPID_PRIVATE || "").trim();
+      return !!p && !!s && p.length === 87 && s.length === 43;
+    })();
+    return [
+      { id: "ai-key-bank", name: "AI key bank", status: KEY_POOL.length ? (liveKeys ? "ok" : "warn") : "off",
+        needs: "AI_KEY_PRIMARY", note: KEY_POOL.length + " key(s), " + liveKeys + " live" + (RESERVE_KEY ? ", reserve present" : "") },
+      { id: "vision", name: "Vision + speech-to-text", status: GEMINI_API_KEY ? "ok" : "off",
+        needs: "GEMINI_API_KEY", note: GEMINI_API_KEY ? "same key serves photos and Whisper STT" : "no vision or transcription key" },
+      { id: "quantum", name: "Quantum lane", status: "ok", needs: "(built in, no key)",
+        note: "/api/quantum · statevector · " + (function () { try { return quantumLane.MAX_QUBITS; } catch (e) { return "?"; } })() + " qubits" },
+      { id: "search", name: "Web search", status: /none|off|unknown/i.test(search) ? (search === "unknown" ? "warn" : "off") : "ok",
+        needs: "TAVILY_KEY / search keys", note: "provider: " + search },
+      { id: "accounts", name: "Accounts (Firebase)",
+        status: (FB_PROJECT && FB_EMAIL && FB_PRIVATE_KEY) ? (fbAdmin ? "ok" : "warn") : "off",
+        needs: "FB_PROJECT, FB_EMAIL, FB_PRIVATE_KEY",
+        note: FB_PROJECT ? (fbAdmin ? "admin SDK online" : "credentials set, SDK " + (fbTried ? "failed" : "not tried")) : "sign-in disabled until configured" },
+      { id: "push", name: "Web push", status: pushReady ? "ok" : "off", needs: "VAPID_PUBLIC, VAPID_PRIVATE",
+        note: pushReady ? "notifications can be delivered" : "no usable VAPID pair on this service" },
+      { id: "github", name: "GitHub lane (live mirror + self-edit)", status: GH_TOKEN ? "ok" : "off",
+        needs: "GH_TOKEN", note: GH_TOKEN ? "mirror + source edits enabled" : "read-only: no GitHub token" },
+      { id: "voice", name: "Voice output", status: ELEVEN_KEY ? "ok" : "warn", needs: "ELEVENLABS_API_KEY",
+        note: ELEVEN_KEY ? "ElevenLabs key present" : "browser voice fallback only" }
+    ];
+  },
+  attention: () => {
+    const now = Date.now();
+    const out = [];
+    const live = KEY_POOL.filter(k => !(keyCool.get(k) > now)).length;
+    if (!KEY_POOL.length) out.push({ level: "off", id: "keys", title: "No AI key on this service", detail: "Set AI_KEY_PRIMARY in the hosting dashboard — chat and every AI lane are down without it." });
+    else if (!live) out.push({ level: "warn", id: "keys", title: "Every AI key is cooling down", detail: "All keys hit a limit this minute; requests recover as the cooldown expires." });
+    if (bootCrashes.length) {
+      const c = bootCrashes[bootCrashes.length - 1];
+      out.push({ level: "warn", id: "crash", title: bootCrashes.length + " crash(es) this boot", detail: String(c.kind || "crash") + ": " + String(c.msg || "").slice(0, 140) });
+    }
+    if (BOOT.stage !== "ready") out.push({ level: "off", id: "boot", title: "Boot stopped at \"" + BOOT.stage + "\"", detail: String(BOOT.err || "").slice(0, 160) });
+    if (!FB_PROJECT) out.push({ level: "warn", id: "accounts", title: "Accounts are not configured", detail: "Sign-in, roles and cloud saves are off; the app still runs for guests." });
+    return out;
+  },
+  /* presence + real runs of the lanes that cost nothing: no paid model call, no
+     write, no deploy — a check that cannot itself break the service */
+  selfcheck: async () => {
+    const out = [];
+    const timed = async (id, name, fn) => {
+      const t = Date.now();
+      try { const r = await fn(); out.push({ id, name, ok: !!r.ok, detail: String(r.detail || ""), ms: Date.now() - t }); }
+      catch (e) { out.push({ id, name, ok: false, detail: String((e && e.message) || e).slice(0, 160), ms: Date.now() - t }); }
+    };
+    await timed("health", "Server answers its own /health", async () => {
+      const port = process.env.PORT || 10000;
+      const ctl = new AbortController();
+      const tm = setTimeout(() => ctl.abort(), 3000);
+      try {
+        const r = await fetch("http://127.0.0.1:" + port + "/health", { signal: ctl.signal });
+        const j = await r.json();
+        return { ok: r.ok && !!j.ok, detail: "build " + (j.build || "?") + " · crash count " + (j.crashes || 0) };
+      } finally { clearTimeout(tm); }
+    });
+    await timed("quantum", "Quantum engine: 3-qubit Grover", async () => {
+      const spec = quantumLane.normaliseSpec(quantumLane.heuristicSpec("grover 3 qubits"), "Self check");
+      const sim = quantumLane.simulate(spec.num_qubits, spec.gates, 512, 1);
+      const top = Object.keys(sim.probabilities).sort((a, b) => sim.probabilities[b] - sim.probabilities[a])[0];
+      return { ok: /^1+$/.test(top) && sim.probabilities[top] > 80, detail: "|" + top + "\u27e9 " + sim.probabilities[top].toFixed(2) + "% of 512 shots" };
+    });
+    await timed("drift-guard", "Drift guard refuses a flat Grover", async () => {
+      const flat = { num_qubits: 3, probabilities: { "000": 50, "111": 50 } };
+      const real = quantumLane.simulate(3, quantumLane.heuristicSpec("grover 3 qubits").gates, 64, 2);
+      const ok = quantumLane.answersAlgorithm("grover", flat) === false && quantumLane.answersAlgorithm("grover", real) === true;
+      return { ok, detail: ok ? "flat 50/50 refused, real Grover accepted" : "guard did not behave as designed" };
+    });
+    await timed("keys", "AI key bank", async () => {
+      const live = KEY_POOL.filter(k => !(keyCool.get(k) > Date.now())).length;
+      return { ok: live > 0, detail: live + " of " + KEY_POOL.length + " key(s) available (presence only — no paid call)" };
+    });
+    await timed("search", "Search provider", async () => {
+      let p = "off"; try { p = String(searchProvider() || "off"); } catch (e) {}
+      return { ok: !/none|off|unknown/i.test(p), detail: "provider: " + p };
+    });
+    await timed("accounts", "Accounts credentials", async () => ({
+      ok: !!(FB_PROJECT && FB_EMAIL && FB_PRIVATE_KEY),
+      detail: FB_PROJECT ? (fbAdmin ? "admin SDK online" : "credentials set, SDK not initialised") : "not configured (presence check only)"
+    }));
+    await timed("push", "Push keys", async () => {
+      const p = String(process.env.VAPID_PUBLIC || "").trim(), s = String(process.env.VAPID_PRIVATE || "").trim();
+      return { ok: !!p && !!s && p.length === 87 && s.length === 43, detail: !p || !s ? "VAPID pair missing" : "pair present (" + p.length + "/" + s.length + ")" };
+    });
+    return out;
+  }
+});
+app.use(ADMIN_ROOM.router);
+if (!ADMIN_ROOM.config.configured) console.warn("[admin] control room closed: " + ADMIN_ROOM.config.error);
+else console.log("[admin] control room at /admin (password source: " + ADMIN_ROOM.config.source + ")");
+
 /* PRIVATE GATE — the backend is reachable by URL (static sites call it directly
    from the visitor's browser), but it serves ONLY its own sites: browsers identify
    themselves with the Origin header, and the owner's tools with X-AURA-Key.
