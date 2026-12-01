@@ -980,6 +980,14 @@ app.use((req, res, next) => {
   next();
 });
 
+/* ================= USER INTEGRATIONS — the connections page =================
+   Mounted after the private gate and the rate limit, so a page on one of the
+   owner's sites can call it and a stranger cannot. A connection only exists
+   after a real read call with the pasted key (see integrations.js).
+   ========================================================================== */
+const INTEGRATIONS = require("./integrations");
+app.use(INTEGRATIONS.create({}));
+
 /* ============ FIREBASE ACCOUNTS — real auth, roles, cloud data ============
    Configure privately in the dashboard: FB_PROJECT, FB_EMAIL, FB_PRIVATE_KEY
    (service-account credentials — never in this repo), MAKER_UIDS (comma list).
