@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="d86b1818de8c"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="0f61fbf0dc99"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -269,7 +269,13 @@ tween(C,'actArc',C.actArc,Z?6:1,1700);
 await wait(500);act.classList.add('title');await wait(1800);
 act.classList.remove('title','on');C.stage=0;C.actE=0;C.actArc=0;app.classList.remove('out');void app.offsetWidth;app.classList.add('zoomin');B.classList.add('reveal');FLU.tk=1;FLU.surge=.8;
 await wait(1500);app.classList.remove('zoomin');B.classList.remove('reveal','cine','actcore');setState('idle')}
-async function activate(m){if(busy)return;if(m==mode&&started){toast(m.toUpperCase()+' is already active');say(m=='zeus'?'I am already here.':'Aura is already active.',m);return}busy=true;auInit();try{await playActivation(m,false)}catch(e){console.error(e)}busy=false;B.classList.remove('cine');app.classList.remove('hold','out','zoomin')}
+async function activate(m){if(busy)return;if(m==mode&&started){toast(m.toUpperCase()+' is already active');say(m=='zeus'?'I am already here.':'Aura is already active.',m);return}busy=true;auInit();
+/* The cinematic must never own the switch. The sequence awaits rAF-driven tweens, and a
+   hidden or background tab stops rAF completely — one look at another tab mid-activation
+   left busy=true for the rest of the session, so every later AURA/ZEUS tap did nothing.
+   The watchdog always finishes: it lands the personality, clears the stage, frees busy. */
+function finishAct(){busy=false;cineSkip=false;B.classList.remove('cine','actcore','reveal');app.classList.remove('hold','out','zoomin');app.style.transform='';['act','wm','curtain','ghost'].forEach(function(id){var e=document.getElementById(id);if(e)e.className='';});if(mode!==m)setModeNow(m);setState('idle')}
+try{await Promise.race([playActivation(m,false).then(function(){return 'done'}).catch(function(e){console.error(e);return 'error'}),new Promise(function(r){setTimeout(function(){r('timeout')},15000)})])}finally{finishAct()}}
 const setMode=activate;
 addEventListener('pointerdown',()=>{if(!INTRO.on)skipNow()});
 /* =============== 3D PARTICLE CORE =============== */
@@ -920,6 +926,130 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       strip.appendChild(card);
     });
   }
+  /* ---------------- PDF: pdf.js, then the inflater, then the pages as images -------- */
+  var PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/pdf.min.mjs";
+  var PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/pdf.worker.min.mjs";
+  var PDFJS_CMAPS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/cmaps/";
+  var PDFJS_FONTS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/standard_fonts/";
+  var pdfjsLib = null, pdfjsLoading = null;
+  function loadPdfJs(){
+    if(pdfjsLib) return Promise.resolve(pdfjsLib);
+    if(pdfjsLoading) return pdfjsLoading;
+    pdfjsLoading = import(PDFJS).then(function(lib){
+      try{ lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; }catch(e){}
+      pdfjsLib = lib;
+      return lib;
+    }).catch(function(){ pdfjsLoading = null; return null; });
+    return pdfjsLoading;
+  }
+  function deadline(promise, ms){
+    return Promise.race([promise, new Promise(function(res){ setTimeout(function(){ res(null); }, ms); })]);
+  }
+  function openPdf(lib, file){
+    return file.arrayBuffer().then(function(buf){
+      return lib.getDocument({
+        data: new Uint8Array(buf),
+        cMapUrl: PDFJS_CMAPS, cMapPacked: true,
+        standardFontDataUrl: PDFJS_FONTS,
+        isEvalSupported: false
+      }).promise;
+    });
+  }
+  /* lines are rebuilt from the item positions: a PDF has no newline characters, only
+     text drawn at coordinates, so y decides the line and x the order inside it */
+  function pageLines(items){
+    var rows = [];
+    for(var i = 0; i < items.length; i++){
+      var it = items[i];
+      if(!it || typeof it.str !== "string") continue;
+      var tr = it.transform || [1, 0, 0, 1, 0, 0];
+      var y = Math.round(tr[5]), x = tr[4];
+      var row = null;
+      for(var r = rows.length - 1; r >= Math.max(0, rows.length - 4); r--){
+        if(Math.abs(rows[r].y - y) <= 3){ row = rows[r]; break; }
+      }
+      if(!row){ row = { y: y, bits: [] }; rows.push(row); }
+      row.bits.push({ x: x, s: it.str });
+    }
+    rows.sort(function(a, b){ return b.y - a.y; });
+    return rows.map(function(row){
+      row.bits.sort(function(a, b){ return a.x - b.x; });
+      var out = "";
+      row.bits.forEach(function(b){
+        if(out && !/\s$/.test(out) && !/^\s/.test(b.s)) out += " ";
+        out += b.s;
+      });
+      return out.replace(/\s+/g, " ").trim();
+    }).filter(Boolean);
+  }
+  /* a text layer that is mostly symbols is a broken font map, not an answer */
+  function looksGarbled(t){
+    var src = String(t || "");
+    if(src.length < 40) return false;
+    var good = (src.match(/[A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,;:!?()\-–—'"\/%+=*&#@\[\]{}<>|$₹]/g) || []).length;
+    return (good / src.length) < 0.75;
+  }
+  async function pdfJsText(file){
+    var lib = await loadPdfJs();
+    if(!lib) return "";
+    var doc = await openPdf(lib, file);
+    var pages = Math.min(doc.numPages, 60), out = [];
+    for(var p = 1; p <= pages; p++){
+      try{
+        var page = await doc.getPage(p);
+        var tc = await page.getTextContent();
+        var lines = pageLines(tc.items || []);
+        if(lines.length){
+          out.push((doc.numPages > 1 ? "\n--- page " + p + " ---\n" : "") + lines.join("\n"));
+        }
+        try{ page.cleanup(); }catch(e){}
+      }catch(e){ /* one bad page must not lose the rest */ }
+    }
+    try{ doc.destroy(); }catch(e){}
+    var text = out.join("\n").trim();
+    var letters = text.replace(/[^A-Za-z0-9\u00C0-\u024F\u0900-\u097F]/g, "").length;
+    return letters >= 24 ? text : "";
+  }
+  async function pdfPageImages(file, max){
+    var lib = await loadPdfJs();
+    if(!lib) return [];
+    var doc = await openPdf(lib, file);
+    var n = Math.min(doc.numPages, max || 3), shots = [];
+    for(var p = 1; p <= n; p++){
+      try{
+        var page = await doc.getPage(p);
+        var base = page.getViewport({ scale: 1 });
+        var k = Math.min(2.2, 1400 / Math.max(1, base.width));
+        var vp = page.getViewport({ scale: k });
+        var cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(vp.width));
+        cv.height = Math.max(1, Math.round(vp.height));
+        var ctx = cv.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        shots.push(cv.toDataURL("image/jpeg", 0.82));
+        try{ page.cleanup(); }catch(e){}
+      }catch(e){}
+    }
+    try{ doc.destroy(); }catch(e){}
+    return shots;
+  }
+  async function readPdf(file){
+    var text = "";
+    try{ text = (await deadline(pdfJsText(file).catch(function(){ return ""; }), 25000)) || ""; }catch(e){ text = ""; }
+    if(!text || looksGarbled(text)){
+      var mine = "";
+      try{ mine = (await deadline(pdfText(file).catch(function(){ return ""; }), 20000)) || ""; }catch(e){ mine = ""; }
+      /* the inflater's output is only used when it reads like language */
+      if(!text && mine && !looksGarbled(mine)) text = mine;
+    }
+    if(text) return { text: text, pages: [] };
+    var pages = [];
+    try{ pages = (await deadline(pdfPageImages(file, 3).catch(function(){ return []; }), 30000)) || []; }catch(e){ pages = []; }
+    return { text: "", pages: pages };
+  }
+
   function readOne(file){
     return new Promise(function(done){
       if(/^image\//.test(file.type)){
@@ -953,20 +1083,27 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
         fr.readAsDataURL(file);
         return;
       }
-      /* A .pdf is a container of compressed streams. Inflate each stream in the page and
-         pull the text-showing operators (Tj / TJ / ') out of them — good enough for the
-         invoices, notes and reports people actually attach, with no library. */
+      /* A .pdf is read by pdf.js (worker from the same CDN tesseract and MediaPipe use).
+         The hand-written inflater below decoded the bytes but never applied a font's
+         ToUnicode map, so a Word or Chrome assignment arrived as 2,900 characters of
+         noise and the model honestly answered "the extracted text is garbled". pdf.js
+         resolves the real glyph → character mapping; the inflater stays as the offline
+         fallback. A scan has no text layer at all, so its first pages are rendered to
+         images and read by the vision lane instead of asking for a screenshot. */
       if(/\.pdf$/i.test(file.name || "") || /application\/pdf/.test(file.type || "")){
-        /* a damaged or enormous PDF must not leave the card spinning forever */
-        Promise.race([
-          pdfText(file).catch(function(){ return ""; }),
-          new Promise(function(res){ setTimeout(function(){ res(null); }, 20000); })
-        ]).then(function(t){
-          var body = (t || "").trim();
-          if(body.length > 1){
-            done({ name: file.name, bytes: file.size, text: body.length > 20000 ? body.slice(0, 20000) + "\n…(truncated)" : body });
+        readPdf(file).then(function(r){
+          var body = String((r && r.text) || "").replace(/[ \t]+\n/g, "\n").trim();
+          if(body.length > 24){
+            done({ name: file.name, bytes: file.size,
+                   text: body.length > 24000 ? body.slice(0, 24000) + "\n…(truncated)" : body });
+          } else if(r && r.pages && r.pages.length){
+            done({ name: file.name, bytes: file.size, image: true, data: r.pages[0], pages: r.pages,
+                   text: "[Scanned PDF — it has no text layer. Its first " + r.pages.length + " page" +
+                         (r.pages.length > 1 ? "s are" : " is") + " attached as image" + (r.pages.length > 1 ? "s" : "") +
+                         "; read them and answer from the pages.]" });
           } else {
-            done({ name: file.name, bytes: file.size, text: "[This PDF has no selectable text — it is a scan of images. Send a screenshot of the page instead and I will read it.]" });
+            done({ name: file.name, bytes: file.size,
+                   text: "[This PDF could not be read — no text layer and its pages would not render. Send a screenshot of the page and I will read it.]" });
           }
         }).catch(function(){
           done({ name: file.name, bytes: file.size, text: "[Could not read the text inside this PDF here. Send a screenshot of the page instead.]" });
@@ -1182,10 +1319,19 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
     var ok = list.filter(function(f){ return f.size <= 12 * 1024 * 1024; });
     if(!ok.length) return;
     Promise.all(ok.map(readOne)).then(function(out){
-      var added = 0;
-      out.filter(Boolean).forEach(function(f){ if(files.length < 6){ files.push(f); added++; } });
+      var added = 0, flat = [];
+      out.filter(Boolean).forEach(function(f){
+        if(f.pages && f.pages.length){
+          /* a scanned PDF is read as pictures, one card per page */
+          f.pages.forEach(function(src, i){
+            flat.push({ name: f.name + " \u00b7 page " + (i + 1), bytes: f.bytes, image: true, data: src,
+                        text: i === 0 ? f.text : null });
+          });
+        } else flat.push(f);
+      });
+      flat.forEach(function(f){ if(files.length < 6){ files.push(f); added++; } });
       if(!added) tell("Only 6 files can be attached — remove one first");
-      else tell(added + " file attached — press Send, or ask a question about it");
+      else tell(added + (added > ok.length ? " pages" : " file(s)") + " attached — press Send, or ask a question about it");
       renderFiles();
     });
   }
@@ -1230,6 +1376,8 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
     return { text: text, images: images, count: files.length };
   };
   window.__auraAttachClear = function(){ files.length = 0; renderFiles(); };
+  /* diagnostics: read a PDF without the composer (used by the headless check) */
+  window.__auraReadPdf = function(file){ return readPdf(file); };
 
   /* ---------- an attachment with an empty composer (21 Nov) ----------
      The reference's send() starts with `if(!q) return`, so a PDF or a photo attached on
@@ -3881,7 +4029,7 @@ function makeQR(text) {
     setTimeout(function(){
       var pan = document.getElementById('p-set');
       if(!pan || document.getElementById('auraTourRow')) return;
-      var holder = pan.querySelector('.sc') || pan;
+      var holder = pan.querySelector('.page') || pan.querySelector('.sc') || pan;
       var row = document.createElement('div');
       row.id = 'auraTourRow';
       row.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;align-items:center;gap:12px';
@@ -3895,7 +4043,7 @@ function makeQR(text) {
       try{
         var pan = document.getElementById('p-set');
         if(!pan || document.getElementById('auraOrbRow')) return;
-        var holder = pan.querySelector('.sc') || pan;
+        var holder = pan.querySelector('.page') || pan.querySelector('.sc') || pan;
         var row = document.createElement('div');
         row.id = 'auraOrbRow';
         row.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)';
@@ -4047,7 +4195,7 @@ function makeQR(text) {
         if(!pan || document.getElementById('auraInstallRow') || standalone) return;
         /* inside the scroller, not after it — the panel clipped the row when it sat
            outside the list */
-        var holder = pan.querySelector('.sc') || pan;
+        var holder = pan.querySelector('.page') || pan.querySelector('.sc') || pan;
         var r = document.createElement('div');
         r.id = 'auraInstallRow';
         r.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;align-items:center;gap:12px';
@@ -7751,7 +7899,7 @@ function makeQR(text) {
         var pan = document.getElementById('p-set');
         var existing = document.getElementById('auraServicesRow');
         if(existing || !pan) return existing;
-        var holder = pan.querySelector('.sc') || pan;
+        var holder = pan.querySelector('.page') || pan.querySelector('.sc') || pan;
         var r = document.createElement('div');
         r.id = 'auraServicesRow';
         r.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);' +
@@ -9584,9 +9732,9 @@ function makeQR(text) {
   const GESTURE_MODEL = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
   const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
-  const DETECT_FPS = 8;         /* the whole budget is 8 frames a second */
-  const FACE_FPS = 4;           /* blendshapes ride on every second tick */
-  const HOLD_MS = 900;          /* an open palm has to be held this long */
+  const DETECT_FPS = 12;        /* 8 FPS made every gesture feel a beat late */
+  const FACE_FPS = 6;           /* blendshapes need less than the gestures */
+  const HOLD_MS = 650;          /* an open palm has to be held this long */
   const ACTION_COOL = 2000;     /* the same gesture cannot refire inside this */
   const STATE_HOLD = 800;       /* a new emotion must persist before it applies */
   const PINCH_ON = 0.34;        /* thumb-tip → index-tip, normalised by hand length */
@@ -9649,6 +9797,12 @@ function makeQR(text) {
     b.title = 'Gesture & Emotion Sync — open palm, fist, pinch, thumbs up';
     b.innerHTML = '<span aria-hidden="true" style="display:inline-flex"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:5px"><path d="M8 12V6a1.6 1.6 0 0 1 3.2 0v5M11.2 11V4.6a1.6 1.6 0 0 1 3.2 0V11M14.4 11V6.6a1.6 1.6 0 0 1 3.2 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-2a1.6 1.6 0 0 1 3.2 0"/></svg></span><span class="auraSyncLbl">Sync: off</span>';
     b.onclick = () => { toggle(); };
+    /* the models are several MB; the click was paying that download. Pointing at the
+       chip (or tabbing to it) starts the fetch early, so the switch answers at once. */
+    const warm = () => { if (!S.ready && !S.loading && !S.on) load(); };
+    b.addEventListener('pointerenter', warm, { passive: true });
+    b.addEventListener('focus', warm);
+    b.addEventListener('touchstart', warm, { passive: true });
     const acct = $('acct');
     if (acct && acct.parentNode === top) top.insertBefore(b, acct);
     else top.appendChild(b);
@@ -9739,30 +9893,41 @@ function makeQR(text) {
   /* ---------------- models (only when asked) ---------------- */
   async function load() {
     if (S.ready) return true;
-    if (S.loading) return false;
+    /* the idle warm-up may already be fetching them — wait for that load rather than
+       reporting failure the moment someone presses the switch */
+    if (S.loading) { while (S.loading) await sleep(120); return S.ready; }
     S.loading = true;
     try {
       const mp = await import(MP + '/vision_bundle.mjs');
       const files = await mp.FilesetResolver.forVisionTasks(WAT);
-      const build = (delegate) => ({
-        gesture: mp.GestureRecognizer.createFromOptions(files, {
-          numHands: 1, runningMode: 'VIDEO',
-          baseOptions: { modelAssetPath: GESTURE_MODEL, delegate }
-        }),
-        face: mp.FaceLandmarker.createFromOptions(files, {
-          numFaces: 1, outputFaceBlendshapes: true, runningMode: 'VIDEO',
-          baseOptions: { modelAssetPath: FACE_MODEL, delegate }
-        })
-      });
-      try {
-        const gpu = build('GPU');
-        S.gesture = await gpu.gesture;
-        S.face = await gpu.face;
-      } catch (e) {
-        const cpu = build('CPU');
-        S.gesture = await cpu.gesture;
-        S.face = await cpu.face;
+      /* the two models used to be created one after the other, and a failed GPU
+         attempt threw away the whole pair and built it again on CPU — the 30 s the
+         switch spent on "starting…". They are independent, so both start at once and
+         only the failure is retried. */
+      const build = async (delegate) => {
+        const pair = await Promise.allSettled([
+          mp.GestureRecognizer.createFromOptions(files, {
+            numHands: 1, runningMode: 'VIDEO',
+            baseOptions: { modelAssetPath: GESTURE_MODEL, delegate }
+          }),
+          mp.FaceLandmarker.createFromOptions(files, {
+            numFaces: 1, outputFaceBlendshapes: true, runningMode: 'VIDEO',
+            baseOptions: { modelAssetPath: FACE_MODEL, delegate }
+          })
+        ]);
+        return {
+          gesture: pair[0].status === 'fulfilled' ? pair[0].value : null,
+          face: pair[1].status === 'fulfilled' ? pair[1].value : null
+        };
+      };
+      let got = await build('GPU');
+      if (!got.gesture || !got.face) {
+        const cpu = await build('CPU');
+        got = { gesture: got.gesture || cpu.gesture, face: got.face || cpu.face };
       }
+      if (!got.gesture) throw new Error('gesture model did not start');
+      S.gesture = got.gesture;
+      S.face = got.face;
       S.ready = true;
       /* models are up; say what we are still waiting for instead of "starting…" */
       if(S.on && !liveFeed()) paintBadge('SYNC · waiting for camera — allow it');
@@ -10090,6 +10255,17 @@ function makeQR(text) {
     if (performance.now() - S.lastDetect < 700) return;   /* frames are flowing */
     tick(performance.now());
   }, 260);
+  /* the models are the only slow part of the switch, and they are needed for every
+     later click too. They are fetched once the page is idle (never on a metered or
+     slow connection), so the first press of Sync has nothing left to download. */
+  (function warmSoon(){
+    let conn = {};
+    try { conn = navigator.connection || navigator.mozConnection || {}; } catch (e) {}
+    if (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')) return;
+    const run = () => setTimeout(() => { if (!S.ready && !S.loading && !S.on) load(); }, 3000);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+    else run();
+  })();
   /* coming back from a background tab should not wait out the frame budget */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden || !S.on) return;
@@ -10106,12 +10282,22 @@ function makeQR(text) {
     S.lastDetect = 0; S.lastFace = 0; S.ticks = 0; S.loopErr = 0; S.camErr = '';
     S.fired = {};
     S.pinchClose = 0;
+    S.bootMs = null;
+    const tBoot = performance.now();
     paintButtons();
     paintBadge('SYNC · starting…');
-    const ok = await load();
-    if (!ok) { S.on = false; paintButtons(); return false; }
-    await startVoice();
+    /* the models, the camera and the microphone used to be fetched one after another,
+       so the switch sat on "starting…" for the sum of all three. They do not depend on
+       each other; running them together makes the slowest one the total. */
+    note('SYNC · starting — allow the camera');
+    const models = load();
+    const voice = startVoice();
     if (!liveFeed()) openOwnCamera();
+    const ok = await models;
+    if (!ok) { S.on = false; paintButtons(); return false; }
+    const modelsMs = Math.round(performance.now() - tBoot);
+    await voice;
+    S.bootMs = { models: modelsMs, total: Math.round(performance.now() - tBoot) };
     if (S.raf) cancelAnimationFrame(S.raf);
     S.raf = requestAnimationFrame(loop);
     S.mood = 'neutral'; S.raw = 'neutral';
@@ -10150,7 +10336,7 @@ function makeQR(text) {
       on: S.on, ready: S.ready, mood: S.mood,
       tension: +S.tension.toFixed(2), joy: +S.joy.toFixed(2), focus: +S.focus.toFixed(2),
       energy: +S.energy.toFixed(2), pace: +S.pace.toFixed(2),
-      fps: DETECT_FPS, ticks: S.ticks, errors: S.loopErr,
+      fps: DETECT_FPS, ticks: S.ticks, errors: S.loopErr, boot: S.bootMs,
       camera: liveFeed() ? 'live' : (S.camErr || 'none'),
       freeze: !!(core() && core().frozen && core().frozen()),
       palette: core() && core().palette ? core().palette() : null
@@ -12175,6 +12361,453 @@ function makeQR(text) {
     answer: function(text){ var e = answer(text); return e ? { id: e.id, title: e.title, body: e.body, demo: e.demo, refs: e.refs } : null; },
     reply: function(text){ var e = answer(text); return e ? reply(e) : null; }
   };
+})();
+</script>
+<script id="aura-pages">
+/* ================= AURA PAGES — Settings, Integrations, Admin ==================
+   Three things the interface promised but never had inside it:
+
+     1. SETTINGS — the reference page ends with its own two cards, and the engine
+        appended its extra rows straight onto the page background, so the sheet read
+        as cards at the top and loose lines below. Every loose row is now collected
+        into one card, however late the engine writes it.
+     2. INTEGRATIONS — the Connections page existed only as a separate HTML file, so
+        a user inside AURA had no way to reach it. Same API, same device key, now a
+        panel in the app.
+     3. ADMIN — the old tab was a dead shell and was removed. This one is real: it
+        reads the owner-only endpoints with the signed-in Firebase token, and opens
+        itself when the owner signs in.
+   ============================================================================= */
+(function(){
+  "use strict";
+  var BASE = (localStorage.getItem("aura_backend_url") || "https://aura-backend-jomj.onrender.com").replace(/\/+$/, "");
+  var $ = function(s, r){ return (r || document).querySelector(s); };
+  var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); };
+  var toast = function(m){ try{ if(typeof window.toast === "function") window.toast(m); }catch(e){} };
+
+  /* ---------------- 1. SETTINGS: every loose row gets a home ----------------
+     The engine writes its extra rows onto the page itself, so they used to sit on the
+     bare background under the two reference cards. Each row now goes into the card of
+     its own section, however late it arrives. */
+  function sectionOf(n){
+    var t = String(n.id || "") + " " + String(n.textContent || "").slice(0, 90);
+    if(/services/i.test(t)) return "Services";
+    if(/full tour|show tour/i.test(t)) return "Guide";
+    if(/orb colour/i.test(t)) return "Orb colour";
+    if(/install aura/i.test(t)) return "Install";
+    if(/sound \u00b7|spoken answers/i.test(t)) return "Sound";
+    return "More controls";
+  }
+  function sectionCard(page, title){
+    var id = "auraSetSec-" + title.toLowerCase().replace(/[^a-z]+/g, "-");
+    var card = page.querySelector("#" + id);
+    if(!card){
+      card = document.createElement("div");
+      card.className = "card2";
+      card.id = id;
+      card.innerHTML = "<h4>" + title + "</h4>";
+      page.appendChild(card);
+    }
+    return card;
+  }
+  function packSettings(){
+    var page = $("#p-set .page");
+    if(!page) return;
+    var loose = [].filter.call(page.children, function(n){
+      if(/^(SCRIPT|STYLE)$/.test(n.tagName)) return false;
+      if(n.classList.contains("ph2") || n.classList.contains("card2") || n.classList.contains("g2c")) return false;
+      return true;
+    });
+    if(!loose.length) return;
+    loose.forEach(function(n){
+      var card = sectionCard(page, sectionOf(n));
+      card.appendChild(n);
+      var prev = n.style.marginTop, prevPad = n.style.paddingTop, prevBorder = n.style.borderTop;
+      n.style.marginTop = "0";
+      if(n.id !== "auraServicesRow"){ n.style.paddingTop = "0"; n.style.borderTop = "0"; }
+      void prev; void prevPad; void prevBorder;
+    });
+  }
+  var packT = null;
+  function queuePack(){ clearTimeout(packT); packT = setTimeout(packSettings, 150); }
+  function watchSettings(){
+    var page = $("#p-set .page");
+    if(!page){ setTimeout(watchSettings, 600); return; }
+    queuePack();
+    try{ new MutationObserver(queuePack).observe(page, { childList: true }); }catch(e){}
+    var tab = $('#tabs button[data-p="set"]');
+    if(tab) tab.addEventListener("click", function(){ setTimeout(packSettings, 120); setTimeout(packSettings, 700); });
+  }
+
+  /* ---------------- 2. INTEGRATIONS ---------------- */
+  function ownerKey(){
+    try{
+      var v = localStorage.getItem("aura_owner_v1");
+      if(!v || !/^[A-Za-z0-9_-]{8,64}$/.test(v)){
+        v = "u" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        v = v.slice(0, 40);
+        localStorage.setItem("aura_owner_v1", v);
+      }
+      return v;
+    }catch(e){ return ""; }
+  }
+  function api(path, body){
+    var h = { "Content-Type": "application/json" }, k = ownerKey();
+    if(k) h["X-Aura-Owner"] = k;
+    var opt = { method: body ? "POST" : "GET", headers: h };
+    if(body) opt.body = JSON.stringify(body);
+    return fetch(BASE + path, opt).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if(!r.ok) throw new Error(j.message || j.error || ("HTTP " + r.status));
+        return j;
+      });
+    });
+  }
+
+  var intOv = null, intList = null, intState = { rows: [] };
+
+  function intBuild(){
+    if(intOv) return;
+    intOv = document.createElement("div");
+    intOv.className = "ov";
+    intOv.id = "auraIntOv";
+    intOv.innerHTML =
+      '<div class="mod pn" style="width:min(620px,94vw);max-height:86vh;overflow:auto">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px">' +
+          '<h3 style="font:500 24px var(--fs)">Integrations</h3>' +
+          '<button class="b" type="button" id="auraIntClose">Close</button>' +
+        '</div>' +
+        '<p style="color:var(--dim);font-size:13px;margin-bottom:14px">Every app here is checked with a real call before it is called connected. Keys are encrypted on the server and never sent back to this browser.</p>' +
+        '<div id="auraIntList" class="lst"></div>' +
+        '<p id="auraIntMsg" style="color:var(--dim);font-size:12.5px;margin-top:12px"></p>' +
+      '</div>';
+    document.body.appendChild(intOv);
+    intList = intOv.querySelector("#auraIntList");
+    intOv.querySelector("#auraIntClose").onclick = function(){ intOv.classList.remove("on"); };
+    intOv.addEventListener("click", function(e){ if(e.target === intOv) intOv.classList.remove("on"); });
+  }
+
+  function intRow(p){
+    var st = p.state === "connected" ? '<span class="pill" style="padding:4px 10px"><i class="dot g"></i>Connected</span>'
+           : (p.state === "oauth" ? '<span class="pill" style="padding:4px 10px"><i class="dot"></i>OAuth</span>' : '');
+    var act = p.state === "connected" ? '<button class="b" data-int="off" data-id="' + esc(p.id) + '">Disconnect</button>'
+            : (p.state === "oauth" ? '<button class="b" data-int="oauth" data-id="' + esc(p.id) + '">Set up</button>'
+                                   : '<button class="b pr" data-int="on" data-id="' + esc(p.id) + '">Connect</button>');
+    return '<div class="it" data-row="' + esc(p.id) + '" style="align-items:flex-start;cursor:default">' +
+      '<div style="min-width:0"><b style="font-weight:500">' + esc(p.name) + '</b>' +
+        '<div style="color:var(--dim);font-size:12.5px;margin-top:2px">' + esc(p.account || p.blurb || "") + '</div>' +
+        '<div data-form="' + esc(p.id) + '" style="display:none;margin-top:10px"></div>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;flex:none">' + st + act + '</div>' +
+    '</div>';
+  }
+
+  function intRender(){
+    if(!intList) return;
+    var rows = intState.rows || [];
+    if(!rows.length){ intList.innerHTML = '<div style="color:var(--dim);font-size:13px;padding:10px 0">Could not load the list — check the connection and try again.</div>'; return; }
+    var conn = rows.filter(function(p){ return p.state === "connected"; });
+    var rest = rows.filter(function(p){ return p.state !== "connected"; });
+    intList.innerHTML = (conn.length ? '<div style="color:var(--dim);font-size:11.5px;letter-spacing:.08em;margin:2px 0 8px">CONNECTED</div>' + conn.map(intRow).join("") : "") +
+      '<div style="color:var(--dim);font-size:11.5px;letter-spacing:.08em;margin:8px 0">AVAILABLE</div>' + rest.map(intRow).join("");
+  }
+
+  function intLoad(){
+    intBuild();
+    intOv.classList.add("on");
+    intList.innerHTML = '<div style="color:var(--dim);font-size:13px;padding:10px 0">Loading…</div>';
+    api("/api/integrations").then(function(j){
+      intState.rows = j.providers || [];
+      intRender();
+    }).catch(function(e){
+      intState.rows = [];
+      intRender();
+      var m = $("#auraIntMsg"); if(m) m.textContent = "Backend: " + e.message;
+    });
+  }
+
+  function intForm(p){
+    var host = intList.querySelector('[data-form="' + p.id + '"]');
+    var row = intList.querySelector('[data-row="' + p.id + '"]');
+    if(!host || !row) return;
+    var open = host.style.display !== "none";
+    if(open){ host.style.display = "none"; return; }
+    var fields = p.fields || [];
+    host.innerHTML = fields.map(function(f){
+      return '<label style="display:block;font-size:12px;color:var(--dim);margin:8px 0 4px">' + esc(f.label) + '</label>' +
+        '<input class="fi" data-key="' + esc(f.key) + '" type="' + (f.type === "password" ? "password" : "text") + '" placeholder="' + esc(f.placeholder || "") + '" autocomplete="off" spellcheck="false">';
+    }).join("") + '<div style="display:flex;gap:8px;margin-top:10px"><button class="b pr" data-int="save" data-id="' + esc(p.id) + '">Verify and connect</button></div>' +
+      '<div data-err="' + esc(p.id) + '" style="color:#f0b37e;font-size:12px;margin-top:8px"></div>';
+    host.style.display = "block";
+    var first = host.querySelector("input"); if(first) first.focus();
+  }
+
+  function intSave(id){
+    var p = (intState.rows || []).filter(function(x){ return x.id === id; })[0];
+    var host = intList.querySelector('[data-form="' + id + '"]');
+    if(!p || !host) return;
+    var fields = {}, missing = false;
+    [].forEach.call(host.querySelectorAll("input"), function(i){
+      var v = i.value.trim();
+      if(!v) missing = true;
+      fields[i.dataset.key] = v;
+    });
+    var err = intList.querySelector('[data-err="' + id + '"]');
+    if(missing){ if(err) err.textContent = "Fill in every field."; return; }
+    if(err) err.textContent = "Checking with " + p.name + "…";
+    api("/api/integrations/connect", { id: id, fields: fields }).then(function(j){
+      var i = intState.rows.findIndex(function(x){ return x.id === id; });
+      if(i >= 0) intState.rows[i] = j.provider;
+      intRender();
+      toast(j.provider.name + " connected");
+    }).catch(function(e){
+      if(err) err.textContent = e.message;
+    });
+  }
+
+  function intDisconnect(id){
+    api("/api/integrations/disconnect", { id: id }).then(function(j){
+      var i = intState.rows.findIndex(function(x){ return x.id === id; });
+      if(i >= 0) intState.rows[i] = j.provider;
+      intRender();
+      toast("Disconnected");
+    }).catch(function(e){ toast(e.message); });
+  }
+
+  function intWire(){
+    document.addEventListener("click", function(e){
+      var b = e.target.closest ? e.target.closest("[data-int]") : null;
+      if(!b) return;
+      var id = b.getAttribute("data-id"), act = b.getAttribute("data-int");
+      if(act === "on"){
+        var p = (intState.rows || []).filter(function(x){ return x.id === id; })[0];
+        if(p) intForm(p);
+      } else if(act === "save") intSave(id);
+      else if(act === "off") intDisconnect(id);
+      else if(act === "oauth"){
+        var q = (intState.rows || []).filter(function(x){ return x.id === id; })[0];
+        toast((q ? q.name : "This app") + " needs an OAuth app setup — it cannot be connected with a pasted key.");
+      }
+    });
+  }
+
+  /* ---------------- 3. ADMIN (owner only) ---------------- */
+  var adminReady = false, adminData = { users: [], usage: null, health: null };
+  /* the console opens itself the first time the owner's token is accepted in this tab;
+     a reload inside the same tab keeps whatever page they were on */
+  var adminOpened = (function(){ try{ return sessionStorage.getItem("aura_admin_opened") === "1"; }catch(e){ return false; } })();
+
+  function token(){ try{ return localStorage.getItem("aura_id_token") || ""; }catch(e){ return ""; } }
+  function email(){ try{ return localStorage.getItem("aura_email") || ""; }catch(e){ return ""; } }
+
+  function adminPanel(){
+    /* the reference already has an #p-admin: the app shell fills it with a demo squad,
+       demo people and demo counters, which is what the owner saw instead of real
+       numbers. Its rows are hidden (not deleted — the shell still holds handlers on
+       them) and the live console is built inside the same panel. */
+    var pan = $("#p-admin");
+    if(!pan){
+      var host = $("#stage");
+      if(!host) return null;
+      pan = document.createElement("section");
+      pan.className = "panel";
+      pan.id = "p-admin";
+      host.appendChild(pan);
+    }
+    var page = pan.querySelector(".page");
+    if(!page){ page = document.createElement("div"); page.className = "page"; pan.appendChild(page); }
+    if(!page.querySelector("#auraAdBig")){
+      [].forEach.call(page.children, function(n){
+        n.style.display = "none";
+        n.setAttribute("data-aura-demo", "1");
+      });
+      var tpl = document.createElement("div");
+      tpl.innerHTML =
+        '<div class="ph2"><div><h1>Admin</h1><p id="auraAdWho">Owner console</p></div>' +
+          '<div class="acts"><button class="b" id="auraAdRefresh">Refresh</button>' +
+          '<a class="b pr" id="auraAdRoom" target="_blank" rel="noopener">Control room</a></div></div>' +
+        '<div class="big4" id="auraAdBig"></div>' +
+        '<div class="card2"><h4>People</h4><div id="auraAdUsers"></div></div>' +
+        '<div class="g2c"><div class="card2"><h4>Engine</h4><div class="log" id="auraAdEngine" style="height:210px"></div></div>' +
+        '<div class="card2"><h4>Most answers</h4><div class="log" id="auraAdTop" style="height:210px"></div></div></div>';
+      while(tpl.firstChild) page.appendChild(tpl.firstChild);
+      var room = page.querySelector("#auraAdRoom");
+      if(room) room.href = BASE + "/admin";
+      page.querySelector("#auraAdRefresh").onclick = function(){ adminLoad(true); };
+    }
+    return page;
+  }
+
+  function adminTab(show){
+    var tabs = $("#tabs");
+    if(!tabs) return;
+    var b = tabs.querySelector('button[data-p="admin"]');
+    if(show && !b){
+      b = document.createElement("button");
+      b.dataset.p = "admin";
+      b.textContent = "Admin";
+      var setb = tabs.querySelector('button[data-p="set"]');
+      tabs.insertBefore(b, setb || null);
+      b.onclick = function(){ if(typeof window.goTab === "function") window.goTab("admin"); };
+    }
+    if(!show && b) b.remove();
+  }
+
+  function fmtUptime(s){
+    s = Number(s) || 0;
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h ? h + "h " + m + "m" : m + "m";
+  }
+
+  function adminPaint(){
+    var u = adminData.users || [];
+    var staff = u.filter(function(x){ return x.role === "maker" || x.role === "ceo" || x.role === "admin"; }).length;
+    var day = Date.now() - 24 * 3600 * 1000;
+    var seen = u.filter(function(x){ return (x.updated || 0) > day; }).length;
+    var msgs = u.reduce(function(a, x){ return a + (x.msgs || 0); }, 0);
+    var big = $("#auraAdBig");
+    if(big){
+      big.innerHTML = [
+        ["Accounts", u.length],
+        ["Signed in · 24h", seen],
+        ["Staff", staff],
+        ["Answers", msgs]
+      ].map(function(c){ return '<div class="bk"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>'; }).join("");
+    }
+    var who = $("#auraAdWho");
+    if(who) who.textContent = (email() || "Owner") + " · live from the backend";
+    var list = $("#auraAdUsers");
+    if(list){
+      var sorted = u.slice().sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); });
+      list.innerHTML = sorted.length ? sorted.map(function(x){
+        var when = x.updated ? new Date(x.updated).toLocaleString() : "—";
+        return '<div class="row" style="border-bottom:1px solid var(--line);padding:12px 0">' +
+          '<div style="min-width:0"><b style="font-weight:500">' + esc(x.name || x.email || x.uid.slice(0, 8)) + '</b>' +
+          '<p style="color:var(--dim);font-size:12.5px;margin-top:2px">' + esc(x.email || "") + '</p></div>' +
+          '<div style="text-align:right;flex:none"><span class="pill" style="padding:4px 10px">' + esc(x.role || "user") + '</span>' +
+          '<p style="color:var(--dim);font-size:11.5px;margin-top:4px">' + esc(when) + ' · ' + (x.msgs || 0) + ' answers</p></div>' +
+        '</div>';
+      }).join("") : '<div style="color:var(--dim);font-size:13px;padding:8px 0">No accounts yet.</div>';
+    }
+    var eng = $("#auraAdEngine");
+    var h = adminData.health;
+    if(eng && h){
+      eng.innerHTML = [
+        ["build", esc(h.build || "")],
+        ["uptime", fmtUptime(h.uptime)],
+        ["keys live", (h.keysLive != null ? h.keysLive : "—") + " / " + (h.keysTotal != null ? h.keysTotal : "—")],
+        ["vision", h.vision ? "on" : "off"],
+        ["search", esc(h.search || "—")],
+        ["crashes", h.crashes || 0]
+      ].map(function(r){ return '<div>' + r[0] + ' · <b style="color:var(--ac)">' + r[1] + '</b></div>'; }).join("");
+    }
+    var top = $("#auraAdTop");
+    if(top){
+      var best = (u || []).slice().sort(function(a, b){ return (b.msgs || 0) - (a.msgs || 0); }).slice(0, 8);
+      top.innerHTML = best.length ? best.map(function(x){
+        return '<div>' + esc(x.name || x.email || x.uid.slice(0, 6)) + ' · <b style="color:var(--ac)">' + (x.msgs || 0) + '</b></div>';
+      }).join("") : '<div style="color:var(--dim)">No usage yet.</div>';
+    }
+  }
+
+  /* the numbers are read from the backend; a console that only updates on a click is
+     not "live", so it re-reads itself while the tab is the visible one */
+  setInterval(function(){
+    if(!token()) return;
+    var pan = $("\#p-admin"), tab = document.querySelector('\#tabs button[data-p="admin"]');
+    if(!pan || !tab) return;
+    if(!pan.classList.contains("on") || document.hidden) return;
+    if(Date.now() - (adminLoad.last || 0) < 20000) return;
+    adminLoad(false);
+  }, 21000);
+
+  function adminLoad(manual){
+    adminLoad.last = Date.now();
+    var t = token();
+    if(!t) return Promise.resolve(false);
+    var auth = { Authorization: "Bearer " + t };
+    return Promise.all([
+      fetch(BASE + "/v1/admin/users", { headers: auth }).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }),
+      fetch(BASE + "/v1/usage").then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }),
+      fetch(BASE + "/health").then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; })
+    ]).then(function(res){
+      if(!res[0] || !res[0].ok){
+        adminTab(false);
+        if(manual) toast("This account is not the owner.");
+        return false;
+      }
+      adminData.users = res[0].users || [];
+      adminData.usage = res[1];
+      adminData.health = res[2];
+      adminPanel();
+      adminTab(true);
+      adminPaint();
+      if(!adminOpened){
+        adminOpened = true;
+        try{ sessionStorage.setItem("aura_admin_opened", "1"); }catch(e){}
+        if(typeof window.goTab === "function") window.goTab("admin");
+      }
+      return true;
+    });
+  }
+
+  function adminBoot(){
+    if(adminReady) return;
+    var t = token();
+    if(!t){ return; }
+    adminReady = true;
+    adminLoad(false);
+  }
+
+  /* sign-in can happen long after boot (Google popup/redirect), and a sign-out must
+     take the tab away again */
+  function watchAuth(){
+    var last = token();
+    adminBoot();
+    setInterval(function(){
+      var now = token();
+      if(now === last) return;
+      last = now;
+      if(!now){ adminTab(false); adminReady = false; adminOpened = false; try{ sessionStorage.removeItem("aura_admin_opened"); }catch(e){} return; }
+      adminReady = false;
+      adminBoot();
+    }, 2500);
+    window.addEventListener("storage", function(e){
+      if(e.key === "aura_id_token"){ last = token(); adminReady = false; adminBoot(); }
+    });
+  }
+
+  /* ---------------- boot ---------------- */
+  function start(){
+    /* the reference shows an Admin tab to every visitor; it belongs to the owner only */
+    if(!token()) adminTab(false);
+    watchSettings();
+    intWire();
+    var addInt = function(){
+      var page = $("#p-set .page");
+      if(!page) return setTimeout(addInt, 500);
+      if($("#auraIntCard")) return;
+      var card = document.createElement("div");
+      card.className = "card2";
+      card.id = "auraIntCard";
+      card.innerHTML = '<h4>Integrations</h4>' +
+        '<div class="row" style="border:0;padding:12px 0"><div><b>Connected apps</b>' +
+        '<p>Gmail is not connectable without an OAuth app; Slack, Notion, GitHub and the rest verify a real key.</p></div>' +
+        '<button class="b pr" id="auraIntOpen">Manage</button></div>';
+      /* the settings rows now live in per-section cards, so the card goes above them */
+      var first = page.querySelector('[id^="auraSetSec-"]');
+      if(first) page.insertBefore(card, first); else page.appendChild(card);
+      card.querySelector("#auraIntOpen").onclick = function(){ intLoad(); };
+      packSettings();
+    };
+    addInt();
+    watchAuth();
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else setTimeout(start, 400);
+
+  window.__auraPages = { integrations: intLoad, admin: function(){ return adminLoad(true); }, pack: packSettings };
 })();
 </script>
 </body></html>
