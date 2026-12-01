@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="fd78f97d38a1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="08bdc7c816d4"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -122,7 +122,7 @@ body.cine .app,body.cine .ov{pointer-events:none}
 <div class="app" id="app" data-mode="aura">
 <header class="top"><div class="brandl"><span class="mk" data-g></span><div><b class="bn" id="bn">AURA</b><small id="bs">Holographic AI assistant</small></div></div>
 <nav class="tabs" id="tabs"><button class="on" data-p="chat" data-t="t_chat">Chat</button><button data-p="chats" data-t="t_chats">Chats</button><button data-p="code" data-t="t_code">Code</button><button data-p="sys" data-t="t_sys">System</button><button data-p="admin" data-t="t_admin">Admin</button><button data-p="set" data-t="t_set">Settings</button></nav>
-<div class="topr"><span class="clk" id="clk">--:--</span><button class="ib" id="srch"><span data-t="search">Search</span><kbd>Ctrl K</kbd></button><button class="ib" id="acct">👤 <span id="acn">Guest</span></button></div></header>
+<div class="topr"><span class="clk" id="clk">--:--</span><button class="ib" id="srch"><span data-t="search">Search</span><kbd>Ctrl K</kbd></button><button class="ib" id="acct"><span id="acn">Guest</span></button></div></header>
 <main class="stage" id="stage">
 <section class="panel on" id="p-chat"><div class="chatw" id="chatw">
 <div class="msgs" id="msgs"><div class="wel" id="wel">
@@ -139,28 +139,28 @@ body.cine .app,body.cine .ov{pointer-events:none}
 </div></div>
 <div class="think" id="think" data-t="think">AURA is thinking…</div>
 <div class="dockw"><div class="card" id="card"><input id="inp" placeholder="How can AURA help you today?" autocomplete="off">
-<div class="crow"><div class="persel"><button class="plus" id="plusbtn" aria-label="Tools">+</button><div class="menu plusmenu" id="plusmenu"><div id="tools"><button data-x="set">⚙ Settings</button><button data-x="cam">📷 Camera</button><button data-x="tools">🧰 Tools</button><button data-x="docs">📚 Docs</button><button data-x="wake" class="tg2">Wake: off</button><button data-x="deep" class="tg2">🧠 Deep</button><button data-x="agent" class="tg2">🤖 Agent</button><button data-x="live" class="tg2">🎙 Live</button><button data-x="remind">⏰ Remind</button><button data-x="robot" class="tg2">🤖 Robot voice</button></div></div></div><span class="sp"></span>
+<div class="crow"><div class="persel"><button class="plus" id="plusbtn" aria-label="Tools">+</button><div class="menu plusmenu" id="plusmenu"><div id="tools"><button data-x="set">Settings</button><button data-x="cam">Camera</button><button data-x="tools">Tools</button><button data-x="docs">Docs</button><button data-x="wake" class="tg2">Wake: off</button><button data-x="deep" class="tg2">Deep</button><button data-x="agent" class="tg2">Agent</button><button data-x="live" class="tg2">Live</button><button data-x="remind">⏰ Remind</button><button data-x="robot" class="tg2">Robot voice</button></div></div></div><span class="sp"></span>
 <div class="persel"><button class="perbtn" id="perbtn"><span id="peri" style="display:flex"></span><span id="pern">AURA</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="menu permenu" id="permenu"><button data-m="aura"><span class="ca" id="pma"></span><span><b>AURA</b><small>Holographic · calm and precise</small></span></button><button data-m="zeus"><span class="cz" id="pmz"></span><span><b>ZEUS</b><small>Thunder · bold and decisive</small></span></button></div></div>
 <button class="mic" id="mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <button class="send" id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>
 <div class="chips" id="qp"></div><div class="hint" data-t="hint"></div></div></div></section>
 <section class="panel" id="p-chats"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_chats">CHATS</h3><button class="b pr" id="newchat">+ New chat</button></div><div class="sc lst" id="chlist"></div></div></section>
-<section class="panel" id="p-code"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="forge">CODE FORGE</h3><div class="bar" style="border:0;padding:0"><select id="lang"></select><select id="tpl"><option value="">📋 templates…</option></select><button class="b pr" id="build">⚡ Build</button></div></div>
-<div class="forge"><div class="ed"><div class="bar"><button class="b" id="explain">💡 Explain</button><button class="b" id="convert">🔁 Convert</button><button class="b pr" id="run">▶ Run</button><button class="b" id="fix">🛠 Fix</button><button class="b" id="save">⤓ Save</button></div><div class="gt"><pre id="ln">1</pre><textarea id="code" spellcheck="false">console.log("Hello from the forge ⚡");</textarea></div></div>
-<div class="out" id="out"><div class="bar"><b style="font:700 12px var(--f2);letter-spacing:.2em">OUTPUT</b><button class="b" id="phone">📱 Phone</button><button class="b" id="clr">✕ Clear</button></div><iframe id="frm" sandbox="allow-scripts" title="output"></iframe><div class="con" id="con">// console output appears here</div></div></div></div></section>
-<section class="panel" id="p-sys"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_sys">SYSTEM</h3></div><div class="sc"><div class="big4" id="big4"></div><canvas class="spk" id="bigspk" style="height:90px;margin:16px 0" width="900" height="90"></canvas><div class="grid2"><div><h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 8px">SYSTEM LOG</h4><div class="log" id="slog"></div></div><div><h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 8px">🧠 MEMORY</h4><div class="log" id="mem"></div><button class="b" id="forget" style="margin-top:10px">🧹 Forget everything</button></div></div>
+<section class="panel" id="p-code"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="forge">CODE FORGE</h3><div class="bar" style="border:0;padding:0"><select id="lang"></select><select id="tpl"><option value="">templates…</option></select><button class="b pr" id="build">Build</button></div></div>
+<div class="forge"><div class="ed"><div class="bar"><button class="b" id="explain">Explain</button><button class="b" id="convert">Convert</button><button class="b pr" id="run">▶ Run</button><button class="b" id="fix">Fix</button><button class="b" id="save">⤓ Save</button></div><div class="gt"><pre id="ln">1</pre><textarea id="code" spellcheck="false">console.log("Hello from the forge ");</textarea></div></div>
+<div class="out" id="out"><div class="bar"><b style="font:700 12px var(--f2);letter-spacing:.2em">OUTPUT</b><button class="b" id="phone">Phone</button><button class="b" id="clr">Clear</button></div><iframe id="frm" sandbox="allow-scripts" title="output"></iframe><div class="con" id="con">// console output appears here</div></div></div></div></section>
+<section class="panel" id="p-sys"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_sys">SYSTEM</h3></div><div class="sc"><div class="big4" id="big4"></div><canvas class="spk" id="bigspk" style="height:90px;margin:16px 0" width="900" height="90"></canvas><div class="grid2"><div><h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 8px">SYSTEM LOG</h4><div class="log" id="slog"></div></div><div><h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 8px">MEMORY</h4><div class="log" id="mem"></div><button class="b" id="forget" style="margin-top:10px">Forget everything</button></div></div>
 <p style="color:var(--dim);margin-top:18px;line-height:1.6"><b style="color:var(--tx)">AURA</b> — Adaptive Universal Reasoning Assistant. A voice + code AI assistant by Sourabh Singh. Interface design prototype with two full modes: AURA and ZEUS.</p></div></div></section>
 <section class="panel" id="p-admin"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_admin">ADMIN</h3><span style="font:12px var(--f2);letter-spacing:.2em;color:var(--dim)">staff access · demo data</span></div><div class="sc">
-<h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 10px">⚡ KRATOS SQUAD</h4><div class="grid2" id="squad"></div>
+<h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 10px">KRATOS SQUAD</h4><div class="grid2" id="squad"></div>
 <div style="display:flex;gap:8px;margin:14px 0"><input type="text" id="kcmd" placeholder="Command the squad: e.g. add dark mode to the forge"><button class="b pr" id="ksend">▸ Send</button></div><div class="log" id="klog" style="height:130px"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><button class="b pr" id="ap1">▶ Start autopilot</button><button class="b" id="ap2">⏸ Pause</button><button class="b" id="ap3">⚡ Run a cycle now</button></div>
-<h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:20px 0 10px">⚙ MISSION CONTROL</h4><div class="grid3"><div><label style="font-size:13px;color:var(--dim)">Engine label</label><input type="text" id="mc1" value="auto"></div><div><label style="font-size:13px;color:var(--dim)">Brand line</label><input type="text" id="mc2" value=""></div><div><label style="font-size:13px;color:var(--dim)">Announcement</label><input type="text" id="mc3" value=""></div></div><button class="b pr" id="mcs" style="margin-top:12px">Save to database</button>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><button class="b pr" id="ap1">▶ Start autopilot</button><button class="b" id="ap2">⏸ Pause</button><button class="b" id="ap3">Run a cycle now</button></div>
+<h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:20px 0 10px">MISSION CONTROL</h4><div class="grid3"><div><label style="font-size:13px;color:var(--dim)">Engine label</label><input type="text" id="mc1" value="auto"></div><div><label style="font-size:13px;color:var(--dim)">Brand line</label><input type="text" id="mc2" value=""></div><div><label style="font-size:13px;color:var(--dim)">Announcement</label><input type="text" id="mc3" value=""></div></div><button class="b pr" id="mcs" style="margin-top:12px">Save to database</button>
 </div></div></section>
 <section class="panel" id="p-set"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_set">SETTINGS</h3></div><div class="sc">
 <div class="row"><div><b>Account</b><p>Guest session · sign in to keep chats and memory on every device</p></div><div style="display:flex;gap:8px"><button class="b pr" id="g1">Continue with Google</button><button class="b" id="g2">Phone</button></div></div>
 <div class="row"><div><b>Your name</b><p>Used in the greeting</p></div><input type="text" id="nameIn" style="width:200px" placeholder="Sourabh"></div>
 <div class="row"><div><b>Intro</b><p>Replay the opening animation</p></div><button class="b" id="replayIntro">Replay intro</button></div>
-<div class="row"><div><b>Personality</b><p>Plays the activation sequence and switches the whole interface. You can also say or type "activate zeus".</p></div><div class="msw" id="msw2" style="--x:0"><i></i><button data-m="aura">AURA</button><button data-m="zeus">ZEUS ⚡</button></div></div>
+<div class="row"><div><b>Personality</b><p>Plays the activation sequence and switches the whole interface. You can also say or type "activate zeus".</p></div><div class="msw" id="msw2" style="--x:0"><i></i><button data-m="aura">AURA</button><button data-m="zeus">ZEUS </button></div></div>
 <div class="row"><div><b>Voice</b><p>AURA / ZEUS reply out loud</p></div><button class="tg" id="tv"></button></div>
 <div class="row"><div><b>Voice speed</b><p>Rate of speech</p></div><input type="range" id="vr" min="6" max="16" value="10"></div>
 <div class="row"><div><b>Voice pitch</b><p>Pitch of speech</p></div><input type="range" id="vp" min="2" max="18" value="10"></div>
@@ -173,8 +173,8 @@ body.cine .app,body.cine .ov{pointer-events:none}
 <aside class="rail" id="rail"><div id="rkv"></div><canvas id="spk" width="300" height="46"></canvas><b id="eng">auto</b><b id="stt">idle</b><b id="mdn">AURA</b><b id="wk">off</b><b id="dp">off</b><b id="ag">off</b><i id="meter"></i></aside>
 <div class="toast" id="toast"></div>
 <div class="ov" id="cmdk"><div class="mod pn"><input type="text" id="cmi" placeholder="Type a command…  (zeus, aura, code, clear…)" autocomplete="off"><div id="cml"></div></div></div>
-<div class="ov" id="camov"><div class="mod pn"><h3>📷 CAMERA</h3><video id="cvid" autoplay playsinline muted></video><p id="cst" style="color:var(--dim);margin:10px 0;font:12px var(--f2)">starting…</p><div style="display:flex;gap:8px"><button class="b pr" id="cask">📸 Ask</button><button class="b" id="clive">👁 Live</button><button class="b" id="cclose">Close</button></div></div></div>
-<div class="ov" id="docov"><div class="mod pn"><h3>📚 DOCS</h3><p style="line-height:1.7;color:var(--dim)"><b style="color:var(--tx)">Modes.</b> Press AURA or ZEUS (top right, or Settings) and the whole interface transforms.<br><b style="color:var(--tx)">Ctrl K</b> opens the command palette. <b style="color:var(--tx)">Code Forge</b> runs JavaScript and HTML live in a sandbox. Voice uses your browser's speech recognition and synthesis.<br><b style="color:var(--tx)">Hook up your engine:</b> set <code>window.AURA_HOOKS.send = async (text, mode) =&gt; "reply"</code>.</p><button class="b pr" id="docclose" style="margin-top:14px">Close</button></div></div>
+<div class="ov" id="camov"><div class="mod pn"><h3>CAMERA</h3><video id="cvid" autoplay playsinline muted></video><p id="cst" style="color:var(--dim);margin:10px 0;font:12px var(--f2)">starting…</p><div style="display:flex;gap:8px"><button class="b pr" id="cask">Ask</button><button class="b" id="clive">Live</button><button class="b" id="cclose">Close</button></div></div></div>
+<div class="ov" id="docov"><div class="mod pn"><h3>DOCS</h3><p style="line-height:1.7;color:var(--dim)"><b style="color:var(--tx)">Modes.</b> Press AURA or ZEUS (top right, or Settings) and the whole interface transforms.<br><b style="color:var(--tx)">Ctrl K</b> opens the command palette. <b style="color:var(--tx)">Code Forge</b> runs JavaScript and HTML live in a sandbox. Voice uses your browser's speech recognition and synthesis.<br><b style="color:var(--tx)">Hook up your engine:</b> set <code>window.AURA_HOOKS.send = async (text, mode) =&gt; "reply"</code>.</p><button class="b pr" id="docclose" style="margin-top:14px">Close</button></div></div>
 
 </div>
 <canvas id="fxo"></canvas><div id="curtain"></div><div id="ghost"></div><div id="flash"></div>
@@ -262,7 +262,7 @@ FXD.push(ribbonScene(m,performance.now(),{x:(cr.left+cr.width/2)*dpr,y:(cr.top+c
 await wait(1800);
 FLU.tk=1;FLU.surge=.7;ghost.classList.remove('on');curtain.classList.remove('on');app.classList.remove('hold');app.classList.add('zoomin');B.classList.add('reveal');startBed(m);tn(m=='zeus'?110:880,1.2,.08,'sine',null,.8);
 await wait(1700);app.classList.remove('zoomin');B.classList.remove('reveal','cine');wm.classList.remove('gone');setState('idle')}
-async function activate(m){if(busy)return;if(m==mode&&started){toast(m.toUpperCase()+' is already active');say(m=='zeus'?'I am already here.':'Aura is already active.',m);return}busy=true;auInit();try{await playActivation(m,false)}catch(e){console.error(e)}busy=false;B.classList.remove('cine');app.classList.remove('hold','out','zoomin')}
+async function activate(m){if(busy)return;if(m==mode&&started){toast(m.toUpperCase()+' is already active');say(m=='zeus'?'I am already here.':'Aura is already active.',m);return}busy=true;try{auInit();await playActivation(m,false)}catch(e){console.error(e)}finally{/* a throw or a stalled cinematic used to leave busy=true for the whole session, so every later tap on ZEUS did nothing — the switch always lands now */busy=false;B.classList.remove('cine');app.classList.remove('hold','out','zoomin');try{curtain.classList.remove('on');}catch(e){}try{$('#wm').classList.remove('show','gone')}catch(e){}try{$('#ghost').classList.remove('on')}catch(e){}if(app.dataset.mode!==m)setModeNow(m)}}
 const setMode=activate;
 addEventListener('pointerdown',()=>{if(!INTRO.on)skipNow()});
 /* =============== MAIN LOOP =============== */
@@ -281,7 +281,7 @@ function slog(h){const l=$('#slog');if(!l)return;const d=document.createElement(
 function goTab(p){tab=p;$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.p==p));$$('.panel').forEach(e=>e.classList.toggle('on',e.id=='p-'+p));SFX.tick();if(p=='chats')renderChats();if(p=='sys')renderMem();setTimeout(rs,50)}
 $$('#tabs button').forEach(b=>b.onclick=()=>goTab(b.dataset.p));
 /* ---------- telemetry ---------- */
-let batt='—';if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>batt=Math.round(b.level*100)+'%'+(b.charging?' ⚡':'');u();b.onlevelchange=u;b.onchargingchange=u});
+let batt='—';if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>batt=Math.round(b.level*100)+'%'+(b.charging?'':'');u();b.onlevelchange=u;b.onchargingchange=u});
 function metrics(){const m=performance.memory?(performance.memory.usedJSHeapSize/1048576|0)+' MB':navigator.deviceMemory?navigator.deviceMemory+' GB':'—',u=(Date.now()-T0)/1000|0;return{up:navigator.onLine?'ONLINE':'OFFLINE',fps:Math.round(fps)+' fps',pts:(mode=='aura'?orb.N:3200).toLocaleString(),mem:m,pw:batt,dsp:innerWidth+'×'+innerHeight+'@'+dpr,ut:Math.floor(u/60)+':'+String(u%60).padStart(2,'0'),ld:loadMs.toFixed(1)+' ms'}}
 function buildRail(){const L=LBL[mode],k=['up','fps','pts','mem','pw','dsp','ut','ld'];$('#rkv').innerHTML=k.map(i=>`<div class="kv"><span>${L[i]}</span><b data-k="${i}">—</b></div>`).join('');$('#big4').innerHTML=k.map(i=>`<div class="bk"><span>${L[i]}</span><b data-k="${i}">—</b></div>`).join('')}
 function spark(c,arr){const x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);const cc=getComputedStyle(B).getPropertyValue('--ac').trim()||'#4df3ff';x.strokeStyle=cc;x.lineWidth=2;x.shadowColor=cc;x.shadowBlur=8;x.beginPath();arr.forEach((v,i)=>{const X=i/59*w,Y=h-cl(v/70)*(h-8)-4;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();x.shadowBlur=0}
@@ -295,10 +295,10 @@ function reply(q){const l=q.toLowerCase(),z=mode=='zeus';
 if(/who are you|what are you/.test(l))return z?'I am ZEUS, lord of thunder. Sourabh bound me into a single HTML file, but the storm still lives inside me. Speak, what shall we conquer?':'I am AURA, the Adaptive Universal Reasoning Assistant. I speak, write and run code, see through the camera and remember you. Built by Sourabh Singh in a single file.';
 if(/what can you do|help|features/.test(l))return z?'Three weapons: my voice, the Forge for your code, and Mnemosyne, my memory. In the Throne room the Kratos squad runs missions for me.':'Voice in and out · a Code Forge that runs JS and HTML · live telemetry · memory · camera · agent and deep-think modes. Try "run diagnostics".';
 if(/diagnos|status|telemetry/.test(l))return diag();
-if(/joke|funny/.test(l))return z?'Why did Zeus never fix his Wi-Fi? The signal was already stormy ⚡':'Why did the developer go broke? He used up all his cache.';
+if(/joke|funny/.test(l))return z?'Why did Zeus never fix his Wi-Fi? The signal was already stormy ':'Why did the developer go broke? He used up all his cache.';
 if(/\b(time|date|today)\b/.test(l))return(z?'By mortal reckoning it is ':'It is ')+new Date().toLocaleString();
 const nm=l.match(/my name is (\w+)/);if(nm){const n=nm[1];remember('name',n);return z?`Your name is carved in stone, ${n}. Mnemosyne never forgets.`:`Nice to meet you, ${n}. I will remember that.`}
-if(/\bcode\b|python|script|program/.test(l)){setTimeout(()=>goTab('code'),1000);return z?'The Forge is hot. Come, write your code and run it ⚡':'Opening the Code Forge. Write, run and debug right inside the interface.'}
+if(/\bcode\b|python|script|program/.test(l)){setTimeout(()=>goTab('code'),1000);return z?'The Forge is hot. Come, write your code and run it ':'Opening the Code Forge. Write, run and debug right inside the interface.'}
 if(/^(hi|hello|hey)\b/.test(l))return z?'Greetings, mortal. The storm is listening. Speak.':'Hello. Reasoning ready. Voice, code, vision and web search are active.';
 return z?`"${q}". I heard you. (Demo reply. Connect your engine through window.AURA_HOOKS.send and I will answer for real.)`:`I heard: "${q}". (Demo reply. Connect your engine with window.AURA_HOOKS.send to get real answers.)`}
 async function send(q){q=q.trim();if(!q)return;ac();const cm=parseCmd(q);if(cm){addMsg('u',q);$('#inp').value='';if(cm==mode){const r=cm=='zeus'?'I am already here, mortal. ZEUS is awake.':'AURA is already active.';const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;speak(r)}else activate(cm);return}addMsg('u',q);$('#inp').value='';try{saveChat()}catch(e){}setState('thinking');$('#think').classList.add('on');SFX.tick();if(mode=='zeus'){SFX.zap();FLU.surge=.9}
@@ -316,32 +316,32 @@ function remember(k,v){const m=store.get('mem',{});m[k]=v;store.set('mem',m);ren
 $('#forget').onclick=()=>{store.set('mem',{});store.set('chats',[]);chats=[];renderMem();toast('Memory cleared')};
 /* ---------- forge ---------- */
 const LANGS=['JavaScript','HTML (live page)','Python','Java','C','C++','C#','Go','Rust','TypeScript','PHP','Ruby','Swift','Kotlin','SQL','Bash','R','Dart','Scala','CSS','React (JSX)'];$('#lang').innerHTML=LANGS.map(l=>`<option>${l}</option>`).join('');
-const TPL={'🧮 calculator':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:#0b0e18;color:#fff;display:grid;place-items:center;height:100vh;margin:0"><div style="width:240px"><input id=d style="width:100%;padding:14px;font-size:24px;text-align:right;border-radius:10px;border:0" value="0"><div id=k style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px"></div></div><script>const k=document.getElementById("k"),d=document.getElementById("d");"789/456*123-0.=+".split("").forEach(c=>{const b=document.createElement("button");b.textContent=c;b.style.cssText="padding:14px;font-size:18px;border:0;border-radius:8px;background:#1d2a44;color:#fff";b.onclick=()=>{if(c=="="){try{d.value=eval(d.value)}catch(e){d.value="err"}}else d.value=(d.value=="0"?"":d.value)+c};k.append(b)})<\/script>'],
-'✅ todo app':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:#10131f;color:#fff;padding:24px"><h2>Todo</h2><input id=i placeholder="add task" style="padding:10px;border-radius:8px;border:0"> <button onclick="a()">Add</button><ul id=l></ul><script>function a(){if(!i.value)return;const li=document.createElement("li");li.textContent=i.value;li.onclick=()=>li.style.textDecoration="line-through";l.append(li);i.value=""}<\/script>'],
-'🎮 arcade game':['HTML (live page)','<!doctype html><body style="margin:0;background:#05060b"><canvas id=c width=360 height=420 style="display:block;margin:auto;background:#0b1020"></canvas><script>const x=c.getContext("2d");let p=180,s=0,b=[];onmousemove=e=>p=e.clientX-c.getBoundingClientRect().left;setInterval(()=>{x.clearRect(0,0,360,420);if(Math.random()<.08)b.push({x:Math.random()*340,y:0});b.forEach(o=>{o.y+=4;x.fillStyle="#ffcb47";x.fillRect(o.x,o.y,10,16);if(o.y>390&&Math.abs(o.x-p)<30){s++;o.y=999}});x.fillStyle="#4df3ff";x.fillRect(p-30,400,60,10);x.fillStyle="#fff";x.fillText("caught: "+s,10,20)},30)<\/script>'],
-'📊 mini dashboard':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:#0a0d18;color:#fff;padding:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px"><div style="background:#141b30;padding:16px;border-radius:12px">Users<h1>1,284</h1></div><div style="background:#141b30;padding:16px;border-radius:12px">Revenue<h1>₹92k</h1></div><div style="background:#141b30;padding:16px;border-radius:12px">Uptime<h1>99.9%</h1></div><div style="grid-column:1/-1;background:#141b30;padding:16px;border-radius:12px;display:flex;gap:6px;align-items:end;height:120px"><i style="flex:1;height:40%;background:#4df3ff"></i><i style="flex:1;height:70%;background:#4df3ff"></i><i style="flex:1;height:55%;background:#4df3ff"></i><i style="flex:1;height:90%;background:#8a6bff"></i><i style="flex:1;height:65%;background:#4df3ff"></i></div>'],
-'🔐 login + signup UI':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:linear-gradient(135deg,#0b1020,#1b0f3a);display:grid;place-items:center;height:100vh;margin:0;color:#fff"><form style="width:280px;padding:24px;border-radius:16px;background:#ffffff14;display:grid;gap:10px"><h2 style="margin:0">Sign in</h2><input placeholder="email" style="padding:11px;border-radius:8px;border:0"><input type=password placeholder="password" style="padding:11px;border-radius:8px;border:0"><button style="padding:11px;border:0;border-radius:8px;background:#4df3ff">Continue</button></form>'],
-'🌐 fetch + async demo':['JavaScript','(async()=>{const t=Date.now();await new Promise(r=>setTimeout(r,350));console.log("async done in",Date.now()-t,"ms");console.log([1,2,3].map(n=>n*n))})()'],
-'🐍 python data analysis':['Python','import statistics as st\ndata=[12,18,9,22,15]\nprint("mean",st.mean(data))\nprint("stdev",round(st.stdev(data),2))']};
+const TPL={'calculator':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:#0b0e18;color:#fff;display:grid;place-items:center;height:100vh;margin:0"><div style="width:240px"><input id=d style="width:100%;padding:14px;font-size:24px;text-align:right;border-radius:10px;border:0" value="0"><div id=k style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px"></div></div><script>const k=document.getElementById("k"),d=document.getElementById("d");"789/456*123-0.=+".split("").forEach(c=>{const b=document.createElement("button");b.textContent=c;b.style.cssText="padding:14px;font-size:18px;border:0;border-radius:8px;background:#1d2a44;color:#fff";b.onclick=()=>{if(c=="="){try{d.value=eval(d.value)}catch(e){d.value="err"}}else d.value=(d.value=="0"?"":d.value)+c};k.append(b)})<\/script>'],
+'todo app':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:#10131f;color:#fff;padding:24px"><h2>Todo</h2><input id=i placeholder="add task" style="padding:10px;border-radius:8px;border:0"> <button onclick="a()">Add</button><ul id=l></ul><script>function a(){if(!i.value)return;const li=document.createElement("li");li.textContent=i.value;li.onclick=()=>li.style.textDecoration="line-through";l.append(li);i.value=""}<\/script>'],
+'arcade game':['HTML (live page)','<!doctype html><body style="margin:0;background:#05060b"><canvas id=c width=360 height=420 style="display:block;margin:auto;background:#0b1020"></canvas><script>const x=c.getContext("2d");let p=180,s=0,b=[];onmousemove=e=>p=e.clientX-c.getBoundingClientRect().left;setInterval(()=>{x.clearRect(0,0,360,420);if(Math.random()<.08)b.push({x:Math.random()*340,y:0});b.forEach(o=>{o.y+=4;x.fillStyle="#ffcb47";x.fillRect(o.x,o.y,10,16);if(o.y>390&&Math.abs(o.x-p)<30){s++;o.y=999}});x.fillStyle="#4df3ff";x.fillRect(p-30,400,60,10);x.fillStyle="#fff";x.fillText("caught: "+s,10,20)},30)<\/script>'],
+'mini dashboard':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:#0a0d18;color:#fff;padding:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px"><div style="background:#141b30;padding:16px;border-radius:12px">Users<h1>1,284</h1></div><div style="background:#141b30;padding:16px;border-radius:12px">Revenue<h1>₹92k</h1></div><div style="background:#141b30;padding:16px;border-radius:12px">Uptime<h1>99.9%</h1></div><div style="grid-column:1/-1;background:#141b30;padding:16px;border-radius:12px;display:flex;gap:6px;align-items:end;height:120px"><i style="flex:1;height:40%;background:#4df3ff"></i><i style="flex:1;height:70%;background:#4df3ff"></i><i style="flex:1;height:55%;background:#4df3ff"></i><i style="flex:1;height:90%;background:#8a6bff"></i><i style="flex:1;height:65%;background:#4df3ff"></i></div>'],
+'login + signup UI':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:linear-gradient(135deg,#0b1020,#1b0f3a);display:grid;place-items:center;height:100vh;margin:0;color:#fff"><form style="width:280px;padding:24px;border-radius:16px;background:#ffffff14;display:grid;gap:10px"><h2 style="margin:0">Sign in</h2><input placeholder="email" style="padding:11px;border-radius:8px;border:0"><input type=password placeholder="password" style="padding:11px;border-radius:8px;border:0"><button style="padding:11px;border:0;border-radius:8px;background:#4df3ff">Continue</button></form>'],
+'fetch + async demo':['JavaScript','(async()=>{const t=Date.now();await new Promise(r=>setTimeout(r,350));console.log("async done in",Date.now()-t,"ms");console.log([1,2,3].map(n=>n*n))})()'],
+'python data analysis':['Python','import statistics as st\ndata=[12,18,9,22,15]\nprint("mean",st.mean(data))\nprint("stdev",round(st.stdev(data),2))']};
 $('#tpl').innerHTML+=Object.keys(TPL).map(k=>`<option>${k}</option>`).join('');
 function lnu(){const n=$('#code').value.split('\n').length;$('#ln').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')}$('#code').oninput=lnu;$('#code').onscroll=()=>$('#ln').scrollTop=$('#code').scrollTop;lnu();
 function con(t,add){const c=$('#con');c.textContent=add?c.textContent+'\n'+t:t}addEventListener('message',e=>{if(e.data&&e.data.az!=null)con(e.data.az,true)});
 function load(k){const t=TPL[k];if(!t)return;$('#lang').value=t[0];$('#code').value=t[1];lnu();if(t[0]=='HTML (live page)')run()}
-$('#tpl').onchange=e=>{load(e.target.value);e.target.value=''};$('#build').onclick=()=>{load('🧮 calculator');toast('Built: calculator (connect your engine to generate from a prompt)');SFX.zap()};
+$('#tpl').onchange=e=>{load(e.target.value);e.target.value=''};$('#build').onclick=()=>{load('calculator');toast('Built: calculator (connect your engine to generate from a prompt)');SFX.zap()};
 function run(){const l=$('#lang').value,c=$('#code').value,f=$('#frm');con('// running…');if(l=='HTML (live page)'){f.srcdoc=c;con('// live page rendered')}else if(l=='JavaScript'){f.srcdoc='<body style="font:14px monospace;padding:10px;background:#0e0e10;color:#ddd"><script>const _l=(...a)=>parent.postMessage({az:a.map(x=>typeof x=="object"?JSON.stringify(x):String(x)).join(" ")},"*");console.log=_l;console.error=_l;onerror=m=>_l("Error: "+m);try{'+c+'}catch(e){_l("Error: "+e.message)}<\/script>';con('// javascript',false)}else if(l=='CSS'){f.srcdoc='<style>'+c+'</style><h1>Heading</h1><p>Paragraph <a href=#>link</a></p><button>Button</button>'}else if(window.AURA_HOOKS.run){window.AURA_HOOKS.run(l,c).then(o=>con(String(o)))}else con('// '+l+' needs the AURA engine. Connect it with window.AURA_HOOKS.run(lang, code).');SFX.zap();slog(`<b>FORGE</b> ran ${l}`)}
 $('#run').onclick=run;$('#clr').onclick=()=>{$('#frm').srcdoc='';con('// cleared')};$('#phone').onclick=()=>$('#out').classList.toggle('phone');
-$('#fix').onclick=()=>{try{if($('#lang').value=='JavaScript'){new Function($('#code').value);con('✓ no syntax errors found')}else con('// syntax check runs for JavaScript here; connect the engine for '+$('#lang').value)}catch(e){con('✗ '+e.message)}};
+$('#fix').onclick=()=>{try{if($('#lang').value=='JavaScript'){new Function($('#code').value);con('no syntax errors found')}else con('// syntax check runs for JavaScript here; connect the engine for '+$('#lang').value)}catch(e){con(''+e.message)}};
 $('#explain').onclick=()=>{const c=$('#code').value;con(`Lines: ${c.split('\n').length} · characters: ${c.length} · functions: ${(c.match(/function|=>/g)||[]).length} · (connect your engine for a full explanation)`)};$('#convert').onclick=()=>con('// connect window.AURA_HOOKS to convert between languages');
 $('#save').onclick=()=>{const l=$('#lang').value,ext={JavaScript:'js','HTML (live page)':'html',Python:'py',CSS:'css'}[l]||'txt',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#code').value]));a.download='forge.'+ext;a.click()};
 /* ---------- admin ---------- */
 const LANES=[['KRATOS','Commander · routes every order'],['PLANNER','Breaks the order into steps'],['BUILDER','Writes and edits the code'],['REVIEWER','Checks, tests and ships']];$('#squad').innerHTML=LANES.map((l,i)=>`<div class="agent" data-i="${i}"><i></i><div><b>${l[0]}</b><small>${l[1]}</small></div></div>`).join('');
 const KL=$('#klog');function klog(t){const d=document.createElement('div');d.innerHTML=`${new Date().toLocaleTimeString()} · ${t}`;KL.prepend(d)}
-async function squad(cmd){klog(`<b>KRATOS</b> order received: ${cmd.replace(/</g,'&lt;')}`);const L=$$('.agent');for(let i=0;i<4;i++){L[i].classList.add('go');klog(`<b>${LANES[i][0]}</b> working…`);await sleep(850);L[i].classList.remove('go');L[i].classList.add('ok')}klog('<b>KRATOS</b> ✓ shift complete');SFX.zap();slog('<b>SQUAD</b> order completed');setTimeout(()=>L.forEach(a=>a.classList.remove('ok')),2500)}
+async function squad(cmd){klog(`<b>KRATOS</b> order received: ${cmd.replace(/</g,'&lt;')}`);const L=$$('.agent');for(let i=0;i<4;i++){L[i].classList.add('go');klog(`<b>${LANES[i][0]}</b> working…`);await sleep(850);L[i].classList.remove('go');L[i].classList.add('ok')}klog('<b>KRATOS</b> shift complete');SFX.zap();slog('<b>SQUAD</b> order completed');setTimeout(()=>L.forEach(a=>a.classList.remove('ok')),2500)}
 $('#ksend').onclick=()=>{const v=$('#kcmd').value.trim();if(v){squad(v);$('#kcmd').value=''}};$('#kcmd').onkeydown=e=>{if(e.key=='Enter')$('#ksend').click()};
-let apT=null;const TASKS=['scan forge templates for lint errors','refresh telemetry baselines','compact memory store','check provenance hash','review pending queue'];function cycle(){klog(`<b>AUTOPILOT</b> ${TASKS[Math.random()*TASKS.length|0]} ✓`)}
+let apT=null;const TASKS=['scan forge templates for lint errors','refresh telemetry baselines','compact memory store','check provenance hash','review pending queue'];function cycle(){klog(`<b>AUTOPILOT</b> ${TASKS[Math.random()*TASKS.length|0]} `)}
 $('#ap1').onclick=()=>{if(apT)return;cycle();apT=setInterval(cycle,6000);klog('<b>AUTOPILOT</b> started');toast('Autopilot running')};$('#ap2').onclick=()=>{clearInterval(apT);apT=null;klog('<b>AUTOPILOT</b> paused')};$('#ap3').onclick=cycle;
 function applyMC(){const m=store.get('mc',{});$('#eng').textContent=m.engine||'auto';$('#bs').textContent=m.brand||T[mode].sub;$('#mc1').value=m.engine||'auto';$('#mc2').value=m.brand||'';$('#mc3').value=m.ann||''}
-$('#mcs').onclick=()=>{store.set('mc',{engine:$('#mc1').value,brand:$('#mc2').value,ann:$('#mc3').value});applyMC();toast('Saved. Brand line and engine updated');if($('#mc3').value)setTimeout(()=>toast('📣 '+$('#mc3').value),2400)};
+$('#mcs').onclick=()=>{store.set('mc',{engine:$('#mc1').value,brand:$('#mc2').value,ann:$('#mc3').value});applyMC();toast('Saved. Brand line and engine updated');if($('#mc3').value)setTimeout(()=>toast(''+$('#mc3').value),2400)};
 /* ---------- settings ---------- */
 const tg=(id,get,set)=>{$(id).onclick=()=>{set(!get());$(id).classList.toggle('on',get());SFX.tick()}};tg('#tv',()=>vOn,v=>{vOn=v;if(!v&&window.speechSynthesis)speechSynthesis.cancel()});tg('#ts',()=>sOn,v=>sOn=v);
 $('#vr').oninput=e=>vr=e.target.value/10;$('#vp').oninput=e=>vp=e.target.value/10;$('#tt').onclick=()=>speak(mode=='zeus'?'I am ZEUS. The storm is listening.':'AURA online. Voice check complete.');$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
@@ -1565,7 +1565,7 @@ if(location.hash === "#zeus") setTimeout(function(){ activate("zeus"); }, 500);
             '<span class="body"><span class="t">' + esc(c.title || 'Untitled') + '</span>' +
             '<span class="p">' + esc(preview(c)) + '</span>' +
             '<span class="m">' + esc(relTime(c.ts)) + ' · ' + ((c.msgs && c.msgs.length) || 0) + ' msgs</span></span>' +
-            '<button class="del" type="button" title="Delete this chat" aria-label="Delete chat">✕</button>' +
+            '<button class="del" type="button" title="Delete this chat" aria-label="Delete chat">×</button>' +
           '</div>';
         }).join('');
 
@@ -2369,7 +2369,7 @@ function makeQR(text) {
       '<div style="display:flex;gap:6px;margin-bottom:8px"><select id="amuTarget" style="flex:1;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.35);color:#e9f5ff;font:12px var(--f2)"><option value="all">All devices</option></select>' +
         '<button class="b" id="amuLink" title="Copy join link">\u29c9 Link</button></div>' +
       '<div style="display:flex;gap:8px"><input type="text" id="amuCmd" placeholder="open youtube \u00b7 speak hello \u00b7 what do you see" style="flex:1">' +
-      '<button class="b" id="amuMic" title="Speak the order">\uD83C\uDFA4</button><button class="b pr" id="amuRun">Run</button></div>' +
+      '<button class="b" id="amuMic" title="Speak the order"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="b pr" id="amuRun">Run</button></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
         '<button class="b" id="amuP1">Open YouTube</button>' +
         '<button class="b" id="amuP2">Open Google</button>' +
@@ -2778,7 +2778,7 @@ function makeQR(text) {
   }
   /* ---------------- contacts (what "call <name>" needs) ----------------
      A web page cannot read the phone's address book by itself. The Web Contact Picker is
-     the one legitimate door: the device owner taps 📇 and picks contacts once. The map of
+     the one legitimate door: the device owner taps contacts and picks contacts once. The map of
      name→number stays on THAT device; the host only ever sends a name over the mesh, so a
      number never travels anywhere. Manual add is the fallback for every other browser. */
   function contactsGet(){
@@ -3407,7 +3407,7 @@ function makeQR(text) {
     var ba = document.createElement("label");
     ba.id = "auraAttBtn";
     ba.setAttribute("for", "auraFilePicker");
-    ba.innerHTML = "\uD83D\uDCCE Attach";
+    ba.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:5px"><path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 6"/></svg>Attach';
     ba.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:9px;" +
       "border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:#cfcdcb;" +
       "font:12.5px/1.4 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer;user-select:none";
@@ -4438,8 +4438,8 @@ function makeQR(text) {
     async function copStart(){
       if(co.on) return;
       if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
-        copAnswer("Screen sharing is blocked in this browser — Android and iOS do not allow it. Tap 📷 and send a photo or screenshot; AURA reads that instead.");
-        try{ tell("Screen sharing is blocked on mobile · use 📷"); }catch(e){}
+        copAnswer("Screen sharing is blocked in this browser — Android and iOS do not allow it. Tap the camera button and send a photo or screenshot; AURA reads that instead.");
+        try{ tell("Screen sharing is blocked on mobile · use the camera button"); }catch(e){}
         return;
       }
       /* Ask the browser for the always-on-top window inside this same tap, before the
@@ -4481,7 +4481,7 @@ function makeQR(text) {
       copPill(false);
       tell('Co-Pilot on \u00b7 sharing this screen');
       var b = document.getElementById('auraCopBtn');
-      if(b) b.textContent = '\uD83D\uDC41 Co-Pilot: on';
+      if(b) b.textContent = 'Co-Pilot: on';
       if(floatReq){
         try{
           var fw = await Promise.race([
@@ -4503,7 +4503,7 @@ function makeQR(text) {
       co.prev = null;
       try{ localStorage.setItem('aura_copilot', '0'); }catch(e){}
       var b = document.getElementById('auraCopBtn');
-      if(b) b.textContent = '\ud83d\udc41 Co-Pilot';
+      if(b) b.textContent = 'Co-Pilot';
       copStatus();
       copSyncMini();
       tell('Co-Pilot off');
@@ -4687,7 +4687,7 @@ function makeQR(text) {
       if(el) return;
       el = document.createElement('button');
       el.id = 'auraCopPill'; el.type = 'button';
-      el.textContent = '\uD83D\uDC41 Co-Pilot';
+      el.textContent = 'Co-Pilot';
       el.style.cssText = 'position:fixed;z-index:45;right:14px;bottom:56px;padding:9px 13px;border-radius:999px;' +
         'border:1px solid rgba(120,215,255,.4);background:rgba(8,16,26,.92);color:#dff4ff;' +
         'font:600 12px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,.45)';
@@ -4843,7 +4843,9 @@ function makeQR(text) {
       var b = document.createElement('button');
       b.id = 'auraCopLauncher'; b.type = 'button'; b.title = 'AURA Co-Pilot';
       b.setAttribute('aria-label', 'Open AURA Co-Pilot');
-      b.innerHTML = '<span style="font-size:18px;line-height:1">\uD83D\uDC41</span>';
+      b.innerHTML = '<span style="display:inline-flex;align-items:center;justify-content:center">' +
+        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg></span>';
       b.style.cssText = 'position:fixed;z-index:47;width:50px;height:50px;border-radius:50%;' +
         'display:flex;align-items:center;justify-content:center;padding:0;touch-action:none;' +
         'border:1px solid rgba(120,215,255,.45);background:linear-gradient(160deg,rgba(22,44,66,.97),rgba(8,16,26,.97));' +
@@ -4933,8 +4935,8 @@ function makeQR(text) {
           '<input id="auraCopQ" type="text" placeholder="Ask about your screen\u2026" autocomplete="off" ' +
             'style="flex:1;min-width:0;padding:11px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.14);' +
             'background:rgba(255,255,255,.05);color:#eaf6ff;font:12.8px Inter,system-ui,sans-serif;outline:none">' +
-          '<button id="auraCopMic" type="button" aria-label="Ask by voice" title="Ask by voice" style="padding:0 9px;border-radius:10px;border:1px solid rgba(120,215,255,.25);background:rgba(120,215,255,.08);color:#cfe9ff;font:15px Inter,system-ui,sans-serif;cursor:pointer">\uD83C\uDFA4</button>' +
-          '<button id="auraCopPhoto" type="button" aria-label="Ask with a photo" title="Ask with a photo / screenshot" style="padding:0 9px;border-radius:10px;border:1px solid rgba(120,215,255,.25);background:rgba(120,215,255,.08);color:#cfe9ff;font:15px Inter,system-ui,sans-serif;cursor:pointer">📷</button>' +
+          '<button id="auraCopMic" type="button" aria-label="Ask by voice" title="Ask by voice" style="padding:0 9px;border-radius:10px;border:1px solid rgba(120,215,255,.25);background:rgba(120,215,255,.08);color:#cfe9ff;font:15px Inter,system-ui,sans-serif;cursor:pointer"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
+          '<button id="auraCopPhoto" type="button" aria-label="Ask with a photo" title="Ask with a photo / screenshot" style="padding:0 9px;border-radius:10px;border:1px solid rgba(120,215,255,.25);background:rgba(120,215,255,.08);color:#cfe9ff;font:15px Inter,system-ui,sans-serif;cursor:pointer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3l2-2h8l2 2h3v11H3z"/><circle cx="12" cy="13" r="3.2"/></svg></button>' +
           '<button id="auraCopAsk" type="button" aria-label="Ask" style="padding:0 13px;border-radius:10px;border:0;' +
             'background:linear-gradient(135deg,#48c8ff,#2f7bff);color:#04121f;font:700 12.8px Inter,system-ui,sans-serif;cursor:pointer">Ask</button>' +
         '</div>' +
@@ -5001,7 +5003,16 @@ function makeQR(text) {
           copAnswer(out.answer, out.model);
           if(copVoiceOn()) copSpeak(out.answer);
         } else {
-          copAnswer('Could not read the screen — ask once more.');
+          /* nothing seen: still answer, and say plainly that the screen was not read */
+          copProgress('Answering without the screen\u2026');
+          var plain = await copAskPlain(q);
+          copProgress('');
+          if(plain){
+            copAnswer(plain, 'text');
+            if(copVoiceOn()) copSpeak(plain);
+          } else {
+            copAnswer('I could not reach AURA just now — check the connection and ask again. (The screen was not read: this browser blocks screen capture until you press Start screen share.)');
+          }
         }
       };
       [].forEach.call(p.querySelectorAll('.auracop-chip'), function(ch){
@@ -5326,6 +5337,31 @@ function makeQR(text) {
       }catch(e){ return null; }
     }
 
+    /* ---------- a question must always get an answer ----------
+       Screen capture is refused on phones, blocked by policy on some desktops, and the
+       vision lane can be out of quota. The old panel then ended with "Could not read the
+       screen" and nothing else, which reads as a broken co-pilot. Now the question is
+       answered by the text brain with one honest line that it cannot see the screen. */
+    async function copAskPlain(question){
+      try{
+        var r = await fetch(BASE + '/v1/chat/completions', {
+          method: 'POST', headers: hdrs(),
+          body: JSON.stringify({
+            model: 'aura', stream: false, user_state: auraUserState(),
+            messages: [
+              { role: 'system', content: 'You are AURA co-pilot. The screen could not be read (the user has not shared it, or this browser blocks screen capture). Answer the question helpfully from what you know, under 90 words, plain text. Start with one short line: "I cannot see your screen —" and then give the answer or the exact steps.' },
+              { role: 'user', content: String(question).slice(0, 1500) }
+            ]
+          }),
+          signal: AbortSignal.timeout(45000)
+        });
+        if(!r.ok) return null;
+        var j = await r.json();
+        var t = String((((j.choices || [])[0] || {}).message || {}).content || '').trim();
+        return t || null;
+      }catch(e){ return null; }
+    }
+
     /* ---------- photo path ----------
        Android and iOS browsers do not implement screen capture at all, so on a phone
        the co-pilot takes a photo or a screenshot instead and reads that. */
@@ -5501,7 +5537,7 @@ function makeQR(text) {
       var b = document.createElement('button');
       b.id = 'auraCopBtn';
       b.type = 'button';
-      b.textContent = '\uD83D\uDC41 Co-Pilot';
+      b.textContent = 'Co-Pilot';
       b.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:9px;' +
         'border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:#cfcdcb;' +
         "font:12.5px/1.4 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer;user-select:none";
@@ -5515,8 +5551,8 @@ function makeQR(text) {
   /* ---------------- THE + MENU CAMERA, WIRED (16 Nov) ----------------
      The reference camera modal opened a stream and then said "connect a vision model",
      which is why it looked broken. Here the same live camera actually reaches AURA:
-     📸 Ask sends the frame with your question, 👁 Live keeps reading the frame (and
-     reads sign language out loud), and 🤟 jumps into the full sign window. */
+     Ask sends the frame with your question, Live keeps reading the frame (and
+     reads sign language out loud), and Sign jumps into the full sign window. */
   try{
     (function cameraWired(){
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -5544,7 +5580,7 @@ function makeQR(text) {
           cap.id = 'camSignCap';
           cap.style.cssText = 'display:none;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(6,14,24,.94);border:1px solid rgba(120,215,255,.28)';
           cap.innerHTML =
-            '<div id="camSignLine" style="font:700 19px/1.35 Inter,system-ui,sans-serif;color:#fff">🤟 Sign now</div>' +
+            '<div id="camSignLine" style="font:700 19px/1.35 Inter,system-ui,sans-serif;color:#fff">Sign now</div>' +
             '<div id="camSignSub" style="margin-top:3px;font:11.5px Inter,system-ui,sans-serif;color:#8ea1b2"></div>' +
             '<div id="camReply" style="margin-top:6px;font:13px/1.45 Inter,system-ui,sans-serif;color:#bfe3ff"></div>' +
             '<div style="display:flex;gap:6px;margin-top:8px">' +
@@ -5568,20 +5604,20 @@ function makeQR(text) {
               else row.appendChild(b);
             };
             var s = document.createElement('button');
-            s.className = 'b'; s.id = 'camsign'; s.textContent = '🤟 Sign: on';
+            s.className = 'b'; s.id = 'camsign'; s.textContent = 'Sign: on';
             addToRow(s);
             s.onclick = function(){ setSign(!(el('camov') && el('camov').getAttribute('data-sign') === '1')); };
             var hb = document.createElement('button');
-            hb.className = 'b'; hb.id = 'camhear'; hb.textContent = '🎧 Hear them';
+            hb.className = 'b'; hb.id = 'camhear'; hb.textContent = 'Hear them';
             addToRow(hb);
             hb.onclick = function(){ hearThem(); };
             var tb = document.createElement("button");
-            tb.className = "b"; tb.id = "camtalk"; tb.textContent = "💬 Talk back: on";
+            tb.className = "b"; tb.id = "camtalk"; tb.textContent = "Talk back: on";
             addToRow(tb);
             tb.onclick = function(){
               var mod = document.getElementById("camov");
               var on = mod && mod.getAttribute("data-talk") === "1";
-              tb.textContent = on ? "💬 Talk back: off" : "💬 Talk back: on";
+              tb.textContent = on ? "Talk back: off" : "Talk back: on";
               if(mod) mod.setAttribute("data-talk", on ? "0" : "1");
               if(!on) note("Talk back on — AURA will answer your signs out loud");
             };
@@ -5623,7 +5659,7 @@ function makeQR(text) {
       async function ask(){
         mount();
         var cv = frame(1100);
-        if(!cv){ note('Camera not ready — open 📷 Camera again.'); return; }
+        if(!cv){ note('Camera not ready — open the Camera window again.'); return; }
         var q = (el('inp') && el('inp').value || '').trim() || 'What is this? Answer in 3 short lines.';
         note('AURA is looking…');
         try{
@@ -5666,7 +5702,7 @@ function makeQR(text) {
         signOn = !!on;
         var ov2 = el('camov');
         if(ov2) ov2.setAttribute('data-sign', signOn ? '1' : '0');
-        var s = el('camsign'); if(s) s.textContent = signOn ? '🤟 Sign: on' : '🤟 Sign: off';
+        var s = el('camsign'); if(s) s.textContent = signOn ? 'Sign: on' : 'Sign: off';
         var c = el('camSignCap'); if(c) c.style.display = signOn ? 'block' : 'none';
         if(signOn) startWatch(); else stopWatch();
       }
@@ -5676,7 +5712,7 @@ function makeQR(text) {
         signOn = true;
         var ov2 = el('camov'); if(ov2) ov2.setAttribute('data-sign', '1');
         var c = el('camSignCap'); if(c) c.style.display = 'block';
-        var s = el('camsign'); if(s) s.textContent = '🤟 Sign: on';
+        var s = el('camsign'); if(s) s.textContent = 'Sign: on';
         note('Sign mode on — show your hands, AURA reads and speaks it');
         tick();
         live = setInterval(tick, 2200);
@@ -5790,7 +5826,7 @@ function makeQR(text) {
             if(convo.length > 6) convo.shift();
             if(talkBack && Date.now() - lastReplyAt > 5000){ lastReplyAt = Date.now(); auraReply(line); }
           } else if(j && j.seen && j.seen !== last){
-            caption(last || '🤟 Sign now', j.seen);
+            caption(last || 'Sign now', j.seen);
             note('looking… ' + j.seen);
           }
         }catch(e){}
@@ -5869,7 +5905,7 @@ function makeQR(text) {
         ] },
         { title: "See & sign", rows: [
           { x: 'cam', icon: '\uD83D\uDCF7', name: 'Camera', sub: 'sign language, live captions and vision in one place' },
-          { id: 'auraCopBtn', icon: '\uD83D\uDC41', name: 'Co-Pilot', sub: 'watches the frame and helps on screen' },
+          { id: 'auraCopBtn', icon: '', name: 'Co-Pilot', sub: 'watches the frame and helps on screen' },
           { x: 'docs', icon: '\uD83D\uDCD8', name: 'Guide', sub: 'a tour of every control, and how it works' }
         ] },
         { title: "Files & devices", rows: [
@@ -5979,7 +6015,7 @@ function makeQR(text) {
         var tools = document.getElementById('tools');
         if(!tools) return null;
         var b = document.createElement('button');
-        b.type = 'button'; b.id = 'auraCopBtn'; b.innerHTML = '\uD83D\uDC41 Co-Pilot';
+        b.type = 'button'; b.id = 'auraCopBtn'; b.innerHTML = 'Co-Pilot';
         b.onclick = function(e){ e.stopPropagation(); try{ closeMenus(); }catch(err){} try{ window.__auraCopilot.panel(true); }catch(err){} };
         tools.appendChild(b);
         return b;
@@ -8866,12 +8902,12 @@ function makeQR(text) {
       '<div class="asCard">' +
         '<div class="asOrb"><span class="asRing"></span></div>' +
         '<h4 id="auraSheetStatus">AURA</h4>' +
-        '<div class="asLive" id="auraSheetLive">Say “Aura” or tap 🎙</div>' +
+        '<div class="asLive" id="auraSheetLive">Say “Aura” or tap the mic</div>' +
         '<div class="asReply" id="auraSheetReply"></div>' +
         '<div class="asRow">' +
-          '<button class="pr" id="auraSheetTalk" type="button">🎙 Talk</button>' +
+          '<button class="pr" id="auraSheetTalk" type="button"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Talk</button>' +
           '<button id="auraSheetKey" type="button">⌨︎ Type</button>' +
-          '<button id="auraSheetClose" type="button">✕ Close</button>' +
+          '<button id="auraSheetClose" type="button">× Close</button>' +
         '</div>' +
         '<input id="auraSheetType" type="text" autocomplete="off" placeholder="Type your question for AURA…">' +
         '<div class="asHint">Hands-free: say “Aura” anytime · Esc to close</div>' +
@@ -8923,7 +8959,7 @@ function makeQR(text) {
     try{ armedOnce = false; micChecked = false; autoArm(); }catch(e){}
     P.open = true;
     sheetOv.classList.add("on");
-    if(SR) sheetSet("listening", "Listening… tap 🎙 or just speak");
+    if(SR) sheetSet("listening", "Listening… tap mic or just speak");
     else {
       sheetOv.setAttribute("data-type", "1");
       sheetSet("idle", "This browser has no voice input — type instead");
@@ -8962,7 +8998,7 @@ function makeQR(text) {
       var t = String(finals || "").trim();
       sheetStop();
       if(t.length > 1) sheetSend(t);
-      else sheetSet("idle", "I did not catch that — tap 🎙 again");
+      else sheetSet("idle", "I did not catch that — tap mic again");
     }
     r.onresult = function(ev){
       var interim = "";
@@ -8982,7 +9018,7 @@ function makeQR(text) {
         sheetOv.setAttribute("data-type", "1");
         sheetSet("error", "Microphone is blocked", "Allow the mic for AURA in browser settings, or type here.");
       } else if(/no-speech/.test(why)){
-        sheetSet("idle", "I did not catch that — tap 🎙 again");
+        sheetSet("idle", "I did not catch that — tap mic again");
       } else if(!/aborted/.test(why)){
         sheetSet("error", "Voice did not start", "Type your question instead — AURA still answers.");
       }
@@ -9076,7 +9112,7 @@ function makeQR(text) {
   function callNow(num, name){
     var n = digitsOf(num); if(n.length < 6){ flash("No number found"); return; }
     var plus = String(num).trim().indexOf("+") === 0;
-    flash("📞 Calling " + (name || n));
+    flash("Calling " + (name || n));
     try{ location.href = "tel:" + (plus ? "+" : "") + n; }catch(e){}
     setTimeout(function(){
       var c = document.getElementById("auraCallSheet");
@@ -9086,7 +9122,7 @@ function makeQR(text) {
         c.innerHTML = '<div style="width:100%;max-width:420px;background:#0a1520;border:1px solid rgba(120,215,255,.28);border-radius:20px;padding:18px;text-align:center;color:#e9f5ff">' +
           '<div id="acsName" style="font:700 17px Inter,system-ui,sans-serif;margin-bottom:4px"></div>' +
           '<div id="acsNum" style="color:#8ea1b2;font-size:13px;margin-bottom:14px"></div>' +
-          '<a id="acsCall" href="#" style="display:block;padding:14px;border-radius:14px;background:linear-gradient(135deg,#48c8ff,#2f7bff);color:#04121f;font:700 15px Inter,system-ui,sans-serif;text-decoration:none">📞 Call now</a>' +
+          '<a id="acsCall" href="#" style="display:block;padding:14px;border-radius:14px;background:linear-gradient(135deg,#48c8ff,#2f7bff);color:#04121f;font:700 15px Inter,system-ui,sans-serif;text-decoration:none"> Call now</a>' +
           '<button id="acsClose" style="margin-top:10px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#cfe9ff;font:600 12.5px Inter,system-ui,sans-serif">Close</button></div>';
         document.body.appendChild(c);
         c.querySelector("#acsClose").onclick = function(){ c.style.display = "none"; };
@@ -9132,16 +9168,16 @@ function makeQR(text) {
     var m;
     if(/^(what('|’)?s the time|what is the time|what time is it|tell me the time|time kya|kya time|time batao|batao time|kitne baje|samay kya|kya samay)/i.test(t)){
       var s = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-      flash("🕒 " + s, 3000); say("It is " + s); return true;
+      flash(s, 3000); say("It is " + s); return true;
     }
     if(/^(what('|’)?s the date|what is the date|what date is it|tell me the date|aaj ki tareekh|date kya|date batao|aaj kaunsi tarikh|today('|’)?s date)/i.test(t)){
       var s2 = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
-      flash("📅 " + s2, 3000); say(s2); return true;
+      flash(s2, 3000); say(s2); return true;
     }
     m = t.match(/^(?:calculate|compute|what is|whats|how much is|kitna hota hai|kitna hai)\s+([-+*/().%\d\s]+)$/i);
     if(m){
       var v = evalMath(m[1]);
-      if(v !== null){ var shown = Math.round(v * 1e6) / 1e6; flash("🧮 " + shown, 3500); say(String(shown)); return true; }
+      if(v !== null){ var shown = Math.round(v * 1e6) / 1e6; flash(String(shown), 3500); say(String(shown)); return true; }
     }
     m = t.match(/(?:set\s+)?(?:a\s+)?timer\s+(?:for\s+|of\s+)?(\d+(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|ghanta|ghante|min)?/i) ||
         t.match(/(\d+(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|ghanta|ghante|min)\s*(?:ka|ke|ki)?\s*timer/i);
@@ -9171,7 +9207,7 @@ function makeQR(text) {
       if(digitsOf(num).length >= 6){
         var plus2 = String(num).trim().indexOf("+") === 0;
         var link = "sms:" + (plus2 ? "+" : "") + digitsOf(num) + (body ? "?body=" + encodeURIComponent(body) : "");
-        flash("✉️ " + (c0 ? c0.n : num));
+        flash("Message to " + (c0 ? c0.n : num));
         say(body ? ("Message ready for " + (c0 ? c0.n : num)) : ("Opening messages for " + (c0 ? c0.n : num)));
         try{ if(!window.open(link, "_blank")) location.href = link; }catch(e){ try{ location.href = link; }catch(e2){} }
         return true;
@@ -9185,7 +9221,7 @@ function makeQR(text) {
         list.push({ t: m[1].slice(0, 300), at: Date.now() });
         localStorage.setItem(NOTES, JSON.stringify(list.slice(-200)));
       }catch(e){}
-      flash("📝 Note saved", 2500); say("Noted"); return true;
+      flash("Note saved", 2500); say("Noted"); return true;
     }
     m = t.match(/^(?:navigate|directions|take me|raasta|le chalo)\s+(?:to\s+)?([\s\S]+)$/i);
     if(m){
@@ -9193,7 +9229,7 @@ function makeQR(text) {
       var url = /Android|iPhone|iPad/i.test(navigator.userAgent)
         ? "geo:0,0?q=" + encodeURIComponent(q)
         : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(q);
-      flash("🧭 " + q); say("Directions to " + q);
+      flash(q); say("Directions to " + q);
       try{ if(!window.open(url, "_blank")) location.href = url; }catch(e){ try{ location.href = url; }catch(e2){} }
       return true;
     }
@@ -9333,7 +9369,7 @@ function makeQR(text) {
 
   function label(){
     var b = document.querySelector('#tools button[data-x="live"]');
-    if(b){ b.textContent = V.armed ? "🎙 Hands-free: on" : "🎙 Hands-free: off"; b.classList.toggle("on", V.armed); }
+    if(b){ b.textContent = V.armed ? "Hands-free: on" : "Hands-free: off"; b.classList.toggle("on", V.armed); }
     var mic = document.getElementById("mic");
     if(mic) mic.classList.toggle("on", V.armed && !V.awake);
   }
@@ -9348,7 +9384,7 @@ function makeQR(text) {
     label(); idle();
     beep(760, 0.1);
     wakeListen();
-    if(manual) flash("🎙 Say “Aura”, then your request", 3200);
+    if(manual) flash("Say “Aura”, then your request", 3200);
   }
   function disarm(){
     V.armed = false; V.awake = false; V.silent = false; clearTimeout(V.timer);
@@ -9367,7 +9403,7 @@ function makeQR(text) {
       var tools = document.getElementById("tools");
       if(tools && !document.getElementById("auraSheetBtn")){
         var b = document.createElement("button");
-        b.id = "auraSheetBtn"; b.type = "button"; b.textContent = "✨ Aura";
+        b.id = "auraSheetBtn"; b.type = "button"; b.textContent = "Aura";
         b.title = "Talk to AURA hands-free";
         b.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:9px;" +
           "border:1px solid rgba(120,215,255,.22);background:rgba(120,215,255,.08);color:#dff4ff;" +
@@ -9539,7 +9575,7 @@ function makeQR(text) {
     var ios = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
     var b = document.createElement('button');
     b.id = 'auraInstallPill'; b.type = 'button';
-    b.textContent = ios ? '\u2b06 Add to Home Screen' : '\u2b07 Install AURA';
+    b.textContent = ios ? 'Add to Home Screen' : 'Install AURA';
     b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:96;' +
       'padding:9px 15px;border-radius:999px;border:1px solid rgba(120,215,255,.42);background:rgba(10,18,28,.94);' +
       'color:#dff4ff;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(10px);' +
@@ -9798,7 +9834,7 @@ function makeQR(text) {
     b.id = 'auraSyncHud';
     b.setAttribute('aria-pressed', 'false');
     b.title = 'Gesture & Emotion Sync — open palm, fist, pinch, thumbs up';
-    b.innerHTML = '<span aria-hidden="true">🖐</span><span class="auraSyncLbl">Sync: off</span>';
+    b.innerHTML = '<span aria-hidden="true" style="display:inline-flex"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:5px"><path d="M8 12V6a1.6 1.6 0 0 1 3.2 0v5M11.2 11V4.6a1.6 1.6 0 0 1 3.2 0V11M14.4 11V6.6a1.6 1.6 0 0 1 3.2 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-2a1.6 1.6 0 0 1 3.2 0"/></svg></span><span class="auraSyncLbl">Sync: off</span>';
     b.onclick = () => { toggle(); };
     const acct = $('acct');
     if (acct && acct.parentNode === top) top.insertBefore(b, acct);
@@ -9845,7 +9881,7 @@ function makeQR(text) {
         : 'Gesture & Emotion Sync — open palm, fist, pinch, thumbs up';
     }
     const cam = $('camSync');
-    if (cam) cam.textContent = S.on ? '🖐 Sync: on' : '🖐 Sync: off';
+    if (cam) cam.textContent = S.on ? 'Sync: on' : 'Sync: off';
     paintBadge();
   }
   function mountCameraButton() {
@@ -9858,7 +9894,7 @@ function makeQR(text) {
       (getComputedStyle(n).display === 'flex' || /flex/.test(n.getAttribute('style') || '')));
     if (!row) return;
     const b = document.createElement('button');
-    b.type = 'button'; b.id = 'camSync'; b.className = 'b'; b.textContent = '🖐 Sync: off';
+    b.type = 'button'; b.id = 'camSync'; b.className = 'b'; b.textContent = 'Sync: off';
     b.style.flex = '1 1 auto'; b.style.minWidth = '0';
     const close = $('cclose');
     if (close && close.parentNode === row) row.insertBefore(b, close);
@@ -9962,8 +9998,8 @@ function makeQR(text) {
       })
       .catch((err) => {
         S.camErr = (err && err.name) || 'blocked';
-        paintBadge('SYNC · camera blocked — allow it, or open 📷 Camera');
-        note('Sync needs the camera — allow it, or open the 📷 Camera window');
+        paintBadge('SYNC · camera blocked — allow it, or open the Camera window');
+        note('Sync needs the camera — allow it, or open the Camera window');
       });
   }
 
@@ -10604,7 +10640,7 @@ function makeQR(text) {
       '<div style="width:min(430px,100%);background:#0a1520;border:1px solid rgba(120,215,255,.28);border-radius:18px;padding:16px;color:#e9f5ff">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
           '<b style="font-size:14.5px">Ghost Mode — local bridge</b>' +
-          '<button type="button" id="auraGhostX" style="background:none;border:0;color:#7f8b9a;font-size:16px;cursor:pointer">✕</button></div>' +
+          '<button type="button" id="auraGhostX" style="background:none;border:0;color:#7f8b9a;font-size:16px;cursor:pointer">×</button></div>' +
         '<p style="color:#9fb2c2;margin:0 0 10px">Run <code>py aura_bridge.py</code> on this computer, then paste the token it prints. ' +
           'Without it, notes and searches still work in the cloud — only local folders need the bridge.</p>' +
         '<input id="auraGhostTok" placeholder="bridge token" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(120,215,255,.28);' +

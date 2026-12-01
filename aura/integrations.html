@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AURA · Integrations</title>
+<meta name="theme-color" content="#000000">
+<meta name="aura-build" content="integrations-1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);
+--ac:#3fd2ff;--ac2:#7a5cff;--glow:rgba(63,210,255,.5);--hot:#d4f7ff;--hl:rgba(63,210,255,.14);--ok:#5cf0a8;--ink:#00131c}
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:var(--tx);font:15px/1.55 var(--fn);min-height:100vh;
+background-image:radial-gradient(900px 520px at 18% -10%,rgba(63,210,255,.10),transparent 60%),
+radial-gradient(760px 460px at 92% 0%,rgba(122,92,255,.10),transparent 62%);
+background-attachment:fixed}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+a{color:var(--ac);text-decoration:none}
+.wrap{max-width:860px;margin:0 auto;padding:34px 22px 90px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:34px}
+.brand{display:flex;align-items:center;gap:11px}
+.mk{width:26px;height:26px;color:var(--ac);filter:drop-shadow(0 0 10px var(--glow))}
+.mk svg{width:100%;height:100%;display:block}
+.bn{font:500 24px/1 var(--fs);letter-spacing:.005em}
+.brand small{display:block;font-size:11px;color:var(--dim);margin-top:4px}
+.back{display:flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:10px;
+border:1px solid var(--line);color:var(--dim);font-size:13px;transition:.2s}
+.back:hover{color:#fff;border-color:rgba(255,255,255,.3)}
+h1{font:500 clamp(30px,4.4vw,42px)/1.15 var(--fs);letter-spacing:-.012em}
+.lede{color:var(--dim);font-size:14.5px;margin-top:8px;max-width:640px}
+h2{font:500 14px/1 var(--fn);letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+margin:34px 0 12px;display:flex;align-items:center;gap:10px}
+h2 i{font-style:normal;font-size:11px;letter-spacing:0;text-transform:none;padding:3px 8px;border-radius:99px;
+background:rgba(255,255,255,.06);border:1px solid var(--line);color:#b9b6b3}
+.card{border:1px solid var(--line);border-radius:22px;background:var(--card);backdrop-filter:blur(18px);
+box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:15px 18px;border-bottom:1px solid rgba(255,255,255,.07)}
+.row:last-child{border-bottom:0}
+.row:hover{background:rgba(255,255,255,.028)}
+.ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none;
+font:600 16px/1 var(--fn);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff}
+.ic svg{width:21px;height:21px;display:block}
+.meta{flex:1;min-width:0}
+.meta b{display:block;font-weight:500;font-size:15px}
+.meta small{display:block;color:var(--dim);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:2px 8px;border-radius:99px;
+font-size:11px;letter-spacing:.02em;border:1px solid rgba(92,240,168,.35);color:var(--ok);vertical-align:1px}
+.badge i{width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.add{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--dim);
+border:1px solid var(--line);font-size:19px;line-height:1;flex:none;transition:.2s}
+.add:hover{color:#04121f;background:var(--ac);border-color:var(--ac);box-shadow:0 0 20px var(--hl);transform:translateY(-1px)}
+.b{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+font-size:13px;white-space:nowrap;transition:.2s;flex:none}
+.b:hover{border-color:var(--ac);color:#fff}
+.b.pr{background:var(--ac);color:var(--ink);border:0;font-weight:600;box-shadow:0 0 20px var(--hl)}
+.b.dgr:hover{border-color:#ff8f8f;color:#ffd5d5}
+.note{color:var(--dim);font-size:12.5px;padding:2px 4px 0}
+.empty{padding:18px;color:var(--dim);font-size:14px}
+#shell{display:none}
+#ov{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:18px;
+background:rgba(2,6,12,.72);backdrop-filter:blur(10px)}
+#ov.on{display:flex}
+.dlg{width:100%;max-width:430px;border:1px solid var(--line);border-radius:22px;background:#161618;
+box-shadow:0 40px 100px rgba(0,0,0,.8);padding:22px}
+.dlg h3{font:500 24px/1.2 var(--fs);display:flex;align-items:center;gap:10px}
+.dlg p{color:var(--dim);font-size:13.5px;margin-top:8px}
+.dlg label{display:block;margin-top:14px;font-size:12.5px;color:var(--dim)}
+.dlg input{width:100%;background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:12px;
+padding:11px 13px;outline:none;font-size:14.5px;margin-top:6px}
+.dlg input:focus{border-color:var(--ac)}
+.dlg .help{font-size:12px;color:#6e6b69;margin-top:6px}
+.dlg .acts{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
+.err{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px;
+background:rgba(255,80,80,.1);border:1px solid rgba(255,80,80,.3);color:#ffc9c9}
+.err.on{display:block}
+.okline{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px;
+background:rgba(92,240,168,.1);border:1px solid rgba(92,240,168,.3);color:#c9ffe4}
+.okline.on{display:block}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:50;opacity:0;
+padding:10px 16px;border-radius:12px;background:#1d1d1f;border:1px solid var(--line);font-size:13px;
+box-shadow:0 20px 50px rgba(0,0,0,.7);transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:520px){.wrap{padding:24px 16px 80px}.row{padding:13px 14px}.meta small{white-space:normal}}
+</style></head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 2l7 4v8l-7 8-7-8V6z"/><path d="M12 7v10M8 9.5h8"/></svg></span>
+      <span><span class="bn">AURA</span><small>Integrations</small></span>
+    </div>
+    <a class="back" href="aura.html">← Back to AURA</a>
+  </div>
+
+  <h1>Your apps, connected.</h1>
+  <p class="lede">Connect the tools you already use and AURA can work with them. A connection is only shown once the key has been checked against the real service — nothing here is a placeholder.</p>
+
+  <div id="boot" class="note" style="margin-top:18px">Loading your connections…</div>
+
+  <div id="shell">
+    <h2>Connected <i id="cCount">0</i></h2>
+    <div class="card" id="connected"></div>
+
+    <h2>Popular</h2>
+    <div class="card" id="popular"></div>
+
+    <h2>Developer tools</h2>
+    <div class="card" id="dev"></div>
+
+    <h2>Communication</h2>
+    <div class="card" id="comms"></div>
+
+    <p class="note" style="margin-top:26px">Keys are stored encrypted on the AURA service and are never sent back to this page. Disconnect at any time.</p>
+  </div>
+</div>
+
+<div id="ov" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="dlg">
+    <h3><span class="ic" id="dlgIcon">A</span><span id="dlgTitle">Connect</span></h3>
+    <p id="dlgBlurb"></p>
+    <div id="dlgFields"></div>
+    <p class="help" id="dlgHelp"></p>
+    <div class="err" id="dlgErr"></div>
+    <div class="okline" id="dlgOk"></div>
+    <div class="acts">
+      <button class="b" id="dlgCancel" type="button">Cancel</button>
+      <button class="b pr" id="dlgGo" type="button">Connect</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var BASE = (localStorage.getItem("aura_backend_url") || "https://aura-backend-jomj.onrender.com").replace(/\/+$/, "");
+  var $ = function(id){ return document.getElementById(id); };
+  var providers = [], current = null;
+
+  /* the same device key the app already uses, so a connection follows the browser */
+  function owner(){
+    try{
+      var v = localStorage.getItem("aura_owner_v1");
+      if(!v || !/^[A-Za-z0-9_-]{8,64}$/.test(v)){
+        v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, "")
+            : ("g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+        localStorage.setItem("aura_owner_v1", v);
+      }
+      return v;
+    }catch(e){ return ""; }
+  }
+
+  function api(path, body){
+    var h = { "Content-Type": "application/json" }, o = owner();
+    if(o) h["X-Aura-Owner"] = o;
+    var opt = { method: body ? "POST" : "GET", headers: h };
+    if(body) opt.body = JSON.stringify(body);
+    return fetch(BASE + path, opt).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if(!r.ok) throw new Error(j.message || j.error || ("HTTP " + r.status));
+        return j;
+      });
+    });
+  }
+
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+
+  /* brand tiles: a letter in the brand colour, no external assets to fail */
+  function tile(p){
+    var letter = p.mark || p.name.charAt(0).toUpperCase();
+    return '<span class="ic" style="color:' + esc(p.color) + ';border-color:' + esc(p.color) + '33;background:' + esc(p.color) + '14">' + letter + "</span>";
+  }
+
+  function row(p, mode){
+    var right;
+    if(mode === "connected"){
+      right = '<button class="b dgr" type="button" data-act="disconnect" data-id="' + esc(p.id) + '">Disconnect</button>';
+    } else if(p.state === "oauth"){
+      right = '<button class="b" type="button" data-act="oauth" data-id="' + esc(p.id) + '">Set up</button>';
+    } else {
+      right = '<button class="add" type="button" title="Connect ' + esc(p.name) + '" aria-label="Connect ' + esc(p.name) + '" data-act="connect" data-id="' + esc(p.id) + '">+</button>';
+    }
+    var sub = mode === "connected"
+      ? '<small>' + esc(p.account || "connected") + '</small>'
+      : '<small>' + esc(p.blurb) + (p.state === "oauth" ? ' · needs OAuth' : '') + '</small>';
+    return '<div class="row">' + tile(p) + '<span class="meta"><b>' + esc(p.name) +
+      (mode === "connected" ? '<span class="badge"><i></i>Connected</span>' : '') + '</b>' + sub + '</span>' + right + '</div>';
+  }
+
+  function fill(id, list, mode, emptyText){
+    var box = $(id);
+    box.innerHTML = list.length ? list.map(function(p){ return row(p, mode); }).join("")
+      : '<div class="empty">' + emptyText + '</div>';
+  }
+
+  function render(){
+    var conn = providers.filter(function(p){ return p.state === "connected"; });
+    $("cCount").textContent = conn.length;
+    fill("connected", conn, "connected", "No apps connected yet — pick one below.");
+    fill("popular", providers.filter(function(p){ return p.group === "popular"; }), "add", "");
+    fill("dev", providers.filter(function(p){ return p.group === "dev"; }), "add", "");
+    fill("comms", providers.filter(function(p){ return p.group === "comms"; }), "add", "");
+  }
+
+  function toast(text){
+    var t = $("toast"); t.textContent = text; t.classList.add("on");
+    clearTimeout(toast.h); toast.h = setTimeout(function(){ t.classList.remove("on"); }, 2600);
+  }
+
+  function openDlg(p){
+    current = p;
+    $("dlgIcon").textContent = p.name.charAt(0).toUpperCase();
+    $("dlgIcon").style.color = p.color;
+    $("dlgTitle").textContent = "Connect " + p.name;
+    $("dlgBlurb").textContent = p.blurb;
+    $("dlgErr").classList.remove("on"); $("dlgOk").classList.remove("on");
+    $("dlgGo").disabled = false; $("dlgGo").textContent = "Connect";
+    $("dlgHelp").textContent = p.state === "oauth"
+      ? "This one is connected through an OAuth app (" + p.scopes + "). That setup needs the provider's developer console, so AURA will not pretend a pasted key works here."
+      : (p.help || "");
+    var fields = p.state === "oauth" ? [] : (p.fields || []);
+    $("dlgFields").innerHTML = fields.map(function(f){
+      return '<label for="f_' + esc(f.key) + '">' + esc(f.label) + '</label>' +
+        '<input id="f_' + esc(f.key) + '" data-key="' + esc(f.key) + '" type="' + (f.type === "password" ? "password" : "text") +
+        '" placeholder="' + esc(f.placeholder || "") + '" autocomplete="off" spellcheck="false">';
+    }).join("");
+    $("dlgGo").style.display = p.state === "oauth" ? "none" : "";
+    $("ov").classList.add("on");
+    var first = $("dlgFields").querySelector("input"); if(first) first.focus();
+  }
+  function closeDlg(){ $("ov").classList.remove("on"); current = null; }
+
+  function connect(){
+    if(!current) return;
+    var fields = {}, ok = true;
+    $("dlgFields").querySelectorAll("input").forEach(function(i){
+      if(!i.value.trim() && i.dataset.key !== "host") ok = false;
+      fields[i.dataset.key] = i.value.trim();
+    });
+    $("dlgErr").classList.remove("on");
+    if(!ok){ $("dlgErr").textContent = "Fill in the field(s) above."; $("dlgErr").classList.add("on"); return; }
+    $("dlgGo").disabled = true; $("dlgGo").textContent = "Checking…";
+    api("/api/integrations/connect", { id: current.id, fields: fields })
+      .then(function(j){
+        var i = providers.findIndex(function(p){ return p.id === current.id; });
+        if(i >= 0) providers[i] = j.provider;
+        render(); closeDlg();
+        toast(j.provider.name + " connected · " + j.provider.account);
+      })
+      .catch(function(e){
+        $("dlgErr").textContent = e.message; $("dlgErr").classList.add("on");
+        $("dlgGo").disabled = false; $("dlgGo").textContent = "Connect";
+      });
+  }
+
+  function disconnect(id){
+    var p = providers.find(function(x){ return x.id === id; });
+    if(!p) return;
+    api("/api/integrations/disconnect", { id: id }).then(function(j){
+      var i = providers.findIndex(function(x){ return x.id === id; });
+      if(i >= 0) providers[i] = j.provider;
+      render(); toast(p.name + " disconnected");
+    }).catch(function(e){ toast(e.message); });
+  }
+
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-act]"); if(!b) return;
+    var p = providers.find(function(x){ return x.id === b.dataset.id; }); if(!p) return;
+    var act = b.dataset.act;
+    if(act === "connect" || act === "oauth") openDlg(p);
+    else if(act === "disconnect") disconnect(p.id);
+  });
+  $("dlgCancel").addEventListener("click", closeDlg);
+  $("dlgGo").addEventListener("click", connect);
+  $("ov").addEventListener("click", function(e){ if(e.target === $("ov")) closeDlg(); });
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeDlg(); });
+  $("dlgFields").addEventListener("keydown", function(e){ if(e.key === "Enter") connect(); });
+
+  api("/api/integrations").then(function(j){
+    providers = j.providers || [];
+    $("boot").style.display = "none";
+    $("shell").style.display = "block";
+    render();
+  }).catch(function(e){
+    $("boot").innerHTML = "Could not reach the AURA service — " + esc(e.message) +
+      ' <button class="b" type="button" id="retry" style="margin-left:8px">Retry</button>';
+    var r = $("retry"); if(r) r.addEventListener("click", function(){ location.reload(); });
+  });
+})();
+</script>
+</body></html>
