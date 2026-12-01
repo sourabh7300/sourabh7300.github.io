@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="c3cd5acde5c5"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="fd78f97d38a1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -697,6 +697,25 @@ if(location.hash === "#zeus") setTimeout(function(){ activate("zeus"); }, 500);
 (function(){
   var BASE = (localStorage.getItem("aura_backend_url") || "https://aura-backend-jomj.onrender.com").replace(/\/+$/, "");
 
+  /* HOW TO SEE A SILENT MODULE
+     One script block that throws leaves the feature it owns dead with no message, which
+     is exactly how "AURA is not speaking" stayed invisible. Every page error is kept on
+     window.__auraBootErrors so the voice sheet and the diagnostics card can name it. */
+  window.__auraBootErrors = window.__auraBootErrors || [];
+  window.addEventListener("error", function(e){
+    try{
+      window.__auraBootErrors.push({ at: Date.now(), msg: String((e && e.message) || "error"),
+        src: String((e && e.filename) || "").split("/").pop(), line: (e && e.lineno) || 0 });
+      if(window.__auraBootErrors.length > 20) window.__auraBootErrors.shift();
+    }catch(err){}
+  });
+  window.addEventListener("unhandledrejection", function(e){
+    try{
+      window.__auraBootErrors.push({ at: Date.now(), msg: "promise: " + String((e && e.reason && (e.reason.message || e.reason)) || "rejected"), src: "", line: 0 });
+      if(window.__auraBootErrors.length > 20) window.__auraBootErrors.shift();
+    }catch(err){}
+  });
+
   /* The reference reveals every answer one character at a time (~35 ms each), so an
      ordinary paragraph still took eight seconds to appear after the engine had already
      answered. By the time the hook returns, the text is whole — show it whole. The
@@ -768,6 +787,227 @@ if(location.hash === "#zeus") setTimeout(function(){ activate("zeus"); }, 500);
       try{ [].forEach.call(document.querySelectorAll("audio,video"), function(m){ try{ m.muted = true; }catch(e){} }); }catch(e){}
     }
   }
+  /* ================= ONE VOICE FOR THE WHOLE APP =================
+     Owner report: "AURA bol hi nahi rahi". Two structural reasons, both fixed here:
+
+       1. there was no global speak(): every module tried
+          `if(typeof speak === "function") speak(text)` and silently skipped,
+       2. every module ran `speechSynthesis.cancel(); speechSynthesis.speak(u);` in the
+          same tick, and Chrome drops an utterance queued that way — so a line could be
+          cancelled and never spoken at all.
+
+     This block owns the voice now: one polite setting, one queue, a re-queue after a
+     cancel, a mute-aware guard, a dedupe (two modules must not say one line twice), and
+     a `window.speak` the rest of the page can call. Everything (chat, quantum brain,
+     vision, reminders, wake word) goes through it. */
+  var VOICE = (function(){
+    var sp = window.speechSynthesis;
+    var nativeSpeak = sp ? sp.speak.bind(sp) : null;
+    var nativeCancel = sp ? sp.cancel.bind(sp) : null;
+    var nativeResume = sp && sp.resume ? sp.resume.bind(sp) : null;
+    var lastCancel = 0, lastSaid = { t: "", at: 0 }, spoken = 0, dropped = 0, lastError = "";
+    var unlocked = false;
+
+    function voices(){ try{ return (sp && sp.getVoices && sp.getVoices()) || []; }catch(e){ return []; } }
+
+    /* polite first: a warm female read, Indian English ahead of US/UK when installed,
+       because AURA answers Hinglish in English words */
+    var ORDER_EN = [/microsoft\s+neerja/i, /google\s+uk\s+english\s+female/i,
+                    /microsoft\s+(heera|zira|aria|jenny|eva|natasha)/i,
+                    /samantha|karen|moira|tessa|fiona|serena|victoria|allison|ava/i,
+                    /english\s+(india|united kingdom)/i, /female/i, /google\s+us\s+english/i];
+    var ORDER_HI = [/microsoft\s+(swara|kalpana|neerja)/i, /google\s+hindi/i, /\bhindi\b/i, /lekha/i];
+
+    function pick(lang){
+      var list = voices(); if(!list.length) return null;
+      var want = lang === "hi" ? ORDER_HI : ORDER_EN;
+      for(var w = 0; w < want.length; w++){
+        for(var i = 0; i < list.length; i++) if(want[w].test(String(list[i].name || ""))) return list[i];
+      }
+      var pref = lang === "hi" ? ["hi-in", "hi"] : ["en-in", "en-gb", "en-us", "en"];
+      for(var p = 0; p < pref.length; p++){
+        for(var j = 0; j < list.length; j++) if(String(list[j].lang || "").toLowerCase().indexOf(pref[p]) === 0) return list[j];
+      }
+      return list[0];
+    }
+
+    function langHint(text, given){
+      var g = String(given || "");
+      if(/^hi/i.test(g) && /[\u0900-\u097F]/.test(text)) return "hi";
+      return /[\u0900-\u097F]/.test(String(text)) ? "hi" : "en";
+    }
+
+    function clean(text){
+      return String(text == null ? "" : text)
+        .replace(/```[\s\S]*?```/g, " code block ")
+        .replace(/`[^`]*`/g, " ")
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/https?:\/\/\S+/g, " link ")
+        .replace(/[*_#>|]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function parts(text, max){
+      var cap = max || 220, words = String(text).split(" "), out = [], cur = "";
+      for(var i = 0; i < words.length; i++){
+        if((cur + " " + words[i]).trim().length > cap && cur){ out.push(cur.trim()); cur = words[i]; }
+        else cur += " " + words[i];
+        if(out.length >= 5) break;
+      }
+      if(cur.trim()) out.push(cur.trim());
+      return out;
+    }
+
+    function say(text, opts){
+      var o = opts || {};
+      if(!sp) { lastError = "no speech synthesis"; return false; }
+      if(auraMuted() && o.force !== true) return false;
+      var said = clean(text);
+      if(!said) return false;
+      var now = Date.now();
+      if(!o.repeat && said.slice(0, 160) === lastSaid.t.slice(0, 160) && now - lastSaid.at < 2500) return false;
+      lastSaid = { t: said, at: now };
+      try{ if(nativeResume) nativeResume(); }catch(e){}
+
+      var lang = langHint(said, o.lang);
+      var v = pick(lang);
+      var list = parts(said, o.max);
+      var queue = list.map(function(part, i){
+        var u = new SpeechSynthesisUtterance(part);
+        u.__auraEngine = true;
+        u.lang = o.lang || (v ? v.lang : (lang === "hi" ? "hi-IN" : "en-IN"));
+        if(v) u.voice = v;
+        u.rate = typeof o.rate === "number" ? o.rate : 0.95;
+        u.pitch = typeof o.pitch === "number" ? o.pitch : 1.06;
+        u.volume = typeof o.volume === "number" ? o.volume : 1;
+        if(i === 0 && typeof o.onstart === "function") u.onstart = o.onstart;
+        if(i === list.length - 1 && typeof o.onend === "function") u.onend = o.onend;
+        u.onerror = function(ev){
+          var err = String((ev && ev.error) || "error");
+          if(err !== "interrupted" && err !== "canceled"){ lastError = err; }
+          if(typeof o.onerror === "function") try{ o.onerror(ev); }catch(e){}
+        };
+        return u;
+      });
+
+      function fire(){
+        try{
+          queue.forEach(function(u){ nativeSpeak(u); });
+          spoken++;
+          /* watchdog: a voice that never starts is a silent failure on Windows Chrome —
+             retry once with whatever the device calls its default */
+          var first = queue[0];
+          var mustStart = Date.now() + 1600;
+          setTimeout(function(){
+            if(sp.speaking) return;
+            if(Date.now() < mustStart) return;
+            dropped++;
+            var alt = new SpeechSynthesisUtterance(list.join(" ").slice(0, 220));
+            alt.__auraEngine = true;
+            alt.lang = "en-IN"; alt.rate = 0.95; alt.pitch = 1.06; alt.volume = typeof o.volume === "number" ? o.volume : 1;
+            var def = voices()[0]; if(def) alt.voice = def;
+            alt.onend = first && first.onend;
+            try{ nativeSpeak(alt); lastError = "retried after a silent start"; }catch(e){ lastError = "retry failed"; }
+          }, 1700);
+        }catch(e){ lastError = String((e && e.message) || e).slice(0, 80); }
+      }
+
+      /* Chrome needs a tick between cancel() and speak(), or the new line is dropped */
+      if(Date.now() - lastCancel < 150) setTimeout(fire, 190);
+      else fire();
+      return true;
+    }
+
+    function stop(){
+      lastCancel = Date.now();
+      try{ if(nativeCancel) nativeCancel(); }catch(e){}
+    }
+
+    /* iOS/Safari and some Chrome builds only allow speech after a gesture: prime it once */
+    function unlock(){
+      if(unlocked || !sp) return;
+      unlocked = true;
+      try{
+        var u = new SpeechSynthesisUtterance(" ");
+        u.__auraEngine = true; u.volume = 0; u.lang = "en-IN"; u.rate = 1.1;
+        nativeSpeak(u);
+      }catch(e){}
+    }
+    try{ ["pointerdown", "keydown", "touchstart"].forEach(function(ev){ window.addEventListener(ev, unlock, { once: true, passive: true }); }); }catch(e){}
+    try{ if(sp && sp.addEventListener) sp.addEventListener("voiceschanged", function(){ pick("en"); }); }catch(e){}
+
+    /* every legacy `cancel(); speak(u)` call site keeps working — but now it lands in
+       the engine, so the utterance gets the polite voice and the cancel-safe queue */
+    if(sp){
+      try{
+        sp.cancel = function(){ lastCancel = Date.now(); return nativeCancel(); };
+        sp.speak = function(u){
+          if(!u) return;
+          if(u.__auraEngine) return nativeSpeak(u);
+          var body = String(u.text || "");
+          if(!body) return;
+          return say(body, {
+            lang: u.lang, rate: u.rate, pitch: u.pitch,
+            volume: typeof u.volume === "number" ? u.volume : 1,
+            onend: u.onend, onstart: u.onstart, onerror: u.onerror
+          });
+        };
+      }catch(e){}
+    }
+
+    return {
+      say: say,
+      stop: stop,
+      pick: pick,
+      voices: voices,
+      unlock: unlock,
+      state: function(){
+        var v = pick("en");
+        return {
+          supported: !!sp, voices: voices().length, chosen: v ? (v.name + " · " + v.lang) : "",
+          speaking: !!(sp && sp.speaking), paused: !!(sp && sp.paused),
+          spoken: spoken, dropped: dropped, lastError: lastError, muted: auraMuted()
+        };
+      }
+    };
+  })();
+  /* the name every other module already looks for */
+  window.AURA_VOICE = VOICE;
+  if(typeof window.speak !== "function") window.speak = function(t, o){ return VOICE.say(t, o); };
+
+  /* ---------- every answer is spoken, whichever module owns addMsg ----------
+     Three modules wrap window.addMsg (vision sync, the wake word, older paths) and the
+     last wrapper wins, so a wrapper was never a reliable place to speak from: the
+     answer appeared on screen and the page stayed silent. The chat log itself is the
+     one thing every reply path writes to, so the voice watches that instead. */
+  (function watchReplies(){
+    function attach(){
+      var box = document.getElementById("msgs");
+      if(!box) return setTimeout(attach, 400);
+      if(box.__auraSpeakWatch) return;
+      box.__auraSpeakWatch = true;
+      try{
+        new MutationObserver(function(records){
+          for(var i = 0; i < records.length; i++){
+            var added = records[i].addedNodes;
+            for(var j = 0; j < added.length; j++){
+              var n = added[j];
+              if(!n || n.nodeType !== 1 || !n.classList || !n.classList.contains("a")) continue;
+              if(n.__auraSaid) continue;
+              n.__auraSaid = true;
+              if(auraMuted()) continue;
+              var body = n.lastElementChild || n;
+              var text = String(body.textContent || "").trim();
+              if(text) VOICE.say(text.slice(0, 420));
+            }
+          }
+        }).observe(box, { childList: true });
+      }catch(e){}
+    }
+    attach();
+  })();
+
   function devName(){
     /* every paired phone was called "Device", so the list was a column of clones.
        A browser + platform name makes it obvious which one is which. */
@@ -8791,52 +9031,10 @@ function makeQR(text) {
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     }catch(e){ if(V.armed) V.timer = setTimeout(wakeListen, 420); }
   }
-  /* ---- one calm, polite voice for every spoken line ----
-     Each module used to build its own utterance with the platform default: a flat,
-     robotic read at rate 1. The wrapper tunes every utterance once (slow, warm, a
-     little soft) and picks a pleasant voice when the device has one, so the reply
-     sounds spoken to a person instead of announced by a machine. */
-  function voicePick(lang){
-    var sp = window.speechSynthesis;
-    var list = [];
-    try{ list = (sp && sp.getVoices && sp.getVoices()) || []; }catch(e){ list = []; }
-    if(!list.length) return null;
-    var want = lang === "hi"
-      ? [/google\s+hindi|\u0939\u093f\u0928\u094d\u0926\u0940/i, /microsoft\s+(swara|kalpana|neerja)/i, /lekha/i, /google\s+uk\s+english\s+female/i]
-      : [/google\s+uk\s+english\s+female/i, /samantha|karen|moira|tessa|fiona|serena/i,
-         /microsoft\s+(zira|aria|jenny|eva|heera)/i, /google\s+us\s+english/i, /female/i];
-    for(var w = 0; w < want.length; w++){
-      for(var i = 0; i < list.length; i++){
-        if(want[w].test(String(list[i].name || ""))) return list[i];
-      }
-    }
-    var pref = lang === "hi" ? ["hi-IN", "hi", "en-IN"] : ["en-IN", "en-GB", "en-US", "en"];
-    for(var p = 0; p < pref.length; p++){
-      for(var j = 0; j < list.length; j++){
-        if(String(list[j].lang || "").toLowerCase().indexOf(pref[p].toLowerCase()) === 0) return list[j];
-      }
-    }
-    return list[0];
-  }
-  (function tuneVoice(){
-    var sp = window.speechSynthesis;
-    if(!sp || sp.__auraTuned) return;
-    sp.__auraTuned = true;
-    var orig = sp.speak.bind(sp);
-    sp.speak = function(u){
-      try{
-        if(u && !u.__auraTuned){
-          u.__auraTuned = true;
-          var lang = /^hi/i.test(String(u.lang || "")) ? "hi" : "en";
-          var v = voicePick(lang);
-          if(v){ u.voice = v; if(!u.lang) u.lang = v.lang; }
-          u.rate = 0.93; u.pitch = 1.07; u.volume = 0.92;
-        }
-      }catch(e){}
-      return orig(u);
-    };
-    try{ if(sp.addEventListener) sp.addEventListener("voiceschanged", function(){ voicePick("en"); }); }catch(e){}
-  })();
+  /* the voice itself lives in the ONE VOICE block near the top of this file: it owns
+     voicePick, the polite rate/pitch and the cancel-safe queue, so this module keeps
+     only its wake-word logic and asks the engine to speak. Its old private voicePick
+     was a second, competing chooser — a polite voice chosen twice is still a coin flip. */
 
   function beep(freq, dur){
     try{
@@ -9132,23 +9330,6 @@ function makeQR(text) {
     /* a command usually ends here; the chat path returns to the ear when it speaks */
     setTimeout(function(){ V.awake = false; if(V.armed && !speechSynthesis.speaking) V.timer = setTimeout(wakeListen, 700); else idle(); }, 1200);
   }
-  /* AURA answers the question out loud */
-  (function wrapAdd(){
-    if(typeof window.addMsg !== "function" || window.addMsg.__auraVoice) return setTimeout(wrapAdd, 500);
-    var orig = window.addMsg;
-    window.addMsg = function(role, text, noSave){
-      var d = orig.apply(this, arguments);
-      /* V.expect is the wake-word path; __auraWantVoiceReply is the mic/dictation path */
-      try{
-        if(String(role) === "a" && (V.expect || window.__auraWantVoiceReply)){
-          V.expect = false; window.__auraWantVoiceReply = false;
-          say(String(text || ""));
-        }
-      }catch(e){}
-      return d;
-    };
-    window.addMsg.__auraVoice = true;
-  })();
 
   function label(){
     var b = document.querySelector('#tools button[data-x="live"]');
