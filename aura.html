@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="08bdc7c816d4"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="d86b1818de8c"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -80,114 +80,115 @@ body.cine .app,body.cine .ov{pointer-events:none}
 #gate div.gt{position:relative}#gate b{display:block;font:500 clamp(40px,7vw,76px) var(--fs);color:#fff;text-shadow:0 0 40px rgba(63,210,255,.6)}#gate small{display:block;margin-top:14px;font-size:13px;letter-spacing:.3em;color:#6f93a6;animation:pu 2s infinite}#gate em{display:block;margin-top:26px;font:12px var(--fn);color:#4a5d68;font-style:normal}
 @media(max-width:900px){.top{grid-template-columns:auto 1fr;padding:14px 16px}.tabs{grid-column:1/-1;order:3;overflow-x:auto}.topr .clk,.topr .ib kbd{display:none}.panel{padding:0 14px 14px}.forge{grid-template-columns:1fr;overflow:auto}.big4{grid-template-columns:1fr 1fr}.grid2,.grid3{grid-template-columns:1fr}.wel h2{font-size:32px}.permenu{width:260px}.plusmenu{width:280px}}
 
-#holo{position:fixed;left:50%;top:43%;width:min(64vh,70vw);height:min(64vh,70vw);transform:translate(-50%,-50%);z-index:44;opacity:0;pointer-events:none;transition:opacity .9s,transform 1.5s cubic-bezier(.6,0,.2,1),filter 1.2s}#holo.on{opacity:1}#holo.out{transform:translate(-50%,-50%) scale(1.9);opacity:0;filter:blur(12px)}
-#hud{position:fixed;inset:0;z-index:46;pointer-events:none;font:11.5px/1.75 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.16em;color:#6fe0ff;opacity:0;transition:opacity .9s;text-transform:uppercase}#hud.on{opacity:1}#hud b{color:#fff;font-weight:500}
-#hud .c{position:absolute;padding:30px 36px}.tl{left:0;top:0}.tr{right:0;top:0;text-align:right}.bl{left:0;bottom:0}.br{right:0;bottom:0;text-align:right}
-#hud .c::before{content:"";position:absolute;width:26px;height:26px;border:2px solid #3fd2ff;opacity:.9}.tl::before{left:18px;top:18px;border-right:0;border-bottom:0}.tr::before{right:18px;top:18px;border-left:0;border-bottom:0}.bl::before{left:18px;bottom:18px;border-right:0;border-top:0}.br::before{right:18px;bottom:18px;border-left:0;border-top:0}
-#hud .bar{width:230px;height:3px;background:rgba(63,210,255,.18);margin:8px 0 4px;overflow:hidden}#hud .bar i{display:block;height:100%;width:0;background:#3fd2ff;box-shadow:0 0 12px #3fd2ff}
-#btl div{opacity:.85;animation:bti .5s both}@keyframes bti{from{opacity:0;transform:translateX(-8px)}}
-.scanl{position:fixed;inset:0;z-index:43;pointer-events:none;opacity:0;background:repeating-linear-gradient(transparent 0 2px,rgba(63,210,255,.05) 2px 3px);transition:opacity .9s}.scanl.on{opacity:1}
-#wm.intro{align-content:end;padding-bottom:15vh}#wm.intro .wmx{top:auto;bottom:8vh}
-@media(max-width:700px){#hud{font-size:9.5px}#hud .c{padding:20px}#hud .bar{width:150px}}
 
-#intro{position:fixed;inset:0;z-index:70;background:#030308;overflow:hidden;font-family:var(--fn);color:#eae6ff;display:none}#intro.on{display:block}#intro.fade{opacity:0;transition:opacity 1.1s}
-.ig-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(140,120,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(140,120,255,.09) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at 50% 50%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 50%,#000 20%,transparent 75%);opacity:0;transition:opacity 1.2s}
-.ig-beam{position:absolute;left:50%;top:-8%;width:70vw;height:110%;transform:translateX(-50%);background:linear-gradient(180deg,rgba(170,150,255,.36),rgba(120,100,255,.1) 55%,transparent);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);filter:blur(22px);opacity:0;transition:opacity 1.2s}
-.ig-dome{position:absolute;left:50%;bottom:-6%;width:120vmax;height:60vmax;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(150,110,255,.8),rgba(70,110,255,.34) 46%,transparent 72%);filter:blur(20px);opacity:0;transition:opacity 1.4s}
-#igc{position:absolute;inset:0;width:100%;height:100%}.sc{position:absolute;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none}
-.i4{width:1em;height:1em;fill:currentColor;display:block;overflow:visible}[data-star]{display:inline-block;line-height:0}
-.g2{background:linear-gradient(145deg,rgba(150,120,255,.3),rgba(60,90,255,.12));border:1px solid rgba(190,175,255,.5);box-shadow:0 0 60px rgba(110,90,255,.38),inset 0 0 34px rgba(150,130,255,.2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:22px}
-#s1{place-content:center;justify-items:center}.wmk{display:flex;align-items:center;gap:.26em;font-size:clamp(60px,10vw,132px)}.wmk [data-star]{font-size:.6em;color:#fff;filter:drop-shadow(0 0 22px #9a86ff) drop-shadow(0 0 50px #6a5cff)}
-.wmw{font:600 1em/1 var(--fs);letter-spacing:.07em;background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) -200% 0/220% 100% no-repeat,linear-gradient(180deg,#fff 5%,#cdbfff 55%,#8e9bff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 28px rgba(130,110,255,.75));clip-path:inset(0 100% 0 0)}
-.wsub{margin-top:1.2em;font:500 clamp(11px,1.3vw,15px) var(--fn);letter-spacing:.5em;color:#b9b0ff;opacity:0;padding-left:.5em;text-align:center}
-.hd2{position:absolute;top:7vh;left:0;right:0;text-align:center}.hd2 small{display:inline-flex;gap:12px;align-items:center;font:600 12px var(--fn);letter-spacing:.45em;color:#bdb2ff}.hd2 small .sm{font-size:14px;color:#fff}.hd2 b{display:block;margin-top:12px;font:500 clamp(28px,4vw,52px)/1.12 var(--fs);background:linear-gradient(180deg,#fff,#c9bdff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 26px rgba(130,110,255,.6))}
-.win{position:absolute;left:50%;top:32vh;width:min(940px,86vw);height:min(54vh,520px);transform:translateX(-50%);transform-origin:50% 100%;overflow:hidden;will-change:transform;opacity:0}
-.wtop{display:flex;align-items:center;gap:16px;padding:16px 22px;border-bottom:1px solid rgba(190,175,255,.25)}.wtop .wl{display:flex;align-items:center;gap:8px;font:600 18px var(--fs)}.wtop .wl .sm{font-size:15px;color:#fff;filter:drop-shadow(0 0 8px #9a86ff)}.wn{display:flex;gap:6px;margin:0 auto;padding:4px;border-radius:99px;background:rgba(255,255,255,.08)}.wn u{text-decoration:none;padding:6px 14px;border-radius:99px;font-size:12.5px;color:#cfc6ff}.wn u.on{background:rgba(255,255,255,.18);color:#fff}.wsr{padding:7px 16px;border-radius:10px;border:1px solid rgba(190,175,255,.35);font-size:12.5px;color:#cfc6ff}
-.wbody{display:grid;place-content:center;justify-items:center;gap:18px;height:calc(100% - 62px);padding:0 6%}.wbody h3{font:500 clamp(24px,3.4vw,42px) var(--fs);display:flex;align-items:center;gap:12px}.wbody h3 em{font-style:normal;color:#a9a4d4}.wbody h3 .sm{font-size:.8em;color:#cfe8ff;filter:drop-shadow(0 0 10px #7ad)}
-.wcard{width:100%;max-width:620px;padding:16px 18px;border-radius:18px;background:rgba(10,10,30,.55);border:1px solid rgba(190,175,255,.3);display:flex;justify-content:space-between;align-items:center;color:#9a95c8;font-size:15px}.wsend{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#6fe0ff,#8a6bff);color:#04101c;display:grid;place-items:center;font-style:normal;font-weight:700}.wchips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.wchips u{text-decoration:none;padding:8px 16px;border-radius:12px;border:1px solid rgba(190,175,255,.35);font-size:13px;color:#d7d0ff}
-.orbit{--sz:min(700px,92vmin);position:relative;width:var(--sz);aspect-ratio:1}.ring{position:absolute;margin:auto;inset:0;border-radius:50%;background:conic-gradient(rgba(255,255,255,.95),rgba(170,150,255,.1) 38%,rgba(255,255,255,.8) 62%,rgba(170,150,255,.08));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));filter:drop-shadow(0 0 12px rgba(170,150,255,.7))}.ring.r1{width:62%;height:62%;animation:rotI 18s linear infinite}.ring.r2{width:100%;height:100%;animation:rotI 28s linear infinite reverse}@keyframes rotI{to{transform:rotate(360deg)}}
-.core{position:absolute;inset:0;margin:auto;width:34%;height:34%;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at 35% 28%,rgba(225,210,255,.8),rgba(130,100,255,.6) 55%,rgba(60,50,210,.55));box-shadow:0 0 90px rgba(150,120,255,.85),inset 0 0 40px rgba(255,255,255,.35);animation:cpI 3s ease-in-out infinite}.core b{font:600 clamp(26px,4.6vw,52px)/1 var(--fs);color:#fff;text-shadow:0 0 24px rgba(255,255,255,.6)}.core small{font:500 12px var(--fn);letter-spacing:.3em;color:#e9e1ff;margin-top:8px;text-transform:uppercase}@keyframes cpI{50%{transform:scale(1.05)}}
-.orb{position:absolute;inset:0;animation:rotI var(--d) linear infinite}.orb.rv{animation-direction:reverse}.bb{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--a)) translateX(var(--R)) rotate(calc(var(--a)*-1))}.bi{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,rgba(210,190,255,.75),rgba(110,80,255,.55));border:1px solid rgba(220,205,255,.7);box-shadow:0 0 30px rgba(150,120,255,.8),inset 0 0 16px rgba(255,255,255,.3);animation:rotI var(--d) linear infinite reverse}.orb.rv .bi{animation-direction:normal}.bi svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.bi span{position:absolute;top:68px;font:500 12px var(--fn);color:#d7ceff;white-space:nowrap;letter-spacing:.06em}
-.chat{width:min(760px,88vw);display:grid;gap:22px}.urow{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}.av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#d6c9ff,#7a5cff);box-shadow:0 0 26px rgba(150,120,255,.7);border:1px solid rgba(220,205,255,.7)}.av svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round}.uname{font:500 15px var(--fn);color:#e4defe;margin-bottom:8px}.ubar{padding:14px 18px;min-height:54px;border-radius:14px;font-size:17px;color:#fff}.caret{display:inline-block;width:2px;height:1.05em;background:#bfe7ff;margin-left:2px;vertical-align:-.15em;animation:pu 1s steps(2) infinite}
-.arow{justify-self:end;display:grid;justify-items:end;gap:10px;width:min(580px,100%);opacity:0}.alabel{font:500 14px var(--fn);color:#e4defe;display:flex;gap:10px;align-items:center}.abub{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff,#9a86ff);box-shadow:0 0 30px rgba(170,150,255,.9);color:#1c1450;font-size:22px}.apan{padding:18px 22px;text-align:left;width:100%;font-size:15.5px;line-height:1.75;color:#efeaff;min-height:132px}
-.carw{perspective:1500px;width:100%;height:100%;display:grid;place-items:center}.car{position:relative;width:min(240px,34vw);height:min(310px,44vh);transform-style:preserve-3d}.cc{position:absolute;inset:0;padding:22px;display:grid;align-content:start;gap:14px;backface-visibility:hidden;opacity:0}.cc .ci{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,rgba(220,205,255,.8),rgba(110,80,255,.6));box-shadow:0 0 24px rgba(150,120,255,.8)}.cc .ci svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cc b{font:500 24px var(--fs)}.cc i.l{display:block;height:8px;border-radius:6px;background:rgba(255,255,255,.18)}.cc i.l.s{width:60%}.cc .bt{display:flex;gap:8px;margin-top:6px}.cc .bt u{flex:1;height:26px;border-radius:8px;background:rgba(255,255,255,.14)}
-.rays{position:absolute;left:50%;top:50%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;background:conic-gradient(from 0deg,transparent 0 6%,rgba(190,175,255,.28) 8%,transparent 10% 22%,rgba(150,225,255,.24) 24%,transparent 26% 40%,rgba(190,175,255,.28) 42%,transparent 44% 60%,rgba(150,225,255,.24) 62%,transparent 64% 80%,rgba(190,175,255,.28) 82%,transparent 84%);opacity:0;-webkit-mask:radial-gradient(circle,#000 4%,transparent 52%);mask:radial-gradient(circle,#000 4%,transparent 52%)}
-.huge{position:absolute;font-size:min(40vmin,340px);color:#fff;filter:drop-shadow(0 0 40px #fff) drop-shadow(0 0 120px #8a7bff);opacity:0}.fin{position:absolute;display:grid;justify-items:center;gap:16px;opacity:0}.fin .med{font-size:clamp(40px,6vw,76px);color:#fff;filter:drop-shadow(0 0 22px #9a86ff)}.fin b{font:600 clamp(54px,9vw,120px)/1 var(--fs);letter-spacing:.08em;background:linear-gradient(180deg,#fff,#b9b4ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 30px rgba(130,110,255,.7))}.fin small{font:500 clamp(11px,1.2vw,14px) var(--fn);letter-spacing:.3em;color:#bdb2ff;text-transform:uppercase;text-align:center}
-#introSkip{position:absolute;right:28px;bottom:24px;z-index:5;padding:9px 16px;border-radius:99px;border:1px solid rgba(190,175,255,.4);color:#cfc6ff;font-size:12.5px;background:rgba(10,10,30,.5);backdrop-filter:blur(8px);transition:.2s}#introSkip:hover{color:#fff;border-color:#fff}#igHint{position:absolute;left:28px;bottom:28px;z-index:5;font-size:12.5px;color:#8f86d8;letter-spacing:.06em;animation:pu 2s infinite;pointer-events:none}
-@media(max-width:760px){.hd2 b{font-size:26px}.win{top:34vh;height:44vh}.wn{display:none}.ubar{font-size:15px}.apan{font-size:14px}}
+
+#core3d{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}body.actcore #core3d{z-index:48}
+.coreslot{width:100%;flex:none;height:clamp(150px,33vh,350px);pointer-events:none}.chatw.has .coreslot{display:none}.m.a{text-shadow:0 1px 14px rgba(0,0,0,.85)}
+#act{position:fixed;inset:0;z-index:56;pointer-events:none;opacity:0;transition:opacity .5s;font-family:var(--fn)}#act.on{opacity:1}
+#act .a-top{position:absolute;top:7vh;left:0;right:0;text-align:center}#act small{display:block;font:500 12px var(--fn);letter-spacing:.5em;color:var(--ac);padding-left:.5em}#act .a-top b{display:block;margin-top:10px;font:500 clamp(18px,2.2vw,28px) var(--fs);color:#fff;letter-spacing:.08em}
+#act .a-l,#act .a-r{position:absolute;top:50%;transform:translateY(-50%);font:12px/2.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;color:#b7c5cc;text-transform:uppercase;max-width:30vw}#act .a-l{left:4.5vw}#act .a-r{right:4.5vw;text-align:right}
+#act .a-l div,#act .a-r div{opacity:0;animation:ain .5s forwards}@keyframes ain{from{opacity:0;transform:translateX(-10px)}to{opacity:.9;transform:none}}#act .a-l div::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ac);margin-right:10px;box-shadow:0 0 10px var(--ac)}
+#act .a-c{position:absolute;left:0;right:0;bottom:8vh;text-align:center}#act .a-t{font:600 clamp(60px,10vw,128px)/1 var(--fs);letter-spacing:.1em;padding-left:.1em;color:#fff;text-shadow:0 0 40px var(--glow),0 0 100px var(--glow);opacity:0;transform:scale(1.15);filter:blur(14px);transition:.9s cubic-bezier(.2,.8,.2,1)}#act.title .a-t{opacity:1;transform:none;filter:none}
+#act .a-s{margin-top:14px;font:500 clamp(11px,1.3vw,15px) var(--fn);letter-spacing:.46em;color:var(--hot);opacity:0;transition:opacity .8s .3s;padding-left:.46em}#act.title .a-s{opacity:.9}
+#act .a-k{margin-top:18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;opacity:0;transition:opacity .8s .5s}#act.title .a-k{opacity:1}#act .a-k span{padding:8px 16px;border-radius:99px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);backdrop-filter:blur(8px);font-size:13px;color:#e6e8ea}
+@media(max-width:760px){#act .a-l,#act .a-r{display:none}}
+
+.page{flex:1;min-height:0;display:flex;flex-direction:column;gap:18px;max-width:1180px;width:100%;margin:0 auto;overflow:auto;padding:4px 4px 22px}.page::-webkit-scrollbar{width:0}
+.ph2{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}.ph2 h1{font:500 clamp(30px,3.4vw,42px)/1.1 var(--fs);letter-spacing:-.01em}.ph2 p{color:var(--dim);font-size:14px;margin-top:6px}.acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.srchbox{display:flex;align-items:center;gap:8px;padding:0 14px;height:38px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);min-width:230px;color:var(--dim)}.srchbox svg{width:16px;height:16px;flex:none}.srchbox input{background:none;border:0;outline:none;padding:0;font-size:14px;color:var(--tx);width:100%}.srchbox:focus-within{border-color:var(--ac)}
+.acts select{width:auto;padding:8px 12px;font-size:13.5px;height:38px}.acts .b{height:38px}
+.pill{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:13px;color:#cfcdcb}.dot{width:8px;height:8px;border-radius:50%;background:var(--ac);box-shadow:0 0 10px var(--ac);display:inline-block}.dot.g{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.chfil{display:flex;gap:8px}.chfil button{padding:8px 16px;border-radius:99px;border:1px solid var(--line);font-size:13px;color:var(--dim);transition:.2s}.chfil button:hover{color:#fff}.chfil button.on{background:var(--ac);color:var(--ink);border-color:transparent;font-weight:600}
+.chgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.chc{position:relative;padding:18px 18px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);cursor:pointer;transition:.25s;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-height:150px}.chc::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 100% 0,var(--hl),transparent 62%);opacity:0;transition:.3s}.chc:hover{transform:translateY(-3px);border-color:var(--ac);box-shadow:0 20px 50px rgba(0,0,0,.5)}.chc:hover::before{opacity:1}.chc>*{position:relative}
+.cct{display:flex;align-items:center;gap:10px}.cgl{width:22px;height:22px;color:var(--ac);flex:none;filter:drop-shadow(0 0 8px var(--glow))}.cgl svg{width:100%;height:100%;display:block}.cct b{flex:1;font:500 19px/1.2 var(--fs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cdel{width:26px;height:26px;border-radius:8px;color:var(--dim);opacity:0;transition:.2s;font-size:12px}.chc:hover .cdel{opacity:1}.cdel:hover{background:rgba(255,80,80,.18);color:#ff8a8a}
+.chc p{color:#a9a6a3;font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;flex:1}.ccm{display:flex;justify-content:space-between;color:var(--dim);font-size:12.5px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
+.empty{grid-column:1/-1;display:grid;justify-items:center;gap:12px;padding:70px 20px;text-align:center;border:1px dashed var(--line);border-radius:22px;background:rgba(255,255,255,.02)}.empty .eg{width:46px;height:46px;color:var(--ac);filter:drop-shadow(0 0 16px var(--glow))}.empty .eg svg{width:100%;height:100%}.empty b{font:500 24px var(--fs)}.empty p{color:var(--dim);max-width:34ch}
+.tplrow{display:flex;gap:8px;flex-wrap:wrap}.tplrow button{padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:13px;color:#cfcdcb;transition:.2s}.tplrow button:hover{border-color:var(--ac);color:#fff;transform:translateY(-2px)}
+.forge2{flex:1;min-height:420px;display:grid;grid-template-columns:1.1fr .9fr;gap:14px}.forge2 .ed,.forge2 .out{border-radius:20px;background:var(--card);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;min-height:0;backdrop-filter:blur(18px)}
+.edh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.03);flex-wrap:wrap}.ftab{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:10px;background:rgba(255,255,255,.06);font-size:13px}.edb{display:flex;gap:6px;flex-wrap:wrap}.edb .b{padding:7px 12px;font-size:12.5px}
+.forge2 .gt{flex:1;min-height:0;display:flex}.forge2 .out iframe{flex:1;min-height:140px}.cons{border-top:1px solid var(--line);background:rgba(0,0,0,.35)}.consh{padding:8px 14px;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);border-bottom:1px solid rgba(255,255,255,.06)}.forge2 .con{height:110px;border:0}
+.edf{display:flex;gap:18px;padding:7px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--dim);background:rgba(0,0,0,.25)}.edf span:first-child{color:var(--ac)}
+.card2{padding:20px 22px;border-radius:22px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(18px);box-shadow:0 24px 60px rgba(0,0,0,.4)}.card2 h4{font:600 12px var(--fn);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:14px}.g21{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}.g2c{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.big4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.big4 .bk{position:relative;padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line);overflow:hidden}.big4 .bk::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,var(--hl),transparent 70%)}.bki{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--hl);color:var(--ac);margin-bottom:12px;position:relative}.bki svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.big4 .bk span{display:block;font-size:11.5px;letter-spacing:.1em;color:var(--dim)}.big4 .bk b{display:block;font:500 28px var(--fs);margin-top:4px;position:relative}
+.card2 .spk{width:100%;height:150px;display:block;border-radius:12px;background:rgba(0,0,0,.3)}.legend{display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px;color:var(--dim)}.legend b{color:var(--ac);font-weight:500}
+.cs{display:grid;grid-template-columns:90px 1fr 48px;gap:12px;align-items:center;padding:9px 0;font-size:13px;color:#cfcdcb;border-bottom:1px solid rgba(255,255,255,.06)}.cs:last-child{border:0}.cs .m{height:6px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.cs .m i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .25s}.cs output{font:12px ui-monospace,Menlo,monospace;color:var(--ac);text-align:right}
+.about{color:#a9a6a3;line-height:1.7;font-size:14.5px}.about b{color:#fff;font-family:var(--fs);font-weight:500}.card2 .log{height:210px}.mchip{display:inline-block;margin:0 6px 6px 0;padding:6px 12px;border-radius:99px;background:var(--hl);color:#fff;font:12.5px var(--fn)}.mchip em{font-style:normal;color:var(--ac)}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:34px;margin-bottom:18px}.flow .agent{position:relative;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border-radius:18px;background:rgba(255,255,255,.03);border:1px solid var(--line);transition:.3s}.flow .agent:not(:last-child)::after{content:"";position:absolute;left:100%;top:50%;width:34px;height:2px;background:linear-gradient(90deg,var(--line),var(--ac));opacity:.6}.flow .agent.go{border-color:var(--ac);box-shadow:0 0 30px var(--hl);transform:translateY(-3px)}.flow .agent.ok{border-color:var(--ok)}
+.av2{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font:600 16px var(--fs);background:var(--hl);color:var(--ac);border:1px solid var(--line)}.agent .st{font-style:normal;font-size:12px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--dim)}.agent.go .st{background:var(--ac);color:var(--ink)}.agent.ok .st{background:var(--ok);color:#04140a}.flow .agent i{display:none}
+.cmdrow{display:flex;gap:10px}.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.lbl{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 6px}.lbl:first-of-type{margin-top:0}
+.ppl{display:grid;gap:10px}.pp{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}.pp i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 16px var(--fs);font-style:normal;background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--ink)}.pp div{flex:1}.pp b{font-weight:500;display:block}.pp small{color:var(--dim)}.tag{padding:4px 12px;border-radius:99px;background:var(--hl);color:var(--ac);font-size:12px}.tag.t2{background:rgba(255,255,255,.08);color:var(--dim)}
+.acc{display:flex;gap:14px;align-items:center;margin-bottom:6px}.av3{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:600 20px var(--fs);background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--ink);flex:none}.acc b{font-weight:500;display:block}.acc small{color:var(--dim)}.muted{color:var(--dim);font-size:13.5px;line-height:1.6;margin-bottom:14px}
+.persc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.persc div{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}.persc b{display:block;font:500 18px var(--fs)}.persc small{color:var(--dim)}
+.card2 .row{padding:12px 0}.card2 .row:last-of-type{border-bottom:0}.card2 input[type=text]{margin:0}
+@media(max-width:900px){.forge2,.g21,.g2c,.flow{grid-template-columns:1fr}.big4{grid-template-columns:1fr 1fr}.flow .agent:not(:last-child)::after{display:none}.forge2{min-height:0}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
-@keyframes corePulse{0%{transform:scale(.86);opacity:.35}100%{transform:scale(1.15);opacity:.75}}
 </style></head><body data-mode="aura">
 <canvas id="bg"></canvas><div class="grain"></div>
 <div class="app" id="app" data-mode="aura">
 <header class="top"><div class="brandl"><span class="mk" data-g></span><div><b class="bn" id="bn">AURA</b><small id="bs">Holographic AI assistant</small></div></div>
 <nav class="tabs" id="tabs"><button class="on" data-p="chat" data-t="t_chat">Chat</button><button data-p="chats" data-t="t_chats">Chats</button><button data-p="code" data-t="t_code">Code</button><button data-p="sys" data-t="t_sys">System</button><button data-p="admin" data-t="t_admin">Admin</button><button data-p="set" data-t="t_set">Settings</button></nav>
-<div class="topr"><span class="clk" id="clk">--:--</span><button class="ib" id="srch"><span data-t="search">Search</span><kbd>Ctrl K</kbd></button><button class="ib" id="acct"><span id="acn">Guest</span></button></div></header>
+<div class="topr"><span class="clk" id="clk">--:--</span><button class="ib" id="srch"><span data-t="search">Search</span><kbd>Ctrl K</kbd></button><button class="ib" id="acct"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span id="acn">Guest</span></button></div></header>
 <main class="stage" id="stage">
-<section class="panel on" id="p-chat"><div class="chatw" id="chatw">
-<div class="msgs" id="msgs"><div class="wel" id="wel">
-  <div id="coreStageWrap" style="position:relative;width:clamp(220px,28vw,320px);height:clamp(220px,28vw,320px);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;">
-    <canvas id="coreCanvas" width="640" height="640" style="width:100%;height:100%;display:block;filter:drop-shadow(0 0 28px var(--glow)) drop-shadow(0 0 10px var(--ac));"></canvas>
-    <div style="position:absolute;inset:15%;border-radius:50%;background:radial-gradient(circle,var(--glow) 0%,transparent 70%);opacity:.5;filter:blur(20px);pointer-events:none;animation:corePulse 3.5s ease-in-out infinite alternate;"></div>
-    <div style="position:absolute;bottom:0px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:99px;background:rgba(8,12,20,.85);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);box-shadow:0 4px 16px rgba(0,0,0,.4);font:600 10px/1 'Inter',system-ui,sans-serif;letter-spacing:.18em;color:var(--hot);text-transform:uppercase;white-space:nowrap;user-select:none;">
-      <span id="coreStatusDot" style="width:6px;height:6px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac);animation:pu 1.4s infinite;flex:none;"></span>
-      <span id="coreStatusText">3D NEURAL CORE ACTIVE</span>
-    </div>
-  </div>
-  <h2><span class="gl" data-g></span><span id="gtx">Good evening,</span> <i id="uname">Sourabh</i></h2>
-  <p data-t="wel_p">AURA is online and listening.</p>
-</div></div>
+<section class="panel on" id="p-chat"><div class="chatw" id="chatw"><div class="coreslot" id="coreslot"></div>
+<div class="msgs" id="msgs"><div class="wel" id="wel"><h2><span class="gl" data-g></span><span id="gtx">Good evening,</span> <i id="uname">Sourabh</i></h2><p data-t="wel_p">AURA is online and listening.</p></div></div>
 <div class="think" id="think" data-t="think">AURA is thinking…</div>
 <div class="dockw"><div class="card" id="card"><input id="inp" placeholder="How can AURA help you today?" autocomplete="off">
-<div class="crow"><div class="persel"><button class="plus" id="plusbtn" aria-label="Tools">+</button><div class="menu plusmenu" id="plusmenu"><div id="tools"><button data-x="set">Settings</button><button data-x="cam">Camera</button><button data-x="tools">Tools</button><button data-x="docs">Docs</button><button data-x="wake" class="tg2">Wake: off</button><button data-x="deep" class="tg2">Deep</button><button data-x="agent" class="tg2">Agent</button><button data-x="live" class="tg2">Live</button><button data-x="remind">⏰ Remind</button><button data-x="robot" class="tg2">Robot voice</button></div></div></div><span class="sp"></span>
+<div class="crow"><div class="persel"><button class="plus" id="plusbtn" aria-label="Tools">+</button><div class="menu plusmenu" id="plusmenu"><div id="tools"><button data-x="set"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.4M12 18.8v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg> Settings</button><button data-x="cam"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 8h3l2-2h8l2 2h3v11H3z"/><circle cx="12" cy="13" r="3.2"/></svg> Camera</button><button data-x="tools"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg> Tools</button><button data-x="docs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/></svg> Docs</button><button data-x="wake" class="tg2">Wake: off</button><button data-x="deep" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3 3 8l9 5 9-5z"/><path d="M3 13l9 5 9-5"/></svg> Deep</button><button data-x="agent" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg> Agent</button><button data-x="live" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Live</button><button data-x="remind"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg> Remind</button><button data-x="robot" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg> Robot voice</button></div></div></div><span class="sp"></span>
 <div class="persel"><button class="perbtn" id="perbtn"><span id="peri" style="display:flex"></span><span id="pern">AURA</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="menu permenu" id="permenu"><button data-m="aura"><span class="ca" id="pma"></span><span><b>AURA</b><small>Holographic · calm and precise</small></span></button><button data-m="zeus"><span class="cz" id="pmz"></span><span><b>ZEUS</b><small>Thunder · bold and decisive</small></span></button></div></div>
 <button class="mic" id="mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <button class="send" id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>
 <div class="chips" id="qp"></div><div class="hint" data-t="hint"></div></div></div></section>
-<section class="panel" id="p-chats"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_chats">CHATS</h3><button class="b pr" id="newchat">+ New chat</button></div><div class="sc lst" id="chlist"></div></div></section>
-<section class="panel" id="p-code"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="forge">CODE FORGE</h3><div class="bar" style="border:0;padding:0"><select id="lang"></select><select id="tpl"><option value="">templates…</option></select><button class="b pr" id="build">Build</button></div></div>
-<div class="forge"><div class="ed"><div class="bar"><button class="b" id="explain">Explain</button><button class="b" id="convert">Convert</button><button class="b pr" id="run">▶ Run</button><button class="b" id="fix">Fix</button><button class="b" id="save">⤓ Save</button></div><div class="gt"><pre id="ln">1</pre><textarea id="code" spellcheck="false">console.log("Hello from the forge ");</textarea></div></div>
-<div class="out" id="out"><div class="bar"><b style="font:700 12px var(--f2);letter-spacing:.2em">OUTPUT</b><button class="b" id="phone">Phone</button><button class="b" id="clr">Clear</button></div><iframe id="frm" sandbox="allow-scripts" title="output"></iframe><div class="con" id="con">// console output appears here</div></div></div></div></section>
-<section class="panel" id="p-sys"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_sys">SYSTEM</h3></div><div class="sc"><div class="big4" id="big4"></div><canvas class="spk" id="bigspk" style="height:90px;margin:16px 0" width="900" height="90"></canvas><div class="grid2"><div><h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 8px">SYSTEM LOG</h4><div class="log" id="slog"></div></div><div><h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 8px">MEMORY</h4><div class="log" id="mem"></div><button class="b" id="forget" style="margin-top:10px">Forget everything</button></div></div>
-<p style="color:var(--dim);margin-top:18px;line-height:1.6"><b style="color:var(--tx)">AURA</b> — Adaptive Universal Reasoning Assistant. A voice + code AI assistant by Sourabh Singh. Interface design prototype with two full modes: AURA and ZEUS.</p></div></div></section>
-<section class="panel" id="p-admin"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_admin">ADMIN</h3><span style="font:12px var(--f2);letter-spacing:.2em;color:var(--dim)">staff access · demo data</span></div><div class="sc">
-<h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:0 0 10px">KRATOS SQUAD</h4><div class="grid2" id="squad"></div>
-<div style="display:flex;gap:8px;margin:14px 0"><input type="text" id="kcmd" placeholder="Command the squad: e.g. add dark mode to the forge"><button class="b pr" id="ksend">▸ Send</button></div><div class="log" id="klog" style="height:130px"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><button class="b pr" id="ap1">▶ Start autopilot</button><button class="b" id="ap2">⏸ Pause</button><button class="b" id="ap3">Run a cycle now</button></div>
-<h4 style="font:700 11px var(--f2);letter-spacing:.28em;color:var(--ac);margin:20px 0 10px">MISSION CONTROL</h4><div class="grid3"><div><label style="font-size:13px;color:var(--dim)">Engine label</label><input type="text" id="mc1" value="auto"></div><div><label style="font-size:13px;color:var(--dim)">Brand line</label><input type="text" id="mc2" value=""></div><div><label style="font-size:13px;color:var(--dim)">Announcement</label><input type="text" id="mc3" value=""></div></div><button class="b pr" id="mcs" style="margin-top:12px">Save to database</button>
+<section class="panel" id="p-chats"><div class="page">
+<div class="ph2"><div><h1 data-t="t_chats">Chats</h1><p>Your saved conversations with AURA</p></div><div class="acts"><label class="srchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg><input id="chq" placeholder="Search chats" autocomplete="off"></label><button class="b pr" id="newchat">+ New chat</button></div></div>
+<div class="chfil" id="chfil"><button class="on" data-f="all">All</button><button data-f="today">Today</button><button data-f="week">This week</button><button data-f="old">Earlier</button></div>
+<div class="chgrid" id="chlist"></div></div></section>
+<section class="panel" id="p-code"><div class="page">
+<div class="ph2"><div><h1 data-t="forge">Code Forge</h1><p>Write, run and debug right inside the interface</p></div><div class="acts"><select id="lang"></select><select id="tpl"><option value="">Templates…</option></select><button class="b pr" id="build"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M13.6 2 5 13.6h5.6L9.4 22 19 9.6h-5.9z"/></svg> Build</button></div></div>
+<div class="tplrow" id="tplrow"></div>
+<div class="forge2"><div class="ed"><div class="edh"><span class="ftab"><i class="dot"></i><b id="fname">main.js</b></span><div class="edb"><button class="b" id="explain">Explain</button><button class="b" id="convert">Convert</button><button class="b" id="fix">Fix</button><button class="b" id="save">Save</button><button class="b pr" id="run">▶ Run</button></div></div>
+<div class="gt"><pre id="ln">1</pre><textarea id="code" spellcheck="false">console.log("Hello from the forge");</textarea></div><div class="edf"><span id="edl">JavaScript</span><span id="edp">Ln 1, Col 1</span><span>UTF-8</span></div></div>
+<div class="out" id="out"><div class="edh"><span class="ftab"><i class="dot g"></i><b>Preview</b></span><div class="edb"><button class="b" id="phone">Phone</button><button class="b" id="clr">Clear</button></div></div><iframe id="frm" sandbox="allow-scripts" title="output"></iframe><div class="cons"><div class="consh">Console</div><div class="con" id="con">// console output appears here</div></div></div></div></div></section>
+<section class="panel" id="p-sys"><div class="page">
+<div class="ph2"><div><h1 data-t="t_sys">System</h1><p>Live telemetry, core status and memory</p></div><div class="pill"><i class="dot g"></i><span id="sysmode">AURA</span> · core online</div></div>
+<div class="big4" id="big4"></div>
+<div class="g21"><div class="card2"><h4>Render performance</h4><canvas class="spk" id="bigspk" width="900" height="150"></canvas><div class="legend"><span>Frames per second, last 30 s</span><b id="spkv">—</b></div></div><div class="card2"><h4>Core status</h4><div id="cstat"></div></div></div>
+<div class="g2c"><div class="card2"><h4>System log</h4><div class="log" id="slog"></div></div><div class="card2"><h4>Memory</h4><div class="log" id="mem"></div><button class="b" id="forget" style="margin-top:12px">Forget everything</button></div></div>
+<div class="card2 about"><b>AURA</b> is the Adaptive Universal Reasoning Assistant: a voice and code AI assistant by Sourabh Singh. This interface has two full personalities, AURA and ZEUS.</div></div></section>
+<section class="panel" id="p-admin"><div class="page">
+<div class="ph2"><div><h1 data-t="t_admin">Admin</h1><p>Staff tools · demo data</p></div><div class="pill"><i class="dot g"></i>Kratos squad ready</div></div>
+<div class="card2"><h4>Kratos squad</h4><div class="flow" id="squad"></div><div class="cmdrow"><input type="text" id="kcmd" placeholder="Command the squad, e.g. add dark mode to the forge"><button class="b pr" id="ksend">Send order</button></div></div>
+<div class="g2c"><div class="card2"><h4>Activity</h4><div class="log" id="klog" style="height:200px"></div><div class="btnrow"><button class="b pr" id="ap1">Start autopilot</button><button class="b" id="ap2">Pause</button><button class="b" id="ap3">Run a cycle now</button></div></div>
+<div class="card2"><h4>Mission control</h4><label class="lbl">Engine label</label><input type="text" id="mc1" value="auto"><label class="lbl">Brand line</label><input type="text" id="mc2" value="" placeholder="Shown under the AURA name"><label class="lbl">Announcement</label><input type="text" id="mc3" value="" placeholder="Shown once as a notification"><button class="b pr" id="mcs" style="margin-top:14px">Save to database</button></div></div>
+<div class="card2"><h4>People</h4><div class="ppl"><div class="pp"><i>S</i><div><b>Sourabh Singh</b><small>Maker · full access</small></div><span class="tag">Admin</span></div><div class="pp"><i>G</i><div><b>Guest session</b><small>Chat and Forge only</small></div><span class="tag t2">Viewer</span></div></div></div></div></section>
+<section class="panel" id="p-set"><div class="page">
+<div class="ph2"><div><h1 data-t="t_set">Settings</h1><p>Account, personality, voice and appearance</p></div></div>
+<div class="g2c">
+<div class="card2"><h4>Account</h4><div class="acc"><div class="av3">S</div><div><b>Guest session</b><small>Sign in to keep chats and memory on every device</small></div></div><div class="btnrow"><button class="b pr" id="g1">Continue with Google</button><button class="b" id="g2">Phone number</button></div><label class="lbl">Your name</label><input type="text" id="nameIn" placeholder="Sourabh"></div>
+<div class="card2"><h4>Personality</h4><p class="muted">Plays the activation sequence and switches the whole interface. You can also say or type "activate zeus".</p><div class="msw" id="msw2"><i></i><button data-m="aura">AURA</button><button data-m="zeus">ZEUS</button></div><div class="persc"><div><b>AURA</b><small>Calm, precise and thoughtful</small></div><div><b>ZEUS</b><small>Decisive, bold, maximum output</small></div></div></div>
+<div class="card2"><h4>Voice and sound</h4><div class="row"><div><b>Voice replies</b><p>AURA reads answers out loud</p></div><button class="tg on" id="tv"></button></div><div class="row"><div><b>Voice speed</b></div><input type="range" id="vr" min="6" max="16" value="10"></div><div class="row"><div><b>Voice pitch</b></div><input type="range" id="vp" min="2" max="18" value="10"></div><div class="row"><div><b>UI sounds</b><p>Soft ticks and effects</p></div><button class="tg on" id="ts"></button></div><div class="btnrow"><button class="b" id="tt">▶ Test voice</button></div></div>
+<div class="card2"><h4>Appearance and language</h4><div class="row"><div><b>Accent colour</b><p>For the current personality</p></div><div class="sw" id="sws"></div></div><div class="row"><div><b>Language</b><p>Speech recognition language</p></div><button class="b" id="lg">English</button></div><div class="row"><div><b>Display</b><p>Full screen for a cleaner view</p></div><button class="b" id="fs">Fullscreen</button></div></div>
 </div></div></section>
-<section class="panel" id="p-set"><div class="pn" style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="ph"><h3 data-t="t_set">SETTINGS</h3></div><div class="sc">
-<div class="row"><div><b>Account</b><p>Guest session · sign in to keep chats and memory on every device</p></div><div style="display:flex;gap:8px"><button class="b pr" id="g1">Continue with Google</button><button class="b" id="g2">Phone</button></div></div>
-<div class="row"><div><b>Your name</b><p>Used in the greeting</p></div><input type="text" id="nameIn" style="width:200px" placeholder="Sourabh"></div>
-<div class="row"><div><b>Intro</b><p>Replay the opening animation</p></div><button class="b" id="replayIntro">Replay intro</button></div>
-<div class="row"><div><b>Personality</b><p>Plays the activation sequence and switches the whole interface. You can also say or type "activate zeus".</p></div><div class="msw" id="msw2" style="--x:0"><i></i><button data-m="aura">AURA</button><button data-m="zeus">ZEUS </button></div></div>
-<div class="row"><div><b>Voice</b><p>AURA / ZEUS reply out loud</p></div><button class="tg" id="tv"></button></div>
-<div class="row"><div><b>Voice speed</b><p>Rate of speech</p></div><input type="range" id="vr" min="6" max="16" value="10"></div>
-<div class="row"><div><b>Voice pitch</b><p>Pitch of speech</p></div><input type="range" id="vp" min="2" max="18" value="10"></div>
-<div class="row"><div><b>UI sounds</b><p>Ticks, blips, thunder</p></div><button class="tg" id="ts"></button></div>
-<div class="row"><div><b>Language</b><p>Speech recognition language</p></div><button class="b" id="lg">English</button></div>
-<div class="row"><div><b>Look</b><p>Accent colour for this mode</p></div><div class="sw" id="sws"></div></div>
-<div class="row"><div><b>Test voice</b><p>Hear the current voice</p></div><div style="display:flex;gap:8px"><button class="b" id="tt">▶ Test</button><button class="b" id="fs">Fullscreen</button></div></div></div></div></section>
-
 </main>
 <aside class="rail" id="rail"><div id="rkv"></div><canvas id="spk" width="300" height="46"></canvas><b id="eng">auto</b><b id="stt">idle</b><b id="mdn">AURA</b><b id="wk">off</b><b id="dp">off</b><b id="ag">off</b><i id="meter"></i></aside>
 <div class="toast" id="toast"></div>
 <div class="ov" id="cmdk"><div class="mod pn"><input type="text" id="cmi" placeholder="Type a command…  (zeus, aura, code, clear…)" autocomplete="off"><div id="cml"></div></div></div>
-<div class="ov" id="camov"><div class="mod pn"><h3>CAMERA</h3><video id="cvid" autoplay playsinline muted></video><p id="cst" style="color:var(--dim);margin:10px 0;font:12px var(--f2)">starting…</p><div style="display:flex;gap:8px"><button class="b pr" id="cask">Ask</button><button class="b" id="clive">Live</button><button class="b" id="cclose">Close</button></div></div></div>
-<div class="ov" id="docov"><div class="mod pn"><h3>DOCS</h3><p style="line-height:1.7;color:var(--dim)"><b style="color:var(--tx)">Modes.</b> Press AURA or ZEUS (top right, or Settings) and the whole interface transforms.<br><b style="color:var(--tx)">Ctrl K</b> opens the command palette. <b style="color:var(--tx)">Code Forge</b> runs JavaScript and HTML live in a sandbox. Voice uses your browser's speech recognition and synthesis.<br><b style="color:var(--tx)">Hook up your engine:</b> set <code>window.AURA_HOOKS.send = async (text, mode) =&gt; "reply"</code>.</p><button class="b pr" id="docclose" style="margin-top:14px">Close</button></div></div>
+<div class="ov" id="camov"><div class="mod pn"><h3>Camera</h3><video id="cvid" autoplay playsinline muted></video><p id="cst" style="color:var(--dim);margin:10px 0;font:12px var(--f2)">starting…</p><div style="display:flex;gap:8px"><button class="b pr" id="cask"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 8h3l2-2h8l2 2h3v11H3z"/><circle cx="12" cy="13" r="3.2"/></svg> Ask</button><button class="b" id="clive"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg> Live</button><button class="b" id="cclose">Close</button></div></div></div>
+<div class="ov" id="docov"><div class="mod pn"><h3>Docs</h3><p style="line-height:1.7;color:var(--dim)"><b style="color:var(--tx)">Modes.</b> Press AURA or ZEUS (top right, or Settings) and the whole interface transforms.<br><b style="color:var(--tx)">Ctrl K</b> opens the command palette. <b style="color:var(--tx)">Code Forge</b> runs JavaScript and HTML live in a sandbox. Voice uses your browser's speech recognition and synthesis.<br><b style="color:var(--tx)">Hook up your engine:</b> set <code>window.AURA_HOOKS.send = async (text, mode) =&gt; "reply"</code>.</p><button class="b pr" id="docclose" style="margin-top:14px">Close</button></div></div>
 
 </div>
 <canvas id="fxo"></canvas><div id="curtain"></div><div id="ghost"></div><div id="flash"></div>
 <div id="wm" data-m="aura"><div class="wmi"><span class="wmg" data-g></span><span class="wmt" id="wmt">Aura</span></div><div class="wmx" id="wmx"></div></div>
-<svg width="0" height="0" style="position:absolute"></svg>
+<canvas id="core3d"></canvas>
+<div id="act"><div class="a-top"><small id="actK">PERSONALITY SWITCH</small><b id="actF"></b></div><div class="a-l" id="actL"></div><div class="a-r" id="actR"></div><div class="a-c"><div class="a-t" id="actT">AURA</div><div class="a-s" id="actS"></div><div class="a-k" id="actC"></div></div></div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],B=document.body,sleep=ms=>new Promise(r=>setTimeout(r,ms)),cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=p=>1-Math.pow(1-p,3),sm=(a,b,t)=>{const k=cl((t-a)/(b-a));return k*k*(3-2*k)};
-let mode='aura',lang='ENG',busy=false,vOn=false,sOn=false,tab='chat',state='idle',started=false,curChat=null,cineSkip=false;
+let mode='aura',lang='ENG',busy=false,vOn=true,sOn=true,tab='chat',state='idle',started=false,curChat=null,cineSkip=false;
 const store={get:(k,d)=>{try{const v=JSON.parse(localStorage.getItem('az.'+k));return v??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem('az.'+k,JSON.stringify(v))}catch(e){}}};
 window.AURA_HOOKS=window.AURA_HOOKS||{send:null,run:null};
 const T={aura:{sub:'Holographic AI assistant',status:'System online',search:'Search',t_chat:'Chat',t_chats:'Chats',t_code:'Code',t_sys:'System',t_admin:'Admin',t_set:'Settings',wel_p:'AURA is online and listening.',think:'AURA is thinking…',ph:'How can AURA help you today?',forge:'Code Forge',tele:'Telemetry',neural:'Neural link',you:'You',bot:'AURA',hint:'Say or type <b>activate zeus</b> to switch personality'},
-zeus:{sub:'Lord of thunder · command interface',status:'Olympus online',search:'Consult the oracle',t_chat:'Oracle',t_chats:'Archive',t_code:'Forge',t_sys:'Olympus',t_admin:'Throne',t_set:'Rites',wel_p:'ZEUS is online and listening.',think:'ZEUS gathers the storm…',ph:'Command ZEUS — speak your will…',forge:'The Forge',tele:'Olympus gauges',neural:'Divine link',you:'Mortal',bot:'ZEUS',hint:'Say: <b>activate aura</b> to calm the storm'}};
-const LBL={aura:{up:'UPLINK',fps:'RENDER',pts:'CORE PTS',mem:'MEMORY',pw:'POWER',dsp:'DISPLAY',ut:'UPTIME',ld:'FRAME LOAD'},zeus:{up:'DIVINE LINK',fps:'PULSE',pts:'STORM CELLS',mem:'MNEMOSYNE',pw:'AETHER',dsp:'MIRROR',ut:'EPOCH',ld:'THUNDER LOAD'}};
+zeus:{sub:'High-energy reasoning mode',status:'System online',search:'Search',t_chat:'Chat',t_chats:'Chats',t_code:'Code',t_sys:'System',t_admin:'Admin',t_set:'Settings',wel_p:'ZEUS is online and ready.',think:'ZEUS is reasoning…',ph:'Ask ZEUS anything…',forge:'Code Forge',tele:'Telemetry',neural:'Neural link',you:'You',bot:'ZEUS',hint:'Say or type <b>activate aura</b> to return to calm mode'}};
+const LBL={aura:{up:'UPLINK',fps:'RENDER',pts:'CORE PTS',mem:'MEMORY',pw:'POWER',dsp:'DISPLAY',ut:'UPTIME',ld:'FRAME LOAD'}};LBL.zeus=LBL.aura;
 const GLYA='<svg class="ab" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6M5.3 5.3l4.2 4.2M14.5 14.5l4.2 4.2M18.7 5.3l-4.2 4.2M9.5 14.5l-4.2 4.2"/></g></svg>',GLYZ='<svg class="zb" viewBox="0 0 24 24"><path d="M13.6 1.8 5 13.6h5.6L9.4 22.2 19 9.6h-5.9z" fill="currentColor"/></svg>',GLY=GLYA+GLYZ;
 const app=$('#app'),orb={N:40000};
 /* =============== AUDIO ENGINE =============== */
@@ -204,11 +205,15 @@ zeusBuild(){nz(1.9,.7,70,'lowpass',1100,.3);[0,.55,1,1.3,1.5,1.7].forEach((d,i)=
 zeusBoom(){nz(.1,1,5200,'highpass');tn(72,1.8,.95,'sine',26,.3);nz(3.4,.9,520,'lowpass',40,.9);brass()},hit(){tn(85,.32,.85,'sine',34,.3);nz(.12,.6,1800,'bandpass')},
 auraDust(){nz(1.6,.4,3500,'bandpass',200,.8,3);[1760,1320,990,740,555].forEach((f,i)=>tn(f,1.2,.03,'sine',f*.5,.8,i*.12))},
 auraBloom(){[220,277.18,329.63,440,554.37,659.25,880,1108.7].forEach((f,i)=>tn(f,1,.05,'sine',null,.85,i*.11));nz(1.2,.3,300,'bandpass',5000,.6,2)},auraChord(){[220,277.18,329.63,440,554.37].forEach(f=>tn(f,3,.06,'sine',null,.9))}};
-function startBed(m){ return; }
+function startBed(m){return;const c=ac();if(!c)return;stopBed();const g=c.createGain();g.gain.value=0;route(g,.5);g.gain.linearRampToValueAtTime(.85,c.currentTime+2.5);const src=[],tm=[];
+const osc=(f,type,gain,det,filt,lfo)=>{const o=c.createOscillator(),og=c.createGain();o.type=type;o.frequency.value=f;o.detune.value=det||0;og.gain.value=gain;o.connect(og);let node=og;if(filt){const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=filt;og.connect(fl);node=fl;if(lfo){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=lfo;lg.gain.value=filt*.5;l.connect(lg);lg.connect(fl.frequency);l.start();src.push(l)}}node.connect(g);o.start();src.push(o)};
+if(m=='aura'){[110,164.81,220,277.18,329.63].forEach((f,i)=>osc(f,i%2?'triangle':'sine',.04,(i-2)*5,900,.05+i*.02));const pent=[440,493.88,554.37,659.25,739.99,880,987.77];tm.push(setInterval(()=>{if(AU.bed&&sOn)tn(pent[Math.random()*pent.length|0]*(Math.random()<.3?2:1),1.8,.045,'sine',null,.9)},2300))}
+else{[36.71,55,73.42].forEach((f,i)=>osc(f,'sawtooth',.1,(i-1)*7,170,.08));osc(146.83,'sawtooth',.025,0,480,.05);let beat=0;tm.push(setInterval(()=>{if(!sOn||!AU.bed)return;const st=beat%4==0;tn(95,.22,st?.9:.5,'sine',38);nz(.08,st?.5:.25,600,'lowpass');if(beat%4==2)tn(70,.18,.4,'sine',35,.2);beat++},1150));const th=()=>{if(AU.bed&&sOn)nz(3.2,.35,300,'lowpass',50,.8);tm.push(setTimeout(th,7000+Math.random()*8000))};tm.push(setTimeout(th,5000))}
+AU.bed={g,src,tm,m}}
 function stopBed(){const b=AU.bed;if(!b)return;AU.bed=null;const c=AU.ctx;b.tm.forEach(t=>{clearInterval(t);clearTimeout(t)});b.g.gain.cancelScheduledValues(c.currentTime);b.g.gain.setValueAtTime(b.g.gain.value,c.currentTime);b.g.gain.linearRampToValueAtTime(0,c.currentTime+1.2);setTimeout(()=>b.src.forEach(o=>{try{o.stop()}catch(e){}}),1400)}
 /* voices */
 let vr=1,vp=1;function pickVoice(z){if(!window.speechSynthesis)return null;const vs=speechSynthesis.getVoices(),re=z?/male|david|daniel|alex|ravi|rishi|google uk english male/i:/female|zira|samantha|heera|veena|google uk english female|google us english/i;return vs.find(v=>re.test(v.name)&&(z?!/female/i.test(v.name):true))||vs.find(v=>/^en/i.test(v.lang))||null}
-function say(t,who,cb){if(!vOn||!window.speechSynthesis){cb&&setTimeout(cb,300);return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),z=(who||mode)=='zeus';u.rate=vr*(z?.78:1.05);u.pitch=z?Math.min(.3,vp):vp+.2;const v=pickVoice(z);if(v)u.voice=v;u.onend=u.onerror=()=>cb&&cb();speechSynthesis.speak(u)}catch(e){cb&&cb()}}
+function say(t,who,cb){if(!vOn||!window.speechSynthesis){cb&&setTimeout(cb,300);return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),z=(who||mode)=='zeus';u.rate=vr*(z?.78:1.05);u.pitch=z?Math.min(.3,vp):vp+.2;const v=pickVoice(z);if(v)u.voice=v;let dn=0;const fin=()=>{if(!dn){dn=1;cb&&cb()}};u.onboundary=()=>coreVoicePulse(.45);u.onend=u.onerror=fin;setTimeout(fin,Math.min(40000,t.length*75+3500));speechSynthesis.speak(u)}catch(e){cb&&cb()}}
 const speak=t=>say(t.slice(0,280),mode,()=>setState('idle'));
 /* =============== FX LAYER =============== */
 const FXP=[],FXD=[];
@@ -219,18 +224,18 @@ addEventListener('pointerdown',e=>{if(busy||!started)return;if(mode=='zeus')fxSp
 addEventListener('pointermove',e=>{mxm=e.clientX/innerWidth-.5;mym=-(e.clientY/innerHeight-.5);const st=$('.stage');if(mode=='aura'&&st){st.style.setProperty('--ry',mxm*5+'deg');st.style.setProperty('--rx',(-mym*3.5)+'deg')}});
 /* =============== BACKGROUND: fluid wave =============== */
 const bg=$('#bg'),bx=bg.getContext('2d'),fxo=$('#fxo');let W=0,H=0,dpr=1,mxm=0,mym=0;
-function rs(){dpr=Math.min(devicePixelRatio||1,2);W=fxo.width=innerWidth*dpr|0;H=fxo.height=innerHeight*dpr|0;bg.width=Math.max(64,innerWidth>>2);bg.height=Math.max(48,innerHeight>>2)}
+function rs(){const cc=document.getElementById('core3d');dpr=Math.min(devicePixelRatio||1,2);W=fxo.width=innerWidth*dpr|0;H=fxo.height=innerHeight*dpr|0;bg.width=Math.max(64,innerWidth>>2);bg.height=Math.max(48,innerHeight>>2)}
 const PAL={aura:{c:[[0,170,255],[40,70,255],[120,60,255],[140,240,255]],main:[63,210,255],ring:'#3fd2ff',hotRGB:[212,247,255]},zeus:{c:[[255,24,8],[255,76,20],[150,0,0],[255,176,70]],main:[255,64,32],ring:'#ff3a1e',hotRGB:[255,217,160]}};
 const FLU={k:0,tk:0,surge:0,m:1,col:PAL.aura.c.map(c=>[...c])};
 function drawBG(t,dt){const w=bg.width,h=bg.height,tg=PAL[mode].c;FLU.k+=(FLU.tk-FLU.k)*.022;FLU.surge*=.95;FLU.col.forEach((c,i)=>{for(let j=0;j<3;j++)c[j]+=(tg[i][j]-c[j])*.04});
 bx.globalCompositeOperation='source-over';bx.fillStyle='#000';bx.fillRect(0,0,w,h);const hs=(document.getElementById('chatw').classList.contains('has')&&tab=='chat')?.6:1;FLU.m+=(hs-FLU.m)*.05;bx.globalCompositeOperation='lighter';const k=FLU.k,s=1+FLU.surge,ka=k*FLU.m*1.1;
 [[.78,1.06-.44*k,.62,0,1],[.3,1.2-.3*k,.55,1,.75],[1,1-.2*k,.5,2,.9],[.55,1.26-.22*k,.46,3,.55],[.04,1.1-.16*k,.46,2,.7]].forEach((b,i)=>{const x=(b[0]+Math.sin(t/(3600+i*800)+i)*.07)*w,y=(b[1]+Math.cos(t/(4200+i*600)+i*2)*.04)*h,r=b[2]*w*.72*(1+.05*Math.sin(t/2500+i)),c=FLU.col[b[3]],g=bx.createRadialGradient(x,y,0,x,y,r),a=Math.min(.95,b[4]*s*ka);g.addColorStop(0,`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`);g.addColorStop(.55,`rgba(${c[0]*.6|0},${c[1]*.4|0},${c[2]*.4|0},${a*.45})`);g.addColorStop(1,'rgba(0,0,0,0)');bx.fillStyle=g;bx.fillRect(0,0,w,h)});bx.globalCompositeOperation='source-over';const mg=bx.createLinearGradient(0,0,0,h);mg.addColorStop(0,'rgba(0,0,0,.96)');mg.addColorStop(.42,'rgba(0,0,0,.6)');mg.addColorStop(.78,'rgba(0,0,0,0)');bx.fillStyle=mg;bx.fillRect(0,0,w,h)}
 /* =============== STATE / TEXT =============== */
-function setState(s){state=s;const e=$('#stt');if(e)e.textContent=s;app.classList.toggle('speaking',s=='speaking')}
+function setState(s){const prev=state;state=s;if(typeof CORE!=='undefined'){if(prev=='thinking'&&s=='speaking')coreShock();if(s=='thinking'){coreRipple(1);coreRipple(.8)}}const e=$('#stt');if(e)e.textContent=s;app.classList.toggle('speaking',s=='speaking')}
 function hexA(h,a){const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`}
 function applyAccent(){const c=store.get('acc',{})[mode];[B,app].forEach(e=>{if(c){e.style.setProperty('--ac',c);e.style.setProperty('--hl',hexA(c,.15));e.style.setProperty('--glow',hexA(c,.5))}else['--ac','--hl','--glow'].forEach(k=>e.style.removeProperty(k))})}
-function greet(){const h=new Date().getHours();return mode=='zeus'?'Speak,':`Good ${h<5?'night':h<12?'morning':h<17?'afternoon':h<21?'evening':'night'},`}
-function applyText(){$$('[data-t]').forEach(e=>{const v=T[mode][e.dataset.t];if(v!=null)e.innerHTML=v});$('#inp').placeholder=T[mode].ph;$('#bn').textContent=mode.toUpperCase();const bl=store.get('mc',{}).brand;$('#bs').textContent=bl||T[mode].sub;$('#mdn').textContent=mode.toUpperCase();$('#gtx').textContent=greet();$('#uname').textContent=store.get('name','Sourabh');$('#pern').textContent=mode.toUpperCase();$('#peri').innerHTML=mode=='zeus'?GLYZ:GLYA;$('#peri').firstChild.setAttribute('class','');$$('#permenu button').forEach(b=>b.classList.toggle('on',b.dataset.m==mode));$$('[data-m]').forEach(b=>{if(b.closest('.msw'))b.classList.toggle('on',b.dataset.m==mode)});document.title=(mode=='zeus'?'ZEUS':'AURA')+' — Inner Interface';buildRail();buildSwatches();$$('#msgs .m').forEach(e=>e.firstChild.textContent=T[mode][e.classList.contains('u')?'you':'bot'])}
+function greet(){const h=new Date().getHours();return mode=='zeus'?"Let's go,":`Good ${h<5?'night':h<12?'morning':h<17?'afternoon':h<21?'evening':'night'},`}
+function applyText(){$$('[data-t]').forEach(e=>{const v=T[mode][e.dataset.t];if(v!=null)e.innerHTML=v});$('#inp').placeholder=T[mode].ph;$('#bn').textContent=mode.toUpperCase();const bl=store.get('mc',{}).brand;$('#bs').textContent=bl||T[mode].sub;$('#mdn').textContent=mode.toUpperCase();const sm=$('#sysmode');if(sm)sm.textContent=mode.toUpperCase();$('#gtx').textContent=greet();$('#uname').textContent=store.get('name','Sourabh');$('#pern').textContent=mode.toUpperCase();$('#peri').innerHTML=mode=='zeus'?GLYZ:GLYA;$('#peri').firstChild.setAttribute('class','');$$('#permenu button').forEach(b=>b.classList.toggle('on',b.dataset.m==mode));$$('[data-m]').forEach(b=>{if(b.closest('.msw'))b.classList.toggle('on',b.dataset.m==mode)});document.title=(mode=='zeus'?'ZEUS':'AURA')+' — Inner Interface';buildRail();buildSwatches();$$('#msgs .m').forEach(e=>e.firstChild.textContent=T[mode][e.classList.contains('u')?'you':'bot'])}
 function setModeNow(m){mode=m;app.dataset.mode=m;B.dataset.mode=m;applyAccent();applyText();slog(`<b>PERSONALITY</b> ${m.toUpperCase()} active`)}
 /* =============== CINEMATIC =============== */
 function flashW(col,dur){const f=$('#flash');f.style.background=col||'#fff';f.animate([{opacity:1},{opacity:0}],{duration:dur||600,easing:'ease-out'})}
@@ -246,28 +251,122 @@ R.forEach(r=>{const u=ease(cl((t-r.d)/2)),ut=ease(cl((t-r.d-.5)/2)),N=44;let pre
 if(u<1&&Math.random()<.5){const hp=pos(r,u);fxSpark(hp[0]/dpr,hp[1]/dpr,1,m=='zeus'?'#ffb050':'#9eefff',70)}});x.shadowBlur=0;x.globalCompositeOperation='source-over'}}
 const wait=ms=>new Promise(r=>setTimeout(r,cineSkip?4:ms));
 function skipNow(){if(!busy||cineSkip)return;cineSkip=true;FXD.length=0;$('#wm').classList.remove('show');$('#ghost').classList.remove('on')}
-async function playActivation(m,first){const P=PAL[m],curtain=$('#curtain'),wm=$('#wm'),ghost=$('#ghost'),nm=m=='zeus'?'Zeus':'Aura';cineSkip=false;B.classList.add('cine');
-if(!first){app.classList.add('out');SFX.whoosh();stopBed();curtain.classList.add('on');await wait(700)}else curtain.classList.add('on');
-app.classList.remove('out');app.classList.add('hold');setModeNow(m);FLU.tk=0;
-FXD.push(ringScene(m,performance.now()));
-if(m=='zeus'){nz(2,.45,70,'lowpass',900,.3);[0,.6,1.1,1.5].forEach((d,i)=>tn(80,.3,.4+i*.1,'sine',34,.2,d))}else SFX.auraBloom();
-await wait(900);
-wm.dataset.m=m;$('#wmt').innerHTML=nm;$('#wmx').textContent=m=='zeus'?'Lord of thunder':'Adaptive universal reasoning assistant';wm.classList.remove('gone');wm.classList.add('show');
-if(m=='zeus'){SFX.zeusBoom();flashW('rgba(255,70,30,.5)',900);shake(8,350)}else{SFX.auraChord();flashW('rgba(150,240,255,.4)',900)}
-say(m=='zeus'?'Zeus awakens. The storm obeys.':'Aura online. How can I help?',m);
-await wait(1500);
-for(const w of m=='zeus'?['Speak','Build','Strike']:['Listen','Create','Remember']){$('#wmt').innerHTML=`${nm} <b>${w}</b>`;tn(m=='zeus'?140:1100,.25,.06,m=='zeus'?'sine':'triangle',null,.4);await wait(560)}
-const cr=$('#card').getBoundingClientRect();Object.assign(ghost.style,{left:cr.left+'px',top:cr.top+'px',width:cr.width+'px',height:cr.height+'px'});setTimeout(()=>ghost.classList.add('on'),500);
-FXD.push(ribbonScene(m,performance.now(),{x:(cr.left+cr.width/2)*dpr,y:(cr.top+cr.height/2)*dpr}));nz(1.7,.3,400,'bandpass',3500,.5,2);wm.classList.add('gone');wm.classList.remove('show');
-await wait(1800);
-FLU.tk=1;FLU.surge=.7;ghost.classList.remove('on');curtain.classList.remove('on');app.classList.remove('hold');app.classList.add('zoomin');B.classList.add('reveal');startBed(m);tn(m=='zeus'?110:880,1.2,.08,'sine',null,.8);
-await wait(1700);app.classList.remove('zoomin');B.classList.remove('reveal','cine');wm.classList.remove('gone');setState('idle')}
-async function activate(m){if(busy)return;if(m==mode&&started){toast(m.toUpperCase()+' is already active');say(m=='zeus'?'I am already here.':'Aura is already active.',m);return}busy=true;try{auInit();await playActivation(m,false)}catch(e){console.error(e)}finally{/* a throw or a stalled cinematic used to leave busy=true for the whole session, so every later tap on ZEUS did nothing — the switch always lands now */busy=false;B.classList.remove('cine');app.classList.remove('hold','out','zoomin');try{curtain.classList.remove('on');}catch(e){}try{$('#wm').classList.remove('show','gone')}catch(e){}try{$('#ghost').classList.remove('on')}catch(e){}if(app.dataset.mode!==m)setModeNow(m)}}
+const ACT={zeus:{k:'PERSONALITY SWITCH',f:'AURA  →  ZEUS',sub:'HIGH-ENERGY REASONING MODE',lines:['Reconfiguring reasoning core','Raising output intensity','Voice · Code · Vision · Memory online','Decision profile: decisive'],chips:['Decisive reasoning','Maximum output','Full power']},
+aura:{k:'PERSONALITY SWITCH',f:'ZEUS  →  AURA',sub:'ADAPTIVE UNIVERSAL REASONING ASSISTANT',lines:['Calming reasoning core','Restoring precise mode','Voice · Code · Vision · Memory online','Decision profile: thoughtful'],chips:['Calm reasoning','Precise answers','Always learning']}};
+function tween(o,k,a,b,ms,ez){const t0=performance.now();return new Promise(res=>{(function f(n){const p=cl((n-t0)/ms);o[k]=a+(b-a)*(ez?ez(p):p);if(p<1&&!cineSkip)requestAnimationFrame(f);else{o[k]=b;res()}})(t0)})}
+function shake2(a,d){const els=[$('#core3d'),$('#act')],t0=performance.now();(function f(n){const k=1-(n-t0)/d;if(k<=0){els.forEach(e=>e.style.transform='');return}const x=(Math.random()-.5)*a*k*2,y=(Math.random()-.5)*a*k*2;els.forEach(e=>e.style.transform=`translate(${x}px,${y}px)`);requestAnimationFrame(f)})(t0)}
+async function playActivation(m){const C=CORE,Z=m=='zeus',D=ACT[m],act=$('#act');cineSkip=false;B.classList.add('cine','actcore');
+$('#actK').textContent=D.k;$('#actF').textContent=D.f;$('#actT').textContent=m.toUpperCase();$('#actS').textContent=D.sub;$('#actC').innerHTML=D.chips.map(c=>`<span>${c}</span>`).join('');$('#actL').innerHTML='';$('#actR').innerHTML='';act.className='on';
+app.classList.add('out');SFX.whoosh();FLU.tk=.18;C.stage=1;C.actE=.5;C.actArc=Z?4:1;
+D.lines.forEach((l,i)=>setTimeout(()=>{if(cineSkip)return;const d=document.createElement('div');d.textContent=l;$('#actL').append(d);SFX.tick()},350+i*300));
+['Core points '+CORE.N.toLocaleString(),'Render '+Math.round(fps)+' fps','Mode '+m.toUpperCase(),'Link online'].forEach((l,i)=>setTimeout(()=>{if(cineSkip)return;const d=document.createElement('div');d.textContent=l;$('#actR').append(d)},450+i*300));
+if(Z)SFX.zeusBuild();else{nz(1.6,.4,200,'bandpass',3500,.6,2);tn(220,1.4,.05,'sine',880,.8)}
+tween(C,'charge',0,1,1400,x=>x*x);tween(C,'actE',.5,1.6,1400);tween(C,'actArc',C.actArc,Z?14:5,1400);
+await wait(1450);
+C.charge=0;C.burst=1.25;C.ringOn=true;C.ringR=.05;C.aber=1;C.actArc=Z?22:8;flashW(Z?'rgba(255,205,175,.85)':'rgba(190,245,255,.85)',900);shake2(Z?16:9,460);
+setModeNow(m);C.palT=Z?1:0;if(Z)SFX.zeusBoom();else{SFX.auraBloom();SFX.auraChord()}coreRipple(1);coreRipple(1);coreRipple(1);
+tween(C,'actArc',C.actArc,Z?6:1,1700);
+await wait(500);act.classList.add('title');await wait(1800);
+act.classList.remove('title','on');C.stage=0;C.actE=0;C.actArc=0;app.classList.remove('out');void app.offsetWidth;app.classList.add('zoomin');B.classList.add('reveal');FLU.tk=1;FLU.surge=.8;
+await wait(1500);app.classList.remove('zoomin');B.classList.remove('reveal','cine','actcore');setState('idle')}
+async function activate(m){if(busy)return;if(m==mode&&started){toast(m.toUpperCase()+' is already active');say(m=='zeus'?'I am already here.':'Aura is already active.',m);return}busy=true;auInit();try{await playActivation(m,false)}catch(e){console.error(e)}busy=false;B.classList.remove('cine');app.classList.remove('hold','out','zoomin')}
 const setMode=activate;
 addEventListener('pointerdown',()=>{if(!INTRO.on)skipNow()});
+/* =============== 3D PARTICLE CORE =============== */
+const CORE={gl:null,ok:false,yaw:0,tilt:.28,spd:.16,spdT:.16,breath:0,charge:0,burst:0,ringR:0,ringOn:false,voice:0,voicePulse:0,energy:0,think:0,pal:0,palT:0,aber:0,typeT:0,mic:0,micT:0,an:null,rip:[],stage:0,actE:0,actArc:0,lastArc:0,ga:0,cx:0,cy:.3,sc:.3,col:[[.25,.88,1],[.62,.46,1],[.85,.97,1]],arcs:null,nArcV:0};
+const CPAL={aura:[[.25,.88,1],[.62,.46,1],[.85,.97,1]],zeus:[[1,.24,.1],[1,.6,.12],[1,.92,.7]]};
+const CORE_COMMON=`precision highp float;
+uniform float t,yaw,tilt,breath,charge,burst,ringR,voice,energy,think,pal,sc,asp,dpr,glow,mode,ga;
+uniform vec2 cen,off;uniform vec4 rip[6];uniform vec3 c1,c2,c3,lc;
+float gE;
+mat3 rotY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
+mat3 rotX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
+vec3 rot(vec3 q){return rotY(yaw)*(rotX(tilt)*q);}
+vec3 deform(vec3 p){float r0=length(p);vec3 n=p/max(r0,1e-4);
+float f=sin(n.x*3.1+t*.7)*sin(n.y*3.7-t*.55)*sin(n.z*2.9+t*.8);
+float f2=sin(n.x*7.+t*1.3+n.y*5.)*sin(n.z*6.-t*1.1);
+float rad=r0*(1.+.10*f+.035*f2*(1.+energy*1.1)+voice*.12*f2+breath*.03+think*.05*f2);
+rad+=pal*pow(max(0.,f*f2*4.),3.)*.32*(.35+energy+think);
+gE=0.;
+for(int i=0;i<6;i++){if(rip[i].w>=0.){float d=acos(clamp(dot(n,rip[i].xyz),-1.,1.));float w=exp(-pow((d-rip[i].w*1.7)*8.,2.))*exp(-rip[i].w*1.2);rad+=w*.085*smoothstep(.5,1.,r0);gE+=w;}}
+rad*=mix(1.,.34+.1*sin(t*22.+f*6.),charge);rad+=burst*(.7+f2*.5+f*.3)*r0;return n*rad;}
+vec4 proj(vec3 q){float pr=1./(1.-q.z*.16);return vec4(cen+off+vec2(q.x/asp,q.y)*sc*pr,-q.z*.1,1.);}
+`;
+const CORE_PVS=CORE_COMMON+`attribute vec3 pos;attribute vec4 aux;varying vec4 vc;
+void main(){float layer=aux.w;vec3 q;gE=0.;
+if(layer<1.5){q=deform(pos);}
+else if(layer<4.5){float id=layer-2.;float dir=mod(id,2.)<.5?1.:-1.;float a=t*(.3+.13*id)*dir*(1.+think*4.);vec3 rp=rotX(.45+id*.6)*(rotY(a)*pos);q=rp*(1.+burst*1.3)*(1.-charge*.55)*(1.+voice*.05);}
+else{vec3 hp=rotY(t*.05*(1.+aux.y))*pos;q=hp*(1.+.04*sin(t*.6+aux.z*9.)+burst*2.2)*(1.-charge*.4);}
+vec3 qr=rot(q);gl_Position=proj(qr);
+float depth=.5+.5*clamp(qr.z/1.6,-1.,1.);float tw=.65+.35*sin(t*(1.+aux.y*3.)+aux.z*20.);
+float lat=pos.y/max(length(pos),.01);
+vec3 col=mix(c1,c2,clamp(.5+.5*lat+.3*sin(t*.4+aux.x*6.),0.,1.));col=mix(col,c3,smoothstep(.3,.9,depth)*.4);
+float al=(.45+.8*depth)*tw;float sz=.9+1.25*depth+aux.x*.8;
+if(layer>.5&&layer<1.5){col=mix(c1,c3,.4)*.95;sz*=1.05;al*=.75;}
+else if(layer>1.5&&layer<4.5){col=mix(c2,c3,.55);al*=.9;}
+else if(layer>4.5){al*=.4;sz*=.7;}
+float rh=0.;if(ringR>.01){rh=exp(-pow((length(q)-ringR)*5.,2.));}
+al*=1.+gE*1.0+rh*2.5+energy*.25+think*.45;sz*=1.+energy*.2+gE*.8+rh*1.5;
+col=mix(col,c3*1.3,clamp(gE+rh,0.,1.)*.4+think*.22);
+gl_PointSize=sz*dpr*(.55+sc*1.5)*(glow>.5?4.:1.);vc=vec4(col,al*ga*(glow>.5?.055:1.));}`;
+const CORE_PFS=`precision mediump float;varying vec4 vc;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;float a=smoothstep(.5,0.,r);gl_FragColor=vec4(vc.rgb*a*vc.a,a*vc.a);}`;
+const CORE_LVS=CORE_COMMON+`attribute vec3 lp;attribute vec2 ls;varying float va;
+void main(){vec3 q;float al;gE=0.;
+if(mode<.5){q=deform(lp);float sig=pow(max(0.,sin((ls.x*3.-t*(1.+think*4.)+ls.y)*3.1416)),6.);al=(.12+.75*sig)*(.6+energy+think*1.2+voice);}
+else{q=lp*(1.+voice*.05+burst*.5);al=ls.x;}
+vec3 qr=rot(q);gl_Position=proj(qr);va=al*ga*(.35+.65*(.5+.5*clamp(qr.z,-1.,1.)));}`;
+const CORE_LFS=`precision mediump float;uniform vec3 lc;varying float va;void main(){gl_FragColor=vec4(lc*va,va);}`;
+function coreInit(){const cv=$('#core3d'),g=CORE.gl=cv.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true});if(!g)return;
+const sh=(t,q)=>{const o=g.createShader(t);g.shaderSource(o,q);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))console.error(g.getShaderInfoLog(o));return o};
+const pg=(v,f)=>{const p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,v));g.attachShader(p,sh(g.FRAGMENT_SHADER,f));g.linkProgram(p);return p};
+CORE.pp=pg(CORE_PVS,CORE_PFS);CORE.lp=pg(CORE_LVS,CORE_LFS);
+const names=['t','yaw','tilt','breath','charge','burst','ringR','voice','energy','think','pal','sc','asp','dpr','glow','mode','ga','cen','off','c1','c2','c3','lc'];
+const loc=p=>{const u={};names.forEach(n=>u[n]=g.getUniformLocation(p,n));u.rip=g.getUniformLocation(p,'rip[0]');return u};CORE.pu=loc(CORE.pp);CORE.lu=loc(CORE.lp);
+const lite=innerWidth<700||/lite/.test(location.search),k=lite?.45:1,SH=Math.floor(24000*k),NU=Math.floor(6000*k),RG=Math.floor(2200*k),HA=Math.floor(3400*k),N=SH+NU+3*RG+HA,P=new Float32Array(N*3),A=new Float32Array(N*4);let o=0;
+const put=(x,y,z,l)=>{P[o*3]=x;P[o*3+1]=y;P[o*3+2]=z;A[o*4]=Math.random();A[o*4+1]=Math.random();A[o*4+2]=Math.random();A[o*4+3]=l;o++};const sp=[];
+for(let i=0;i<SH;i++){const y=1-2*(i+.5)/SH,r=Math.sqrt(1-y*y),ph=i*2.399963,k2=.97+.06*Math.random(),x=Math.cos(ph)*r,z=Math.sin(ph)*r;put(x*k2,y*k2,z*k2,0);if(i%24==0)sp.push([x,y,z])}
+for(let i=0;i<NU;i++){const u=Math.random()*2-1,a=Math.random()*6.283,r=Math.sqrt(1-u*u),rr=.4*Math.pow(Math.random(),.6);put(Math.cos(a)*r*rr,u*rr,Math.sin(a)*r*rr,1)}
+[1.32,1.58,1.9].forEach((R,id)=>{for(let i=0;i<RG;i++){const a=Math.random()*6.283,j=(Math.random()-.5)*.05;put(Math.cos(a)*(R+j),(Math.random()-.5)*.04,Math.sin(a)*(R+j),2+id)}});
+for(let i=0;i<HA;i++){const u=Math.random()*2-1,a=Math.random()*6.283,r=Math.sqrt(1-u*u),rr=1.9+Math.random()*1.3;put(Math.cos(a)*r*rr,u*rr*.8,Math.sin(a)*r*rr,5)}
+CORE.N=N;CORE.nGlow=SH+NU;const mk=d=>{const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,d,g.STATIC_DRAW);return b};CORE.bPos=mk(P);CORE.bAux=mk(A);
+const F=[],FS=[];const sub=8;for(let i=0;i<sp.length;i++){const a=sp[i];let best=null,bd=9;for(let j=0;j<10;j++){const b=sp[Math.random()*sp.length|0];const d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(d>.05&&d<bd){bd=d;best=b}}if(!best||bd>.7)continue;const ph=Math.random()*6.283;let prev=null;for(let s=0;s<=sub;s++){const u=s/sub;let x=a[0]+(best[0]-a[0])*u,y=a[1]+(best[1]-a[1])*u,z=a[2]+(best[2]-a[2])*u;const l=Math.hypot(x,y,z),r=(1+.12*Math.sin(Math.PI*u))/l;const p=[x*r,y*r,z*r];if(prev){F.push(...prev,...p);FS.push((s-1)/sub,ph,u,ph)}prev=p}}
+CORE.nFil=F.length/3;CORE.bFil=mk(new Float32Array(F));CORE.bFilS=mk(new Float32Array(FS));CORE.bArc=g.createBuffer();CORE.bArcS=g.createBuffer();g.enable(g.BLEND);CORE.ok=true}
+const rv=()=>{const u=Math.random()*2-1,a=Math.random()*6.283,r=Math.sqrt(1-u*u);return[Math.cos(a)*r,u,Math.sin(a)*r]};
+function genArcs(n){const M=14,L=[],S=[];for(let a=0;a<n;a++){const d=rv(),p1=rv(),c1=[d[1]*p1[2]-d[2]*p1[1],d[2]*p1[0]-d[0]*p1[2],d[0]*p1[1]-d[1]*p1[0]],l1=Math.hypot(...c1)||1,e1=c1.map(v=>v/l1),e2=[d[1]*e1[2]-d[2]*e1[1],d[2]*e1[0]-d[0]*e1[2],d[0]*e1[1]-d[1]*e1[0]],end=1+Math.random()*.3,st=.12;let prev=null;for(let i=0;i<=M;i++){const u=i/M,r=st+(end-st)*u,amp=.17*Math.sin(Math.PI*u)*(.4+Math.random()*.9),x=(Math.random()-.5)*2,y=(Math.random()-.5)*2,p=[d[0]*r+e1[0]*amp*x+e2[0]*amp*y,d[1]*r+e1[1]*amp*x+e2[1]*amp*y,d[2]*r+e1[2]*amp*x+e2[2]*amp*y];if(prev){L.push(...prev,...p);S.push(.95*(1-u*.4),0,.95*(1-u*.4),0)}prev=p}}return{L:new Float32Array(L),S:new Float32Array(S)}}
+function coreRipple(k){const C=CORE;let v=rv();if(v[2]<.15)v[2]=Math.abs(v[2])+.2;const l=Math.hypot(...v);v=v.map(x=>x/l);const c=Math.cos(C.yaw),s=Math.sin(C.yaw);let x=c*v[0]-s*v[2],y=v[1],z=s*v[0]+c*v[2];const ct=Math.cos(C.tilt),st=Math.sin(C.tilt);const y2=ct*y+st*z,z2=-st*y+ct*z;C.rip.push({d:[x,y2,z2],age:0,k:k||1});if(C.rip.length>6)C.rip.shift()}
+function coreVoicePulse(a){CORE.voicePulse=Math.min(.8,CORE.voicePulse+a)}
+function coreShock(){CORE.ringOn=true;CORE.ringR=.05;CORE.burst=Math.max(CORE.burst,.12)}
+function coreTarget(){const C=CORE,H2=innerHeight/2;if(C.stage)return{cx:0,cy:.03,sc:Math.min(innerHeight*.27,innerWidth*.23)/H2,a:1};if(tab!='chat')return{cx:C.cx,cy:C.cy,sc:C.sc,a:0};const ch=$('#chatw');if(ch&&ch.classList.contains('has'))return{cx:0,cy:-.04,sc:Math.min(innerHeight*.29,innerWidth*.26)/H2,a:.36};const sl=$('#coreslot');if(!sl)return{cx:0,cy:.3,sc:.3,a:0};const r=sl.getBoundingClientRect();return{cx:(r.left+r.width/2)/innerWidth*2-1,cy:1-(r.top+r.height/2)/innerHeight*2,sc:Math.min(r.height*.345,r.width*.3)/H2,a:app.classList.contains('hold')?0:1}}
+function coreUpdate(now,dt){const C=CORE,s=dt/1000,st=state;
+C.spdT=st=='thinking'?5.4:st=='speaking'?0:st=='listening'?.36:.16+C.typeT*.55;const k=st=='thinking'?3.2:st=='speaking'?7:1.4;C.spd+=(C.spdT-C.spd)*Math.min(1,k*s);C.yaw+=C.spd*s;
+C.think+=((st=='thinking'?1:0)-C.think)*Math.min(1,3*s);
+if(C.an){const d=new Uint8Array(C.an.frequencyBinCount);C.an.getByteFrequencyData(d);let sum=0;for(let i=2;i<40;i++)sum+=d[i];C.micT=Math.min(1,sum/38/110)}else C.micT=st=='listening'?.25+.2*Math.sin(now/130)*Math.sin(now/290):0;C.mic+=(C.micT-C.mic)*Math.min(1,14*s);
+let vt=0;if(st=='speaking')vt=.3+.2*Math.sin(now/110)*Math.sin(now/370+1)+C.voicePulse;else if(st=='listening')vt=C.mic*1.2;C.voicePulse*=Math.exp(-6*s);C.voice+=(vt-C.voice)*Math.min(1,12*s);
+C.typeT=Math.max(0,C.typeT-s*1.4);C.energy=C.typeT*.8+(st=='listening'?C.mic*.9:0)+C.think*.6+C.actE;C.breath=Math.sin(now/1300);
+C.rip.forEach(r=>r.age+=s);C.rip=C.rip.filter(r=>r.age<2.6);if(!C.stage&&st=='idle'&&Math.random()<s*.28)coreRipple(.6);
+C.burst*=Math.exp(-3.2*s);if(C.burst<.003)C.burst=0;C.aber*=Math.exp(-4*s);if(C.ringOn){C.ringR+=s*3.4;if(C.ringR>3.2){C.ringOn=false;C.ringR=0}}
+C.pal+=(C.palT-C.pal)*Math.min(1,4*s);const tp=CPAL[mode];for(let i=0;i<3;i++)for(let j=0;j<3;j++)C.col[i][j]+=(tp[i][j]-C.col[i][j])*Math.min(1,5*s);
+const T=coreTarget(),q=Math.min(1,(C.stage?5:3.5)*s);C.cx+=(T.cx-C.cx)*q;C.cy+=(T.cy-C.cy)*q;C.sc+=(T.sc-C.sc)*q;C.ga+=(T.a-C.ga)*Math.min(1,4*s)}
+function coreDraw(now){const C=CORE,g=C.gl;if(!C.ok||C.ga<.01)return;const cv=g.canvas;if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H}g.viewport(0,0,W,H);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);
+const rip=new Float32Array(24);for(let i=0;i<6;i++){const r=C.rip[i];if(r){rip[i*4]=r.d[0];rip[i*4+1]=r.d[1];rip[i*4+2]=r.d[2];rip[i*4+3]=r.age}else rip[i*4+3]=-1}
+const com=(p,u)=>{g.useProgram(p);g.uniform1f(u.t,now/1000);g.uniform1f(u.yaw,C.yaw);g.uniform1f(u.tilt,C.tilt+.08*Math.sin(now/3100));g.uniform1f(u.breath,C.breath);g.uniform1f(u.charge,C.charge);g.uniform1f(u.burst,C.burst);g.uniform1f(u.ringR,C.ringOn?C.ringR:0);g.uniform1f(u.voice,C.voice);g.uniform1f(u.energy,C.energy);g.uniform1f(u.think,C.think);g.uniform1f(u.pal,C.pal);g.uniform1f(u.sc,C.sc);g.uniform1f(u.asp,W/H);g.uniform1f(u.dpr,dpr);g.uniform1f(u.ga,C.ga);g.uniform2f(u.cen,C.cx,C.cy);g.uniform2f(u.off,0,0);g.uniform4fv(u.rip,rip);g.uniform3f(u.c1,...C.col[0]);g.uniform3f(u.c2,...C.col[1]);g.uniform3f(u.c3,...C.col[2])};
+const att=(p,name,buf,size)=>{const l=g.getAttribLocation(p,name);g.bindBuffer(g.ARRAY_BUFFER,buf);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,size,g.FLOAT,false,0,0)};
+const pu=C.pu;com(C.pp,pu);att(C.pp,'pos',C.bPos,3);att(C.pp,'aux',C.bAux,4);
+g.blendFunc(g.ONE,g.ONE);g.uniform1f(pu.glow,1);g.drawArrays(g.POINTS,0,C.nGlow);
+g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);g.uniform1f(pu.glow,0);
+if(C.aber>.03){const o=C.aber*.014;[[1,0,0,-o],[0,1,0,0],[0,0,1,o]].forEach(m=>{g.colorMask(!!m[0],!!m[1],!!m[2],true);g.uniform2f(pu.off,m[3],0);g.drawArrays(g.POINTS,0,C.N)});g.colorMask(true,true,true,true);g.uniform2f(pu.off,0,0)}else g.drawArrays(g.POINTS,0,C.N);
+const lu=C.lu;com(C.lp,lu);g.blendFunc(g.ONE,g.ONE);g.uniform1f(lu.mode,0);g.uniform3f(lu.lc,C.col[1][0]*.9,C.col[1][1]*.9,C.col[1][2]*.9);att(C.lp,'lp',C.bFil,3);att(C.lp,'ls',C.bFilS,2);
+if(C.nFil)g.drawArrays(g.LINES,0,C.nFil);
+const nA=Math.min(22,Math.round(((.5+C.pal*1.4)*(C.energy*4+C.think*6)+C.pal*2+C.actArc)*(1)));
+if(nA>0){if(now-C.lastArc>70||!C.arcs){C.arcs=genArcs(nA);C.lastArc=now;g.bindBuffer(g.ARRAY_BUFFER,C.bArc);g.bufferData(g.ARRAY_BUFFER,C.arcs.L,g.DYNAMIC_DRAW);g.bindBuffer(g.ARRAY_BUFFER,C.bArcS);g.bufferData(g.ARRAY_BUFFER,C.arcs.S,g.DYNAMIC_DRAW)}
+g.uniform1f(lu.mode,1);const lc=C.col[2],mx=C.col[0];g.uniform3f(lu.lc,(lc[0]+mx[0])*.8,(lc[1]+mx[1])*.8,(lc[2]+mx[2])*.8);att(C.lp,'lp',C.bArc,3);att(C.lp,'ls',C.bArcS,2);const nv=C.arcs.L.length/3;[[0,0],[1.2/W*2,0],[-1.2/W*2,0],[0,1.2/H*2]].forEach(o=>{g.uniform2f(lu.off,o[0],o[1]);g.drawArrays(g.LINES,0,nv)});g.uniform2f(lu.off,0,0)}}
+function coreFrame(now,dt){if(!CORE.ok)return;coreUpdate(now,dt);coreDraw(now)}
+function micStart(){try{navigator.mediaDevices.getUserMedia({audio:true}).then(st=>{CORE.micStream=st;const A2=window.AudioContext||window.webkitAudioContext;CORE.micCtx=new A2();const src=CORE.micCtx.createMediaStreamSource(st),an=CORE.micCtx.createAnalyser();an.fftSize=128;src.connect(an);CORE.an=an}).catch(()=>{})}catch(e){}}
+function micStop(){try{CORE.micStream&&CORE.micStream.getTracks().forEach(t=>t.stop());CORE.micCtx&&CORE.micCtx.close()}catch(e){}CORE.micStream=null;CORE.micCtx=null;CORE.an=null}
+
 /* =============== MAIN LOOP =============== */
 let last=performance.now(),fps=60,fpsArr=[],loadMs=0,T0=Date.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-last);last=now;fps+=((1000/Math.max(1,dt))-fps)*.08;const t0=performance.now();drawBG(now,dt);if(INTRO.on)igDraw(now,dt);drawFX(now,dt);loadMs+=((performance.now()-t0)-loadMs)*.1}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-last);last=now;fps+=((1000/Math.max(1,dt))-fps)*.08;const t0=performance.now();drawBG(now,dt);coreFrame(now,dt);drawFX(now,dt);loadMs+=((performance.now()-t0)-loadMs)*.1}
 /* ---- command parsing + voice wake ---- */
 function parseCmd(q){const l=' '+q.toLowerCase().replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\s+/g,' ')+' ',n=l.trim().split(' ').length,zs=/ (zeus|zues|zeos|jeus|ज़ीउस|ज़ियस|जियस) /.test(l),as=/ (aura|ora|आभा|औरा|ऑरा) /.test(l),act=/ (activate|activated|activation|enable|summon|awaken|awake|unleash|call|invoke|switch|mode|chalu|shuru|start|on|bulao|jagao|jaag|khol|lagao) /.test(l);if(zs&&(act||n<=2))return'zeus';if(as&&(act||n<=2))return'aura';return null}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let wakeRec=null,wakeOn=false;
@@ -283,36 +382,47 @@ $$('#tabs button').forEach(b=>b.onclick=()=>goTab(b.dataset.p));
 /* ---------- telemetry ---------- */
 let batt='—';if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>batt=Math.round(b.level*100)+'%'+(b.charging?'':'');u();b.onlevelchange=u;b.onchargingchange=u});
 function metrics(){const m=performance.memory?(performance.memory.usedJSHeapSize/1048576|0)+' MB':navigator.deviceMemory?navigator.deviceMemory+' GB':'—',u=(Date.now()-T0)/1000|0;return{up:navigator.onLine?'ONLINE':'OFFLINE',fps:Math.round(fps)+' fps',pts:(mode=='aura'?orb.N:3200).toLocaleString(),mem:m,pw:batt,dsp:innerWidth+'×'+innerHeight+'@'+dpr,ut:Math.floor(u/60)+':'+String(u%60).padStart(2,'0'),ld:loadMs.toFixed(1)+' ms'}}
-function buildRail(){const L=LBL[mode],k=['up','fps','pts','mem','pw','dsp','ut','ld'];$('#rkv').innerHTML=k.map(i=>`<div class="kv"><span>${L[i]}</span><b data-k="${i}">—</b></div>`).join('');$('#big4').innerHTML=k.map(i=>`<div class="bk"><span>${L[i]}</span><b data-k="${i}">—</b></div>`).join('')}
+const ICO={up:'M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5v.01',fps:'M3 12h4l3-8 4 16 3-8h4',pts:'M12 2l9 5v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12L3 7',mem:'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5',pw:'M13 2 4 14h6l-1 8 9-12h-6z',dsp:'M3 5h18v12H3zM8 21h8M12 17v4',ut:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',ld:'M4 18a8 8 0 1 1 16 0M12 18l4-6'};
+function buildRail(){const L=LBL[mode],k=['up','fps','pts','mem','pw','dsp','ut','ld'];$('#rkv').innerHTML=k.map(i=>`<div class="kv"><span>${L[i]}</span><b data-k="${i}">—</b></div>`).join('');$('#big4').innerHTML=k.map(i=>`<div class="bk"><i class="bki"><svg viewBox="0 0 24 24"><path d="${ICO[i]}"/></svg></i><span>${L[i]}</span><b data-k="${i}">—</b></div>`).join('')}
+const CST=[['State','st'],['Spin speed','sp'],['Energy','en'],['Voice level','vo'],['Particles','pt']];
+function buildCstat(){$('#cstat').innerHTML=CST.map(c=>`<div class="cs"><span>${c[0]}</span><div class="m"><i id="cs_${c[1]}"></i></div><output id="co_${c[1]}">—</output></div>`).join('')}
+function coreStat(){const C=CORE,set=(k,p,t)=>{$('#cs_'+k).style.width=Math.round(cl(p)*100)+'%';$('#co_'+k).textContent=t};set('st',state=='idle'?.2:state=='thinking'?1:state=='speaking'?.7:.5,state);set('sp',Math.abs(C.spd)/5.4,C.spd.toFixed(2));set('en',C.energy/1.5,C.energy.toFixed(2));set('vo',C.voice/.8,C.voice.toFixed(2));set('pt',1,C.N?Math.round(C.N/1000)+'k':'—')}
 function spark(c,arr){const x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);const cc=getComputedStyle(B).getPropertyValue('--ac').trim()||'#4df3ff';x.strokeStyle=cc;x.lineWidth=2;x.shadowColor=cc;x.shadowBlur=8;x.beginPath();arr.forEach((v,i)=>{const X=i/59*w,Y=h-cl(v/70)*(h-8)-4;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();x.shadowBlur=0}
-setInterval(()=>{const m=metrics();$$('[data-k]').forEach(e=>e.textContent=m[e.dataset.k]);fpsArr.push(fps);if(fpsArr.length>60)fpsArr.shift();spark($('#spk'),fpsArr);if(tab=='sys')spark($('#bigspk'),fpsArr);$('#clk').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const mt=$('#meter');if(mt){const v=parseFloat(mt.style.getPropertyValue('--v'))||10;mt.style.setProperty('--v',Math.max(10,v-4)+'%')}},500);
+setInterval(()=>{const m=metrics();$$('[data-k]').forEach(e=>e.textContent=m[e.dataset.k]);fpsArr.push(fps);if(fpsArr.length>60)fpsArr.shift();spark($('#spk'),fpsArr);if(tab=='sys'){spark($('#bigspk'),fpsArr);coreStat();$('#spkv').textContent=Math.round(fps)+' fps'}$('#clk').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const mt=$('#meter');if(mt){const v=parseFloat(mt.style.getPropertyValue('--v'))||10;mt.style.setProperty('--v',Math.max(10,v-4)+'%')}},500);
 /* ---------- chat ---------- */
 const msgs=$('#msgs');let convo=[],chats=store.get('chats',[]);
 function addMsg(role,text,noSave){const d=document.createElement('div');d.className='m '+(role=='u'?'u':'a');d.innerHTML=`<b>${T[mode][role=='u'?'you':'bot']}</b><span></span>`;d.lastChild.textContent=text;msgs.append(d);msgs.scrollTop=1e9;$('#chatw').classList.add('has');$('#wel').style.display='none';if(!noSave)convo.push({r:role,t:text});return d}
-async function typeInto(el,text){const sp=mode=='zeus'?7:4;for(let i=1;i<=text.length;i+=3){el.textContent=text.slice(0,i);msgs.scrollTop=1e9;await sleep(sp)}el.textContent=text}
+async function typeInto(el,text){const sp=mode=='zeus'?22:12;for(let i=1;i<=text.length;i+=2){el.textContent=text.slice(0,i);msgs.scrollTop=1e9;if(state=='speaking')coreVoicePulse(.12);await sleep(sp)}el.textContent=text}
 function diag(){const m=metrics();return(mode=='zeus'?'Olympus ki report: ':'Diagnostics: ')+`link ${m.up} · render ${m.fps} · memory ${m.mem} · power ${m.pw} · display ${m.dsp} · uptime ${m.ut} · frame load ${m.ld}.`}
 function reply(q){const l=q.toLowerCase(),z=mode=='zeus';
-if(/who are you|what are you/.test(l))return z?'I am ZEUS, lord of thunder. Sourabh bound me into a single HTML file, but the storm still lives inside me. Speak, what shall we conquer?':'I am AURA, the Adaptive Universal Reasoning Assistant. I speak, write and run code, see through the camera and remember you. Built by Sourabh Singh in a single file.';
-if(/what can you do|help|features/.test(l))return z?'Three weapons: my voice, the Forge for your code, and Mnemosyne, my memory. In the Throne room the Kratos squad runs missions for me.':'Voice in and out · a Code Forge that runs JS and HTML · live telemetry · memory · camera · agent and deep-think modes. Try "run diagnostics".';
+if(/who are you|what are you/.test(l))return z?'I am ZEUS, the high-energy reasoning mode of AURA: faster, bolder and more decisive. Same memory and tools, more power.':'I am AURA, the Adaptive Universal Reasoning Assistant. I speak, write and run code, see through the camera and remember you. Built by Sourabh Singh in a single file.';
+if(/what can you do|help|features/.test(l))return z?'Voice, code, vision and memory, all at full power. I can write and run code in the Forge, run diagnostics and keep long-term notes. Try "run diagnostics".':'Voice in and out · a Code Forge that runs JS and HTML · live telemetry · memory · camera · agent and deep-think modes. Try "run diagnostics".';
 if(/diagnos|status|telemetry/.test(l))return diag();
-if(/joke|funny/.test(l))return z?'Why did Zeus never fix his Wi-Fi? The signal was already stormy ':'Why did the developer go broke? He used up all his cache.';
-if(/\b(time|date|today)\b/.test(l))return(z?'By mortal reckoning it is ':'It is ')+new Date().toLocaleString();
-const nm=l.match(/my name is (\w+)/);if(nm){const n=nm[1];remember('name',n);return z?`Your name is carved in stone, ${n}. Mnemosyne never forgets.`:`Nice to meet you, ${n}. I will remember that.`}
-if(/\bcode\b|python|script|program/.test(l)){setTimeout(()=>goTab('code'),1000);return z?'The Forge is hot. Come, write your code and run it ':'Opening the Code Forge. Write, run and debug right inside the interface.'}
-if(/^(hi|hello|hey)\b/.test(l))return z?'Greetings, mortal. The storm is listening. Speak.':'Hello. Reasoning ready. Voice, code, vision and web search are active.';
-return z?`"${q}". I heard you. (Demo reply. Connect your engine through window.AURA_HOOKS.send and I will answer for real.)`:`I heard: "${q}". (Demo reply. Connect your engine with window.AURA_HOOKS.send to get real answers.)`}
-async function send(q){q=q.trim();if(!q)return;ac();const cm=parseCmd(q);if(cm){addMsg('u',q);$('#inp').value='';if(cm==mode){const r=cm=='zeus'?'I am already here, mortal. ZEUS is awake.':'AURA is already active.';const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;speak(r)}else activate(cm);return}addMsg('u',q);$('#inp').value='';try{saveChat()}catch(e){}setState('thinking');$('#think').classList.add('on');SFX.tick();if(mode=='zeus'){SFX.zap();FLU.surge=.9}
-await sleep(500+Math.random()*500);let r;try{r=await(window.AURA_HOOKS.send?window.AURA_HOOKS.send(q,mode):reply(q))}catch(e){r='Engine error: '+e.message}$('#think').classList.remove('on');setState('speaking');const el=addMsg('a','');try{saveChat()}catch(e){}await typeInto(el.lastChild,r);convo[convo.length-1].t=r;try{saveChat()}catch(e){}speak(r);slog(`<b>CHAT</b> ${q.slice(0,40)}`)}
+if(/joke|funny/.test(l))return z?'Why do programmers prefer dark mode? Because light attracts bugs.':'Why did the developer go broke? He used up all his cache.';
+if(/\b(time|date|today)\b/.test(l))return(z?'Current time: ':'It is ')+new Date().toLocaleString();
+const nm=l.match(/my name is (\w+)/);if(nm){const n=nm[1];remember('name',n);return z?`Saved, ${n}. I will remember it.`:`Nice to meet you, ${n}. I will remember that.`}
+if(/\bcode\b|python|script|program/.test(l)){setTimeout(()=>goTab('code'),1000);return z?'Opening the Code Forge. Write, run and fix code at full speed.':'Opening the Code Forge. Write, run and debug right inside the interface.'}
+if(/^(hi|hello|hey)\b/.test(l))return z?'Ready. What are we building?':'Hello. Reasoning ready. Voice, code, vision and web search are active.';
+return z?`"${q}". Understood. (Demo reply. Connect your engine through window.AURA_HOOKS.send and I will answer for real.)`:`I heard: "${q}". (Demo reply. Connect your engine with window.AURA_HOOKS.send to get real answers.)`}
+async function send(q){q=q.trim();if(!q)return;ac();const cm=parseCmd(q);if(cm){addMsg('u',q);$('#inp').value='';if(cm==mode){const r=cm=='zeus'?'ZEUS is already active.':'AURA is already active.';const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;speak(r)}else activate(cm);return}addMsg('u',q);$('#inp').value='';setState('thinking');$('#think').classList.add('on');SFX.tick();if(mode=='zeus'){SFX.zap();FLU.surge=.9}
+await sleep(500+Math.random()*500);let r;try{r=await(window.AURA_HOOKS.send?window.AURA_HOOKS.send(q,mode):reply(q))}catch(e){r='Engine error: '+e.message}$('#think').classList.remove('on');setState('speaking');const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;saveChat();speak(r);slog(`<b>CHAT</b> ${q.slice(0,40)}`)}
 $('#send').onclick=()=>send($('#inp').value);$('#inp').onkeydown=e=>{if(e.key=='Enter')send(e.target.value)};
 
 function saveChat(){if(!curChat){curChat={id:Date.now(),title:convo[0].t.slice(0,48)};chats.unshift(curChat)}curChat.msgs=convo.slice();curChat.ts=Date.now();store.set('chats',chats.slice(0,40))}
 function newChat(){curChat=null;convo=[];$$('#msgs .m').forEach(e=>e.remove());$('#wel').style.display='';$('#chatw').classList.remove('has');goTab('chat')}
-function renderChats(){const l=$('#chlist');l.innerHTML=chats.length?chats.map(c=>`<div class="it" data-id="${c.id}"><span>${c.title.replace(/</g,'&lt;')}</span><small>${new Date(c.ts).toLocaleDateString()} · ${c.msgs.length} msgs</small></div>`).join(''):'<p style="color:var(--dim);padding:10px">No saved chats yet. Start talking.</p>';$$('#chlist .it').forEach(e=>e.onclick=()=>{const c=chats.find(x=>x.id==e.dataset.id);newChat();curChat=c;convo=c.msgs.slice();c.msgs.forEach(m=>{if(m&&m.t)addMsg(m.r,m.t,true)});goTab('chat')})}
+const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function rel(ts){const d=Date.now()-ts;if(d<6e4)return'Just now';if(d<36e5)return Math.floor(d/6e4)+' min ago';if(d<864e5)return Math.floor(d/36e5)+' h ago';if(d<1728e5)return'Yesterday';return new Date(ts).toLocaleDateString()}
+let chF='all';
+function renderChats(){const l=$('#chlist'),q=($('#chq').value||'').toLowerCase(),now=Date.now();let list=chats.filter(c=>!q||c.title.toLowerCase().includes(q)||c.msgs.some(m=>m.t.toLowerCase().includes(q))).filter(c=>chF=='all'||(chF=='today'?now-c.ts<864e5:chF=='week'?now-c.ts<6048e5:now-c.ts>=6048e5));
+l.innerHTML=list.length?list.map(c=>{const last=[...c.msgs].reverse().find(m=>m.r=='a')||c.msgs[c.msgs.length-1];return`<div class="chc" data-id="${c.id}"><div class="cct"><span class="cgl">${GLYA}</span><b>${esc(c.title)}</b><button class="cdel" data-d="${c.id}" aria-label="Delete chat">×</button></div><p>${esc((last?last.t:'').slice(0,160))}</p><div class="ccm"><span>${rel(c.ts)}</span><span>${c.msgs.length} message${c.msgs.length>1?'s':''}</span></div></div>`}).join(''):`<div class="empty"><div class="eg">${GLYA}</div><b>${chats.length?'No chats match':'No conversations yet'}</b><p>${chats.length?'Try a different search or filter.':'Start talking to AURA and your chats will appear here.'}</p><button class="b pr" id="emptyNew">Start a chat</button></div>`;
+$$('#chlist .chc').forEach(e=>e.onclick=ev=>{if(ev.target.closest('.cdel'))return;const c=chats.find(x=>x.id==e.dataset.id);newChat();curChat=c;convo=c.msgs.slice();c.msgs.forEach(m=>addMsg(m.r,m.t,true));goTab('chat')});
+$$('#chlist .cdel').forEach(e=>e.onclick=ev=>{ev.stopPropagation();chats=chats.filter(x=>x.id!=e.dataset.d);store.set('chats',chats);if(curChat&&curChat.id==e.dataset.d)curChat=null;renderChats();toast('Chat deleted')});const en=$('#emptyNew');if(en)en.onclick=newChat}
+$('#chq').oninput=renderChats;$$('#chfil button').forEach(b=>b.onclick=()=>{chF=b.dataset.f;$$('#chfil button').forEach(x=>x.classList.toggle('on',x==b));renderChats()});
 $('#newchat').onclick=newChat;
 /* mic */
-let rec;$('#mic').onclick=()=>{ac();if(!SR){toast('Speech recognition is not supported in this browser');return}if(rec){rec.stop();return}rec=new SR();rec.lang=lang=='HIN'?'hi-IN':'en-IN';rec.interimResults=true;$('#mic').classList.add('rec');setState('listening');rec.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join('');$('#inp').value=t;if(e.results[e.results.length-1].isFinal){rec.stop();send(t)}};rec.onend=()=>{rec=null;$('#mic').classList.remove('rec');if(state=='listening')setState('idle')};rec.start()};
+let rec;$('#mic').onclick=()=>{ac();if(!SR){toast('Speech recognition is not supported in this browser');return}if(rec){rec.stop();return}rec=new SR();rec.lang=lang=='HIN'?'hi-IN':'en-IN';rec.interimResults=true;$('#mic').classList.add('rec');setState('listening');rec.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join('');$('#inp').value=t;if(e.results[e.results.length-1].isFinal){rec.stop();send(t)}};rec.onend=()=>{micStop();rec=null;$('#mic').classList.remove('rec');if(state=='listening')setState('idle')};rec.start();micStart()};
 /* memory */
-function remember(k,v){const m=store.get('mem',{});m[k]=v;store.set('mem',m);renderMem()}function renderMem(){const m=store.get('mem',{}),k=Object.keys(m);$('#mem').innerHTML=k.length?k.map(x=>`<div><b>${x}</b> · ${m[x]}</div>`).join(''):'<div>Nothing remembered yet. Try “my name is …”.</div>'}
+function remember(k,v){const m=store.get('mem',{});m[k]=v;store.set('mem',m);renderMem()}function renderMem(){const _m=store.get('mem',{}),_k=Object.keys(_m);$('#mem').innerHTML=_k.length?_k.map(x=>`<span class="mchip">${esc(x)} <em>${esc(_m[x])}</em></span>`).join(''):'<div style="color:var(--dim)">Nothing remembered yet. Try "my name is …".</div>';return;const m=store.get('mem',{}),k=Object.keys(m);$('#mem').innerHTML=k.length?k.map(x=>`<div><b>${x}</b> · ${m[x]}</div>`).join(''):'<div>Nothing remembered yet. Try “my name is …”.</div>'}
 $('#forget').onclick=()=>{store.set('mem',{});store.set('chats',[]);chats=[];renderMem();toast('Memory cleared')};
 /* ---------- forge ---------- */
 const LANGS=['JavaScript','HTML (live page)','Python','Java','C','C++','C#','Go','Rust','TypeScript','PHP','Ruby','Swift','Kotlin','SQL','Bash','R','Dart','Scala','CSS','React (JSX)'];$('#lang').innerHTML=LANGS.map(l=>`<option>${l}</option>`).join('');
@@ -323,28 +433,30 @@ const TPL={'calculator':['HTML (live page)','<!doctype html><body style="font-fa
 'login + signup UI':['HTML (live page)','<!doctype html><body style="font-family:system-ui;background:linear-gradient(135deg,#0b1020,#1b0f3a);display:grid;place-items:center;height:100vh;margin:0;color:#fff"><form style="width:280px;padding:24px;border-radius:16px;background:#ffffff14;display:grid;gap:10px"><h2 style="margin:0">Sign in</h2><input placeholder="email" style="padding:11px;border-radius:8px;border:0"><input type=password placeholder="password" style="padding:11px;border-radius:8px;border:0"><button style="padding:11px;border:0;border-radius:8px;background:#4df3ff">Continue</button></form>'],
 'fetch + async demo':['JavaScript','(async()=>{const t=Date.now();await new Promise(r=>setTimeout(r,350));console.log("async done in",Date.now()-t,"ms");console.log([1,2,3].map(n=>n*n))})()'],
 'python data analysis':['Python','import statistics as st\ndata=[12,18,9,22,15]\nprint("mean",st.mean(data))\nprint("stdev",round(st.stdev(data),2))']};
-$('#tpl').innerHTML+=Object.keys(TPL).map(k=>`<option>${k}</option>`).join('');
-function lnu(){const n=$('#code').value.split('\n').length;$('#ln').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')}$('#code').oninput=lnu;$('#code').onscroll=()=>$('#ln').scrollTop=$('#code').scrollTop;lnu();
+$('#tpl').innerHTML+=Object.keys(TPL).map(k=>`<option>${k}</option>`).join('');$('#tplrow').innerHTML=Object.keys(TPL).map(k=>`<button data-tpl="${k}">${k}</button>`).join('');$$('#tplrow button').forEach(b=>b.onclick=()=>load(b.dataset.tpl));
+const EXT={'JavaScript':'js','HTML (live page)':'html','Python':'py','CSS':'css','TypeScript':'ts','Java':'java','C':'c','C++':'cpp','C#':'cs','Go':'go','Rust':'rs','PHP':'php','Ruby':'rb','Swift':'swift','Kotlin':'kt','SQL':'sql','Bash':'sh','R':'r','Dart':'dart','Scala':'scala','React (JSX)':'jsx'};
+function forgeMeta(){const l=$('#lang').value;$('#fname').textContent='main.'+(EXT[l]||'txt');$('#edl').textContent=l;const c=$('#code'),p=c.selectionStart,t=c.value.slice(0,p).split('\n');$('#edp').textContent='Ln '+t.length+', Col '+(t[t.length-1].length+1)}
+function lnu(){const n=$('#code').value.split('\n').length;$('#ln').textContent=Array.from({length:n},(_,i)=>i+1).join('\n')}$('#code').oninput=()=>{lnu();forgeMeta()};['keyup','click'].forEach(e=>$('#code').addEventListener(e,forgeMeta));$('#lang').addEventListener('change',forgeMeta);$('#code').onscroll=()=>$('#ln').scrollTop=$('#code').scrollTop;lnu();
 function con(t,add){const c=$('#con');c.textContent=add?c.textContent+'\n'+t:t}addEventListener('message',e=>{if(e.data&&e.data.az!=null)con(e.data.az,true)});
-function load(k){const t=TPL[k];if(!t)return;$('#lang').value=t[0];$('#code').value=t[1];lnu();if(t[0]=='HTML (live page)')run()}
+function load(k){const t=TPL[k];if(!t)return;$('#lang').value=t[0];$('#code').value=t[1];lnu();forgeMeta();if(t[0]=='HTML (live page)')run()}
 $('#tpl').onchange=e=>{load(e.target.value);e.target.value=''};$('#build').onclick=()=>{load('calculator');toast('Built: calculator (connect your engine to generate from a prompt)');SFX.zap()};
 function run(){const l=$('#lang').value,c=$('#code').value,f=$('#frm');con('// running…');if(l=='HTML (live page)'){f.srcdoc=c;con('// live page rendered')}else if(l=='JavaScript'){f.srcdoc='<body style="font:14px monospace;padding:10px;background:#0e0e10;color:#ddd"><script>const _l=(...a)=>parent.postMessage({az:a.map(x=>typeof x=="object"?JSON.stringify(x):String(x)).join(" ")},"*");console.log=_l;console.error=_l;onerror=m=>_l("Error: "+m);try{'+c+'}catch(e){_l("Error: "+e.message)}<\/script>';con('// javascript',false)}else if(l=='CSS'){f.srcdoc='<style>'+c+'</style><h1>Heading</h1><p>Paragraph <a href=#>link</a></p><button>Button</button>'}else if(window.AURA_HOOKS.run){window.AURA_HOOKS.run(l,c).then(o=>con(String(o)))}else con('// '+l+' needs the AURA engine. Connect it with window.AURA_HOOKS.run(lang, code).');SFX.zap();slog(`<b>FORGE</b> ran ${l}`)}
 $('#run').onclick=run;$('#clr').onclick=()=>{$('#frm').srcdoc='';con('// cleared')};$('#phone').onclick=()=>$('#out').classList.toggle('phone');
-$('#fix').onclick=()=>{try{if($('#lang').value=='JavaScript'){new Function($('#code').value);con('no syntax errors found')}else con('// syntax check runs for JavaScript here; connect the engine for '+$('#lang').value)}catch(e){con(''+e.message)}};
+$('#fix').onclick=()=>{try{if($('#lang').value=='JavaScript'){new Function($('#code').value);con(' no syntax errors found')}else con('// syntax check runs for JavaScript here; connect the engine for '+$('#lang').value)}catch(e){con(' '+e.message)}};
 $('#explain').onclick=()=>{const c=$('#code').value;con(`Lines: ${c.split('\n').length} · characters: ${c.length} · functions: ${(c.match(/function|=>/g)||[]).length} · (connect your engine for a full explanation)`)};$('#convert').onclick=()=>con('// connect window.AURA_HOOKS to convert between languages');
 $('#save').onclick=()=>{const l=$('#lang').value,ext={JavaScript:'js','HTML (live page)':'html',Python:'py',CSS:'css'}[l]||'txt',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#code').value]));a.download='forge.'+ext;a.click()};
 /* ---------- admin ---------- */
-const LANES=[['KRATOS','Commander · routes every order'],['PLANNER','Breaks the order into steps'],['BUILDER','Writes and edits the code'],['REVIEWER','Checks, tests and ships']];$('#squad').innerHTML=LANES.map((l,i)=>`<div class="agent" data-i="${i}"><i></i><div><b>${l[0]}</b><small>${l[1]}</small></div></div>`).join('');
+const LANES=[['KRATOS','Commander · routes every order'],['PLANNER','Breaks the order into steps'],['BUILDER','Writes and edits the code'],['REVIEWER','Checks, tests and ships']];$('#squad').innerHTML=LANES.map((l,i)=>`<div class="agent" data-i="${i}"><div class="av2">${l[0][0]}</div><div><b>${l[0]}</b><small>${l[1]}</small></div><em class="st">Idle</em></div>`).join('');
 const KL=$('#klog');function klog(t){const d=document.createElement('div');d.innerHTML=`${new Date().toLocaleTimeString()} · ${t}`;KL.prepend(d)}
-async function squad(cmd){klog(`<b>KRATOS</b> order received: ${cmd.replace(/</g,'&lt;')}`);const L=$$('.agent');for(let i=0;i<4;i++){L[i].classList.add('go');klog(`<b>${LANES[i][0]}</b> working…`);await sleep(850);L[i].classList.remove('go');L[i].classList.add('ok')}klog('<b>KRATOS</b> shift complete');SFX.zap();slog('<b>SQUAD</b> order completed');setTimeout(()=>L.forEach(a=>a.classList.remove('ok')),2500)}
+async function squad(cmd){klog(`<b>KRATOS</b> order received: ${cmd.replace(/</g,'&lt;')}`);const L=$$('.agent');for(let i=0;i<4;i++){L[i].classList.add('go');L[i].querySelector('.st').textContent='Working';klog(`<b>${LANES[i][0]}</b> working…`);await sleep(850);L[i].classList.remove('go');L[i].classList.add('ok');L[i].querySelector('.st').textContent='Done'}klog('<b>KRATOS</b>  shift complete');SFX.zap();slog('<b>SQUAD</b> order completed');setTimeout(()=>L.forEach(a=>{a.classList.remove('ok');a.querySelector('.st').textContent='Idle'}),2500)}
 $('#ksend').onclick=()=>{const v=$('#kcmd').value.trim();if(v){squad(v);$('#kcmd').value=''}};$('#kcmd').onkeydown=e=>{if(e.key=='Enter')$('#ksend').click()};
 let apT=null;const TASKS=['scan forge templates for lint errors','refresh telemetry baselines','compact memory store','check provenance hash','review pending queue'];function cycle(){klog(`<b>AUTOPILOT</b> ${TASKS[Math.random()*TASKS.length|0]} `)}
 $('#ap1').onclick=()=>{if(apT)return;cycle();apT=setInterval(cycle,6000);klog('<b>AUTOPILOT</b> started');toast('Autopilot running')};$('#ap2').onclick=()=>{clearInterval(apT);apT=null;klog('<b>AUTOPILOT</b> paused')};$('#ap3').onclick=cycle;
 function applyMC(){const m=store.get('mc',{});$('#eng').textContent=m.engine||'auto';$('#bs').textContent=m.brand||T[mode].sub;$('#mc1').value=m.engine||'auto';$('#mc2').value=m.brand||'';$('#mc3').value=m.ann||''}
-$('#mcs').onclick=()=>{store.set('mc',{engine:$('#mc1').value,brand:$('#mc2').value,ann:$('#mc3').value});applyMC();toast('Saved. Brand line and engine updated');if($('#mc3').value)setTimeout(()=>toast(''+$('#mc3').value),2400)};
+$('#mcs').onclick=()=>{store.set('mc',{engine:$('#mc1').value,brand:$('#mc2').value,ann:$('#mc3').value});applyMC();toast('Saved. Brand line and engine updated');if($('#mc3').value)setTimeout(()=>toast(' '+$('#mc3').value),2400)};
 /* ---------- settings ---------- */
 const tg=(id,get,set)=>{$(id).onclick=()=>{set(!get());$(id).classList.toggle('on',get());SFX.tick()}};tg('#tv',()=>vOn,v=>{vOn=v;if(!v&&window.speechSynthesis)speechSynthesis.cancel()});tg('#ts',()=>sOn,v=>sOn=v);
-$('#vr').oninput=e=>vr=e.target.value/10;$('#vp').oninput=e=>vp=e.target.value/10;$('#tt').onclick=()=>speak(mode=='zeus'?'I am ZEUS. The storm is listening.':'AURA online. Voice check complete.');$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('#vr').oninput=e=>vr=e.target.value/10;$('#vp').oninput=e=>vp=e.target.value/10;$('#tt').onclick=()=>speak(mode=='zeus'?'ZEUS online. High-energy mode is active.':'AURA online. Voice check complete.');$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 $('#lg').onclick=()=>{lang=lang=='ENG'?'HIN':'ENG';$('#lg').textContent=lang=='ENG'?'English':'Hindi';toast(lang=='ENG'?'Voice recognition: English':'Voice recognition: Hindi')};$('#g1').onclick=()=>toast('Connect your Google sign-in here');$('#g2').onclick=()=>toast('Connect your phone OTP flow here');$('#acct').onclick=()=>goTab('set');
 const ACC={aura:['#3fd2ff','#7a8cff','#5cf0a8','#ff7ad9'],zeus:['#ff4a2e','#ff9a3c','#ffd070','#f2f2f2']};function buildSwatches(){$('#sws').innerHTML=ACC[mode].map(c=>`<button style="background:${c}" data-c="${c}"></button>`).join('');const cur=store.get('acc',{})[mode]||ACC[mode][0];$$('#sws button').forEach(b=>{b.classList.toggle('on',b.dataset.c==cur);b.onclick=()=>{const a=store.get('acc',{});a[mode]=b.dataset.c;store.set('acc',a);applyAccent();buildSwatches();SFX.tick()}})}
 /* ---------- tools, palette, camera ---------- */
@@ -367,330 +479,13 @@ $('#qp').innerHTML=CHIPS.map((c,i)=>`<button style="--i:${i}" data-q="${c[2]}"><
 $('#plusbtn').onclick=e=>{e.stopPropagation();$('#plusmenu').classList.toggle('on');$('#permenu').classList.remove('on')};$('#perbtn').onclick=e=>{e.stopPropagation();$('#permenu').classList.toggle('on');$('#plusmenu').classList.remove('on')};document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$$('.menu').forEach(m=>m.classList.remove('on'))});
 $$('#permenu button').forEach(b=>b.onclick=()=>{$$('.menu').forEach(m=>m.classList.remove('on'));activate(b.dataset.m)});
 $('#nameIn').value=store.get('name','');$('#nameIn').oninput=e=>{store.set('name',e.target.value.trim()||'Sourabh');applyText()};
-applyAccent();applyText();applyMC();setState('idle');renderMem();slog('<b>BOOT</b> interface ready');requestAnimationFrame(loop);
+buildCstat();applyAccent();applyText();applyMC();setState('idle');renderMem();slog('<b>BOOT</b> interface ready');requestAnimationFrame(loop);
 
-/* ---------- motion intro ---------- */
-const INTRO={on:false},STAR_P='M12 0c.9 7.3 4.7 11.1 12 12-7.3.9-11.1 4.7-12 12-.9-7.3-4.7-11.1-12-12 7.3-.9 11.1-4.7 12-12z',STAR=`<svg class="i4" viewBox="0 0 24 24"><path d="${STAR_P}"/></svg>`;
-const IC={mic:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',code:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',mem:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',pulse:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'};
-const IG={dots:[...Array(70)].map(()=>({x:Math.random(),y:Math.random(),r:.6+Math.random()*1.7,v:.008+Math.random()*.03,p:Math.random()*6.28,c:Math.random()<.2}))};
-/* ===== CLEAN BOOT (INTRO REPLACED BY 3D CORE) ===== */
-started = true;
-busy = false;
-cineSkip = false;
-app.classList.remove("hold", "zoomin");
-document.body.classList.remove("cine");
-B.classList.add("reveal");
-setTimeout(function(){ B.classList.remove("reveal"); setState("idle"); }, 1200);
-try{ var ri = document.getElementById("replayIntro"); if(ri) ri.onclick = function(){ toast("Intro disabled · 3D Core active"); }; }catch(e){}
-if(location.hash === "#zeus") setTimeout(function(){ activate("zeus"); }, 500);
-
-/* ===== NEXT-GEN 3D HOLOGRAPHIC PARTICLE CORE ===== */
-(function init3DParticleCore(){
-  var cv = document.getElementById("coreCanvas");
-  if(!cv){ setTimeout(init3DParticleCore, 80); return; }
-  var ctx = cv.getContext("2d");
-  var N = 560, pts = [];
-  for(var i = 0; i < N; i++){
-    var yy = 1 - 2 * (i + 0.5) / N;
-    var rr = Math.sqrt(Math.max(0, 1 - yy * yy));
-    var ph = i * 2.399963229728653;
-    pts.push({
-      x: Math.cos(ph) * rr,
-      y: yy,
-      z: Math.sin(ph) * rr,
-      sz: 1.1 + (i % 3) * 0.45,
-      halo: (i % 4 === 0)
-    });
-  }
-  var PERSP = 3.4, rotY = 0, rotX = 0.22;
-  var spinSpd = 0.8, tgtSpin = 0.8, waveP = 0, heart = 0;
-  var pAmp = 0, tgtPAmp = 0, typeAgt = 0, lastType = 0, aVol = 0;
-  var micAn = null, micBuf = null, micStr = null;
-  var coreState = "idle", lastAppState = "idle";
-
-  function setCoreState(s){
-    coreState = s;
-    var el = document.getElementById("coreStatusText");
-    var dot = document.getElementById("coreStatusDot");
-    var z = (typeof mode !== "undefined" && mode === "zeus");
-    if(el){
-      if(s === "thinking") el.textContent = z ? "STORM GATHERING" : "NEURAL PROCESSING";
-      else if(s === "speaking") el.textContent = z ? "ZEUS PROCLAIMING" : "VOICE SYNTHESIS";
-      else if(s === "listening") el.textContent = z ? "AWAITING COMMAND" : "LISTENING ACTIVELY";
-      else if(s === "typing") el.textContent = "SYNAPSE INTERFACING";
-      else el.textContent = z ? "OLYMPUS ONLINE" : "3D NEURAL CORE ACTIVE";
-    }
-    if(dot){
-      if(s === "thinking"){ dot.style.background = "#ffb84d"; dot.style.boxShadow = "0 0 10px #ffb84d"; }
-      else if(s === "speaking"){ dot.style.background = "#5cf0a8"; dot.style.boxShadow = "0 0 10px #5cf0a8"; }
-      else if(s === "listening"){ dot.style.background = "#ff5588"; dot.style.boxShadow = "0 0 10px #ff5588"; }
-      else if(s === "typing"){ dot.style.background = "#a78bfa"; dot.style.boxShadow = "0 0 10px #a78bfa"; }
-      else{ dot.style.background = "var(--ac)"; dot.style.boxShadow = "0 0 8px var(--ac)"; }
-    }
-  }
-
-  // Real microphone reactivity
-  function startMic(){
-    if(micStr) return;
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-    navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(function(st){
-      micStr = st;
-      var AC = window.AudioContext || window.webkitAudioContext;
-      var ac2 = (typeof AU !== "undefined" && AU && AU.ctx) ? AU.ctx : new AC();
-      try{ if(ac2.state === "suspended") ac2.resume(); }catch(e){}
-      var src = ac2.createMediaStreamSource(st);
-      micAn = ac2.createAnalyser();
-      micAn.fftSize = 128;
-      src.connect(micAn);
-      micBuf = new Uint8Array(micAn.frequencyBinCount);
-    }).catch(function(){});
-  }
-  function stopMic(){
-    try{ if(micStr){ micStr.getTracks().forEach(function(t){ t.stop(); }); micStr = null; micAn = null; } }catch(e){}
-  }
-
-  // Typing listener on the chat input box
-  var inpEl = document.getElementById("inp");
-  if(inpEl){
-    inpEl.addEventListener("input", function(){
-      lastType = performance.now();
-      typeAgt = Math.min(2.8, typeAgt + 0.6);
-      if(coreState === "idle") setCoreState("typing");
-    });
-    inpEl.addEventListener("keydown", function(){
-      lastType = performance.now();
-      typeAgt = Math.min(2.8, typeAgt + 0.4);
-      if(coreState === "idle") setCoreState("typing");
-    });
-  }
-
-  // Poll and react to AURA global state
-  function pollState(){
-    var s = (typeof state !== "undefined") ? state : "idle";
-    if(s !== lastAppState){
-      lastAppState = s;
-      if(s === "thinking"){ setCoreState("thinking"); }
-      else if(s === "speaking"){ setCoreState("speaking"); startMic(); }
-      else if(s === "listening"){ setCoreState("listening"); startMic(); }
-      else { setCoreState("idle"); stopMic(); }
-    }
-  }
-
-  var W = 640, H = 640, CX = 320, CY = 320, lastNow = performance.now();
-
-  function render(now){
-    requestAnimationFrame(render);
-    var dt = Math.min(0.07, (now - lastNow) / 1000);
-    lastNow = now;
-    pollState();
-    if(coreState === "typing" && now - lastType > 650) setCoreState("idle");
-
-    // Sound / Voice volume analysis
-    if(micAn && micBuf){
-      micAn.getByteFrequencyData(micBuf);
-      var sum = 0;
-      for(var k = 0; k < micBuf.length; k++) sum += micBuf[k];
-      aVol += (sum / (micBuf.length * 255) - aVol) * 0.25;
-    } else if(coreState === "speaking" || coreState === "listening"){
-      aVol += (0.35 + 0.3 * Math.sin(now * 0.015) + 0.15 * Math.cos(now * 0.031) - aVol) * 0.14;
-    } else {
-      aVol *= 0.88;
-    }
-
-    // Dynamic state parameters (spin speeds and wave amplitudes)
-    if(coreState === "thinking"){
-      tgtSpin = 8.2;       // Jor se ghume jab think kare
-      tgtPAmp = 0.55;
-    } else if(coreState === "speaking"){
-      tgtSpin = 1.6;
-      tgtPAmp = 0.5 + aVol * 1.8;
-    } else if(coreState === "listening"){
-      tgtSpin = 2.2;
-      tgtPAmp = 0.45 + aVol * 2.2;
-    } else if(coreState === "typing"){
-      tgtSpin = 3.2;       // Movement on typing
-      tgtPAmp = 0.28 + typeAgt * 0.22;
-    } else {
-      tgtSpin = 0.8;       // Calm floating idle
-      tgtPAmp = 0.12;
-    }
-
-    var spinLerp = (coreState === "thinking") ? 0.09 : 0.05;
-    spinSpd += (tgtSpin - spinSpd) * spinLerp;
-    pAmp += (tgtPAmp - pAmp) * 0.1;
-    typeAgt *= 0.92;
-    rotY += dt * spinSpd * 1.75;
-    rotX = 0.22 + Math.sin(now * 0.0009) * 0.08;
-    waveP += dt * (coreState === "speaking" ? 12 : (coreState === "thinking" ? 22 : 3.5));
-    heart += dt * (coreState === "thinking" ? 7.5 : 2.2);
-
-    var breathe = 1 + Math.sin(heart) * 0.035 + pAmp * 0.12;
-    var R = Math.min(CX, CY) * 0.52 * breathe;
-    var isZ = (typeof mode !== "undefined" && mode === "zeus");
-    var pc1 = isZ ? "rgba(255,100,50," : "rgba(92,225,255,";
-    var pc2 = isZ ? "rgba(255,210,130," : "rgba(212,247,255,";
-    var rc = isZ ? "rgba(255,74,46," : "rgba(63,210,255,";
-
-    ctx.clearRect(0, 0, W, H);
-    ctx.save();
-    ctx.translate(CX, CY);
-
-    // 1. Central Ambient Halo
-    var nP = 0.5 + 0.5 * Math.sin(heart * 1.5) + pAmp * 0.4;
-    var grd = ctx.createRadialGradient(0, 0, 0, 0, 0, R * (1.15 + pAmp * 0.2));
-    grd.addColorStop(0, isZ ? "rgba(255,80,30," + (0.3 + nP * 0.2) + ")" : "rgba(63,210,255," + (0.24 + nP * 0.18) + ")");
-    grd.addColorStop(0.55, isZ ? "rgba(255,40,10,0.06)" : "rgba(63,210,255,0.05)");
-    grd.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = grd;
-    ctx.beginPath();
-    ctx.arc(0, 0, R * 1.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 2. Gyroscopic Counter-Rotating 3D Orbital Rings
-    for(var ri = 0; ri < 3; ri++){
-      var rr2 = [R * 1.28, R * 1.52, R * 1.76][ri];
-      var sdir = (ri % 2 === 0 ? 1 : -1) * (1 + ri * 0.35);
-      ctx.save();
-      ctx.rotate(rotY * sdir * 0.38 + ri * 0.9);
-      var tilt = (ri - 1) * 0.3 + Math.sin(waveP * 0.25) * 0.08;
-      var ra = 0.16 + (coreState === "thinking" ? 0.42 : 0.08) + pAmp * 0.2;
-      ctx.strokeStyle = rc + Math.min(0.95, ra) + ")";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rr2, rr2 * Math.abs(0.28 + tilt * 0.22), tilt, 0, Math.PI * 2);
-      ctx.stroke();
-      // Orbital energy nodes
-      for(var si = 0; si < 3 + ri; si++){
-        var sa = rotY * sdir + (si / (3 + ri)) * Math.PI * 2;
-        ctx.fillStyle = isZ ? "rgba(255,225,170,0.95)" : "rgba(255,255,255,0.95)";
-        ctx.shadowColor = rc + "1)";
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(Math.cos(sa) * rr2, Math.sin(sa) * rr2 * Math.abs(0.28 + tilt * 0.22), 2.2 + (si % 2), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      }
-      ctx.restore();
-    }
-
-    // 3. Audio Shockwave Ripples (during voice output / input)
-    if(coreState === "speaking" || coreState === "listening"){
-      for(var sw = 0; sw < 3; sw++){
-        var prog = ((heart * 0.58 + sw / 3) % 1);
-        ctx.strokeStyle = rc + (0.45 * (1 - prog) * (0.4 + pAmp)) + ")";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(0, 0, R * (1 + prog * 0.75), 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
-    // 4. Volumetric 3D Fibonacci Sphere (560 Particles)
-    var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-    var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-    var proj = [];
-    for(var pi = 0; pi < N; pi++){
-      var p = pts[pi], px = p.x, py = p.y, pz = p.z;
-      if(coreState === "speaking"){
-        var df = 1 + Math.sin(waveP + py * 6 + pi * 0.1) * 0.09 * (pAmp + aVol);
-        px *= df; py *= df; pz *= df;
-      } else if(coreState === "thinking"){
-        var jg = Math.sin(waveP * 2.5 + pi) * 0.045;
-        px += jg; pz += Math.cos(waveP * 2.5 + pi) * 0.045;
-      } else if(coreState === "typing"){
-        var tj = Math.sin(waveP * 4.2 + pi * 0.3) * 0.055 * typeAgt;
-        px += tj; py += tj * 0.5;
-      }
-      var x1 = px * cosY - pz * sinY;
-      var z1 = px * sinY + pz * cosY;
-      var y1 = py * cosX - z1 * sinX;
-      var z2 = py * sinX + z1 * cosX;
-      var sc3 = PERSP / (PERSP + z2);
-      proj.push({ sx: x1 * R * sc3, sy: y1 * R * sc3, z: z2, sc: sc3, halo: p.halo, bsz: p.sz });
-    }
-
-    // Depth sort: back to front
-    proj.sort(function(a, b){ return a.z - b.z; });
-
-    for(var di = 0; di < N; di++){
-      var d = proj[di];
-      var dsz = Math.max(0.6, d.bsz * d.sc * breathe);
-      var dal = Math.max(0.08, Math.min(1, (d.sc - 0.48) * 1.6)) * (0.65 + pAmp * 0.35);
-      ctx.fillStyle = (d.sc > 1.05 ? pc2 : pc1) + dal + ")";
-      ctx.beginPath();
-      ctx.arc(d.sx, d.sy, dsz, 0, Math.PI * 2);
-      ctx.fill();
-      if(d.halo && d.sc > 1.12){
-        ctx.fillStyle = (d.sc > 1.05 ? pc2 : pc1) + (dal * 0.3) + ")";
-        ctx.beginPath();
-        ctx.arc(d.sx, d.sy, dsz * 2.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // 5. Dynamic Neural Synapse Connections between foreground particles
-    ctx.lineWidth = 0.75;
-    for(var li = N - 65; li < N; li += 2){
-      var la = proj[li];
-      if(!la || la.sc < 1.08) continue;
-      for(var lj = li + 1; lj < Math.min(N, li + 8); lj++){
-        var lb = proj[lj];
-        if(!lb || lb.sc < 1.08) continue;
-        var ldx = la.sx - lb.sx, ldy = la.sy - lb.sy;
-        var ld2 = Math.sqrt(ldx * ldx + ldy * ldy);
-        if(ld2 < 38){
-          ctx.strokeStyle = pc1 + ((1 - ld2 / 38) * 0.32 * (la.sc - 1.06)) + ")";
-          ctx.beginPath();
-          ctx.moveTo(la.sx, la.sy);
-          ctx.lineTo(lb.sx, lb.sy);
-          ctx.stroke();
-        }
-      }
-    }
-
-    // 6. Glowing Quantum Core Nucleus
-    var nl = 0.5 + 0.5 * Math.sin(heart * 1.4) + pAmp * 0.35;
-    var ng = ctx.createRadialGradient(0, 0, 0, 0, 0, 24 + nl * 10);
-    ng.addColorStop(0, isZ ? "rgba(255,255,220," + (0.92 + nl * 0.08) + ")" : "rgba(225,252,255," + (0.9 + nl * 0.1) + ")");
-    ng.addColorStop(0.42, isZ ? "rgba(255,160,60,0.52)" : "rgba(103,232,249,0.52)");
-    ng.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = ng;
-    ctx.beginPath();
-    ctx.arc(0, 0, 24 + nl * 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = isZ ? "rgba(255,245,200," + (0.88 + nl * 0.12) + ")" : "rgba(230,253,255," + (0.88 + nl * 0.12) + ")";
-    ctx.beginPath();
-    ctx.arc(0, 0, 4.5 + nl * 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 7. Holographic Lens Flare Streak
-    var fa = 0.08 + pAmp * 0.15 + (coreState === "thinking" ? 0.2 : 0);
-    var fg = ctx.createLinearGradient(-R * 1.8, 0, R * 1.8, 0);
-    fg.addColorStop(0, "rgba(0,0,0,0)");
-    fg.addColorStop(0.5, rc + fa + ")");
-    fg.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = fg;
-    ctx.fillRect(-R * 1.8, -1.2, R * 3.6, 2.4);
-
-    ctx.restore();
-  }
-  requestAnimationFrame(render);
-})();
-/* ===== END 3D HOLOGRAPHIC CORE ===== */
-</script>
-
-
-
-
-
-
-
-
-
-
-
-
-<script id="aura-engine-hook">
+const INTRO={on:false};
+$('#inp').addEventListener('input',()=>{CORE.typeT=Math.min(1,CORE.typeT+.45);coreRipple(.8)});
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{auInit();if(started&&!AU.bed&&!busy)startBed(mode)}));
+started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');FLU.tk=1;FLU.surge=.5;setTimeout(()=>B.classList.remove('reveal'),2600);coreInit();if(location.hash=='#zeus')setTimeout(()=>activate('zeus'),1200);
+</script><script id="aura-engine-hook">
 /* The interface is the reference file, untouched. This block is the only addition:
    1. plugs AURA's real backend into the reference's own hook (window.AURA_HOOKS.send)
    2. adds Mesh + Attach to its + menu, using the reference's own markup and classes   */
@@ -709,6 +504,17 @@ if(location.hash === "#zeus") setTimeout(function(){ activate("zeus"); }, 500);
       if(window.__auraBootErrors.length > 20) window.__auraBootErrors.shift();
     }catch(err){}
   });
+
+  /* One icon set for every control. Emoji in a label render at a different size,
+     baseline and colour on every OS, so a button read as chat decoration. These are
+     15px strokes that inherit currentColor, like the rest of the interface. */
+  window.AURA_IC = window.AURA_IC || function(name){
+    var P = {"user":"<circle cx=\"12\" cy=\"8\" r=\"3.6\"/><path d=\"M4.5 20a7.5 7.5 0 0 1 15 0\"/>","gear":"<circle cx=\"12\" cy=\"12\" r=\"3.1\"/><path d=\"M12 2.8v2.4M12 18.8v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7\"/>","camera":"<path d=\"M3 8h3l2-2h8l2 2h3v11H3z\"/><circle cx=\"12\" cy=\"13\" r=\"3.2\"/>","toolbox":"<rect x=\"3\" y=\"8\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2\"/>","book":"<path d=\"M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z\"/><path d=\"M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5\"/>","layers":"<path d=\"M12 3 3 8l9 5 9-5z\"/><path d=\"M3 13l9 5 9-5\"/>","terminal":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M7 9l3 3-3 3M13 15h4\"/>","mic":"<rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/>","wave":"<path d=\"M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>","bolt":"<path d=\"M13.6 2 5 13.6h5.6L9.4 22 19 9.6h-5.9z\"/>","eye":"<path d=\"M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z\"/><circle cx=\"12\" cy=\"12\" r=\"2.8\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>","paperclip":"<path d=\"M20 11.5 12.6 19a4.6 4.6 0 0 1-6.5-6.5l7.8-7.8a3.1 3.1 0 0 1 4.4 4.4L10.7 16a1.6 1.6 0 0 1-2.2-2.2l6.6-6.6\"/>","link":"<path d=\"M9.5 14.5 14.5 9.5\"/><path d=\"M8 11 6 13a3.5 3.5 0 0 0 5 5l2-2\"/><path d=\"M16 13l2-2a3.5 3.5 0 0 0-5-5l-2 2\"/>","code":"<path d=\"M9 4H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2M15 4h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2\"/>","play":"<path d=\"M7 5l12 7-12 7z\"/>"};
+    var p = P[name]; if(!p) return '';
+    return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' +
+      'style="flex:none">' + p + '</svg>';
+  };
   window.addEventListener("unhandledrejection", function(e){
     try{
       window.__auraBootErrors.push({ at: Date.now(), msg: "promise: " + String((e && e.reason && (e.reason.message || e.reason)) || "rejected"), src: "", line: 0 });
@@ -2346,7 +2152,7 @@ function makeQR(text) {
   var ov = document.createElement("div");
   ov.className = "ov"; ov.id = "auraMeshOv";
   ov.innerHTML =
-    '<div class="mod pn"><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">\uD83D\uDCE1 MESH</h3>' +
+    '<div class="mod pn"><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">MESH</h3>' +
     '<button id="amuX" type="button" aria-label="Close" style="margin-left:auto;background:none;border:0;color:#8ea1b2;font-size:16px;cursor:pointer">\u2715</button></div>' +
     '<p style="color:var(--dim);font:12.5px var(--f2);margin:6px 0 10px">Pair this device with another. Host on one, join with the six-digit code on the other.</p>' +
     '<p id="amuStatus" style="font:12.5px var(--f2);color:var(--dim);margin:0 0 10px">not connected</p>' +
@@ -2378,14 +2184,14 @@ function makeQR(text) {
     '</div>' +
 '<div id="amuPushRow" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)">' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
-        '<button class="b" id="amuPush">\uD83D\uDD14 Background alerts</button>' +
+        '<button class="b" id="amuPush">Background alerts</button>' +
         '<button class="b" id="amuPushTest" style="display:none">\u2709 Test</button>' +
       '</div>' +
       '<div id="amuPushState" style="font:11.5px/1.45 var(--f2);color:var(--dim);margin-top:6px">Off \u2014 orders arrive only while AURA is open</div>' +
     '</div>' +
     '<div id="amuContactsRow" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)">' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
-        '<button class="b" id="amuContacts">\uD83D\uDCD3 Contacts (0)</button>' +
+        '<button class="b" id="amuContacts">Contacts (0)</button>' +
         '<span style="font:11px var(--f2);color:var(--dim)">host can say: \u201ccall Rahul\u201d</span>' +
       '</div>' +
       '<div id="amuContactsBox" style="display:none;margin-top:8px">' +
@@ -2818,7 +2624,7 @@ function makeQR(text) {
   function auraCall(number, name){
     var num = String(number || "").replace(/[^+\d]/g, "");
     if(!num) return false;
-    try{ tell("\uD83D\uDCDE Calling " + (name || num) + " \u2026"); }catch(e){}
+    try{ tell("Calling " + (name || num) + " \u2026"); }catch(e){}
     try{ location.href = "tel:" + num; }catch(e){}
     setTimeout(function(){
       /* the dialer took over — nothing else to do. If AURA was in the background when the
@@ -2840,7 +2646,7 @@ function makeQR(text) {
         c.innerHTML = '<div style="width:100%;max-width:420px;background:#0a1520;border:1px solid rgba(120,215,255,.28);border-radius:20px;padding:18px;text-align:center;color:#e9f5ff">' +
           '<div id="acsName" style="font:700 17px Inter,system-ui,sans-serif;margin-bottom:4px"></div>' +
           '<div id="acsNum" style="color:#8ea1b2;font-size:13px;margin-bottom:14px"></div>' +
-          '<a id="acsCall" href="#" style="display:block;padding:14px;border-radius:14px;background:linear-gradient(135deg,#48c8ff,#2f7bff);color:#04121f;font:700 15px Inter,system-ui,sans-serif;text-decoration:none">\uD83D\uDCDE Call now</a>' +
+          '<a id="acsCall" href="#" style="display:block;padding:14px;border-radius:14px;background:linear-gradient(135deg,#48c8ff,#2f7bff);color:#04121f;font:700 15px Inter,system-ui,sans-serif;text-decoration:none">Call now</a>' +
           '<button id="acsClose" style="margin-top:10px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#cfe9ff;font:600 12.5px Inter,system-ui,sans-serif">Close</button></div>';
         document.body.appendChild(c);
         c.querySelector("#acsClose").onclick = function(){ c.style.display = "none"; };
@@ -2857,7 +2663,7 @@ function makeQR(text) {
     var list = contactsGet();
     var box = $("#amuCList");
     var btn = $("#amuContacts");
-    if(btn) btn.textContent = "\uD83D\uDCD3 Contacts (" + list.length + ")";
+    if(btn) btn.textContent = "Contacts (" + list.length + ")";
     if(!box) return;
     if(!list.length){ box.innerHTML = '<div style="color:var(--dim)">No contacts on this device yet.</div>'; return; }
     box.innerHTML = list.slice(0, 60).map(function(c, i){
@@ -2989,7 +2795,7 @@ function makeQR(text) {
       if(tgt.scheme){
         /* the app's own scheme: Android opens it directly, no chooser forced by us */
         try{ location.href = tgt.scheme; }catch(e){}
-        tell("\uD83D\uDCF1 " + String(arg).slice(0, 40));
+        tell("" + String(arg).slice(0, 40));
         done("opened app " + arg);
         /* if no app answered the scheme we are still here — load the web version beside
            AURA instead of on top of it */
@@ -3007,7 +2813,7 @@ function makeQR(text) {
     }
     if(cmd === "speak"){
       var ok = meshSpeak(arg);
-      tell("\uD83D\uDD0A " + arg.slice(0, 60));
+      tell("" + arg.slice(0, 60));
       done(ok ? "spoken" : "speech not available");
       return;
     }
@@ -3095,8 +2901,8 @@ function makeQR(text) {
           (j.cmds || []).forEach(function(c){
             mesh.seen.push(String(c.id));
             if(c.cmd === "say"){
-              tell("\uD83D\uDCE1 " + (c.arg || ""));
-              try{ if(typeof window.addMsg === "function") window.addMsg("a", "\uD83D\uDCE1 " + (c.arg || "")); }catch(e){}
+              tell("" + (c.arg || ""));
+              try{ if(typeof window.addMsg === "function") window.addMsg("a", "" + (c.arg || "")); }catch(e){}
               return;
             }
             /* every other command ACTS on this device — joining the mesh was the consent,
@@ -3193,7 +2999,7 @@ function makeQR(text) {
     try{
       var r = new SR();
       r.lang = "en-IN"; r.interimResults = false; r.maxAlternatives = 1;
-      tell("\uD83C\uDFA4 Listening for the order\u2026");
+      tell("Listening for the order\u2026");
       r.onresult = function(ev){
         var said = ev.results[0][0].transcript;
         $("#amuCmd").value = said;
@@ -3268,7 +3074,7 @@ function makeQR(text) {
   }
   function pushLabel(txt, ok, extra){
     var el = $("#amuPushState"); if(el) el.textContent = txt;
-    var b = $("#amuPush"); if(b) b.textContent = ok ? "\uD83D\uDD14 Background alerts: on" : "\uD83D\uDD14 Background alerts";
+    var b = $("#amuPush"); if(b) b.textContent = ok ? "Background alerts: on" : "Background alerts";
     var t = $("#amuPushTest"); if(t) t.style.display = ok ? "" : "none";
     window.__auraPush = { on: !!ok, fingerprint: pushState.fp, label: txt, extra: extra || null };
   }
@@ -3400,7 +3206,7 @@ function makeQR(text) {
   var tools = $("#tools");
   if(tools){
     var closeMenus = function(){ [].forEach.call(document.querySelectorAll(".menu"), function(m){ m.classList.remove("on"); }); };
-    var bm = document.createElement("button"); bm.type = "button"; bm.id = "auraMeshBtn"; bm.innerHTML = "\uD83D\uDCE1 Mesh";
+    var bm = document.createElement("button"); bm.type = "button"; bm.id = "auraMeshBtn"; bm.innerHTML = AURA_IC('link') + ' Mesh';
     /* A <label for=...> opens the file picker natively. Calling input.click() from a
        tap handler is blocked or ignored in several mobile browsers (and in some
        in-app webviews), which is exactly the "attach kuch nahi karta" report. */
@@ -3732,14 +3538,14 @@ function makeQR(text) {
         }));
         /* the button said Stop but only ever started speech — a second tap read the
            same paragraph again. It is a real toggle now. */
-        bar.appendChild(mkBtn("\uD83D\uDD0A Speak", function(btn){
+        bar.appendChild(mkBtn("Speak", function(btn){
           var sp = window.speechSynthesis;
           if(!sp){ if(typeof tell === "function") tell("Voice does not work in this browser"); return; }
-          if(sp.speaking || sp.pending){ sp.cancel(); btn.textContent = "\uD83D\uDD0A Speak"; return; }
+          if(sp.speaking || sp.pending){ sp.cancel(); btn.textContent = "Speak"; return; }
           speakText(span.textContent);
           btn.textContent = "\u23F8 Stop";
           var iv = setInterval(function(){
-            if(!sp.speaking && !sp.pending){ btn.textContent = "\uD83D\uDD0A Speak"; clearInterval(iv); }
+            if(!sp.speaking && !sp.pending){ btn.textContent = "Speak"; clearInterval(iv); }
           }, 400);
         }));
         bubble.appendChild(bar);
@@ -4987,7 +4793,10 @@ function makeQR(text) {
       var asking = false;
       var ask = async function(override){
         if(asking) return;
-        var q = String(override != null ? override : (p.querySelector('#auraCopQ').value || '')).trim();
+        /* `ask` is also the button's onclick, so the first argument can be the click
+           event itself. String(event) is "[object PointerEvent]", which the brain then
+           answered as if that were the question. Only a real string may override the box. */
+        var q = String(typeof override === 'string' ? override : (p.querySelector('#auraCopQ').value || '')).trim();
         if(!q) return;
         asking = true;
         var btn = p.querySelector('#auraCopAsk');
@@ -5044,14 +4853,14 @@ function makeQR(text) {
         if(micJob){ try{ micJob.cancel(); }catch(e){} micIdle(); copProgress(''); return; }
         micBtn.textContent = '\u25A0';
         copAnswer('');
-        copProgress('\uD83C\uDFA4 Listening \u2014 speak now\u2026');
+        copProgress('Listening \u2014 speak now\u2026');
         var job = copRecord({
           maxMs: 15000,
           silenceMs: 1200,
           onLevel: function(l){
             var bars = '\u2581\u2582\u2583\u2584\u2585\u2586\u2587';
             var n = Math.max(1, Math.min(7, Math.round(l * 7)));
-            copProgress('\uD83C\uDFA4 ' + bars.slice(0, n) + ' listening\u2026');
+            copProgress('' + bars.slice(0, n) + ' listening\u2026');
           }
         });
         micJob = job;
@@ -5079,7 +4888,7 @@ function makeQR(text) {
       };
       var photoBtn = p.querySelector('#auraCopPhoto');
       if(photoBtn) photoBtn.onclick = function(){ copPickPhoto(); };
-      p.querySelector('#auraCopAsk').onclick = ask;
+      p.querySelector('#auraCopAsk').onclick = function(){ ask(); };
       p.querySelector('#auraCopQ').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(); } });
       /* the PiP button needs BOTH the API and a top-level page: inside an app frame
          (the Anna window is an iframe) requestWindow cannot work, so hiding it is
@@ -5475,7 +5284,11 @@ function makeQR(text) {
       co.askBusy = true;
       try{
         if(!co.on){
-          await copStart();
+          /* The screen picker can never answer: a browser without a user gesture, a
+             permission prompt left open, an embedded webview. Awaiting it used to hang
+             here forever, so the text answer below never ran and Ask looked dead. Bound
+             the wait — no stream in 9s means "answer without the screen". */
+          await copWithin(copStart().then(function(){ return true; }), 9000, false);
           if(!co.on) return null;
         }
         /* the first frame arrives a moment after the share starts — wait for a real one
@@ -5898,25 +5711,25 @@ function makeQR(text) {
     (function toolsMenu(){
       var GROUPS = [
         { title: "Ask", rows: [
-          { x: 'deep',  icon: '\uD83E\uDDE0', name: 'Deep think', sub: 'slower, careful answers for hard questions', toggle: true },
-          { x: 'agent', icon: '\uD83D\uDEE0', name: 'Agent', sub: 'plans and finishes a multi-step task', toggle: true },
-          { x: 'live',  icon: '\uD83C\uDF99', name: 'Live voice', sub: 'keep the mic open between answers', toggle: true },
-          { x: 'robot', icon: '\uD83E\uDD16', name: 'Robot voice', sub: 'deeper, slower spoken replies', toggle: true }
+          { x: 'deep',  icon: 'layers', name: 'Deep think', sub: 'slower, careful answers for hard questions', toggle: true },
+          { x: 'agent', icon: 'terminal', name: 'Agent', sub: 'plans and finishes a multi-step task', toggle: true },
+          { x: 'live',  icon: 'mic', name: 'Live voice', sub: 'keep the mic open between answers', toggle: true },
+          { x: 'robot', icon: 'wave', name: 'Robot voice', sub: 'deeper, slower spoken replies', toggle: true }
         ] },
         { title: "See & sign", rows: [
-          { x: 'cam', icon: '\uD83D\uDCF7', name: 'Camera', sub: 'sign language, live captions and vision in one place' },
-          { id: 'auraCopBtn', icon: '', name: 'Co-Pilot', sub: 'watches the frame and helps on screen' },
-          { x: 'docs', icon: '\uD83D\uDCD8', name: 'Guide', sub: 'a tour of every control, and how it works' }
+          { x: 'cam', icon: 'camera', name: 'Camera', sub: 'sign language, live captions and vision in one place' },
+          { id: 'auraCopBtn', icon: 'eye', name: 'Co-Pilot', sub: 'watches the frame and helps on screen' },
+          { x: 'docs', icon: 'book', name: 'Guide', sub: 'a tour of every control, and how it works' }
         ] },
         { title: "Files & devices", rows: [
-          { attach: true, icon: '\uD83D\uDCCE', name: 'Attach', sub: 'PDF, Word, text, code or a photo' },
-          { mesh: true, icon: '\uD83D\uDCE1', name: 'Mesh', sub: 'pair another device to this chat' }
+          { attach: true, icon: 'paperclip', name: 'Attach', sub: 'PDF, Word, text, code or a photo' },
+          { mesh: true, icon: 'link', name: 'Mesh', sub: 'pair another device to this chat' }
         ] },
         { title: "App", rows: [
-          { x: 'set',    icon: '\u2699', name: 'Settings', sub: 'voice, theme, account' },
-          { x: 'remind', icon: '\u23F1', name: 'Reminder', sub: 'a timer alert, in this tab' },
-          { x: 'wake',   icon: '\u2728', name: 'Wake word', sub: 'say \u201cAura\u201d to start listening', toggle: true },
-          { forge: true, icon: '\uD83C\uDF00', name: 'Code Forge', sub: 'write and run code in the app' }
+          { x: 'set',    icon: 'gear', name: 'Settings', sub: 'voice, theme, account' },
+          { x: 'remind', icon: 'clock', name: 'Reminder', sub: 'a timer alert, in this tab' },
+          { x: 'wake',   icon: 'wave', name: 'Wake word', sub: 'say \u201cAura\u201d to start listening', toggle: true },
+          { forge: true, icon: 'code', name: 'Code Forge', sub: 'write and run code in the app' }
         ] }
       ];
       function closeMenus(){ [].forEach.call(document.querySelectorAll('.menu'), function(m){ m.classList.remove('on'); }); }
@@ -6104,7 +5917,7 @@ function makeQR(text) {
            leaves the signature behind — so the missing .at-ic is what triggers a repaint */
         if(node.dataset.atSig !== sig || !node.querySelector('.at-ic')){
           node.dataset.atSig = sig;
-          node.innerHTML = '<span class="at-ic">' + row.icon + '</span>' +
+          node.innerHTML = '<span class="at-ic">' + (row.icon && row.icon.charAt(0) === '<' ? row.icon : (window.AURA_IC ? window.AURA_IC(row.icon) : '')) + '</span>' +
             '<span class="at-tx"><b>' + row.name + '</b><small>' + row.sub + '</small></span>' +
             (row.toggle ? '<span class="at-sw" aria-hidden="true"><i></i></span>' : '<span class="at-chev">\u203A</span>');
         }
@@ -6715,7 +6528,7 @@ function makeQR(text) {
         var p = prof || profileGet();
         var btn = document.getElementById("acct");
         if(btn){
-          var inner = "\uD83D\uDC64 <span id=\"acn\">" + esc(show) + "</span>";
+          var inner = AURA_IC('user') + ' <span id="acn">' + esc(show) + "</span>";
           if(p && (p.photo || p.name)){
             inner = '<span style="display:inline-flex;align-items:center;gap:7px">' + avatarHTML(p, 18) +
               '<span id="acn">' + esc(p.name || show) + '</span></span>';
@@ -7001,7 +6814,7 @@ function makeQR(text) {
       b.id = 'auraSearchBtn';
       b.type = 'button';
       b.title = 'Search';
-      b.innerHTML = '\uD83D\uDD0D';
+      b.innerHTML = AURA_IC('search');
       b.style.cssText = 'display:none;align-items:center;justify-content:center;width:34px;height:34px;margin-right:6px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#cfe9ff;font-size:15px;cursor:pointer;flex:0 0 auto';
       row.insertBefore(b, anchor || plus);
       b.onclick = function(e){
@@ -7032,7 +6845,7 @@ function makeQR(text) {
       lab.id = 'auraAttachBtn';
       lab.setAttribute('for', 'auraFilePicker');
       lab.title = 'Attach a file';
-      lab.innerHTML = '\uD83D\uDCCE';
+      lab.innerHTML = AURA_IC('paperclip');
       lab.style.cssText = 'display:none;align-items:center;justify-content:center;width:34px;height:34px;' +
         'margin-right:6px;border-radius:10px;border:1px solid rgba(255,255,255,.12);' +
         'background:rgba(255,255,255,.04);color:#cfe9ff;font-size:15px;cursor:pointer;flex:0 0 auto';
@@ -7276,8 +7089,8 @@ function makeQR(text) {
     m = t.match(/^(?:search|google|khojo|dhundo)\s+(.+)$/i);
     if(m){
       var q2 = t.replace(/^(?:search|google|khojo|dhundo)\s+/i, "").trim();
-      if(meshHostSend("open", "https://www.google.com/search?q=" + encodeURIComponent(q2), "\uD83D\uDD0E " + q2.slice(0, 30))) return true;
-      return auraDo("https://www.google.com/search?q=" + encodeURIComponent(q2), "\uD83D\uDD0E " + q2.slice(0, 40));
+      if(meshHostSend("open", "https://www.google.com/search?q=" + encodeURIComponent(q2), "" + q2.slice(0, 30))) return true;
+      return auraDo("https://www.google.com/search?q=" + encodeURIComponent(q2), "" + q2.slice(0, 40));
     }
     m = t.match(/^(?:call|dial|phone|milao|lagao)\s+(.+)$/i);
     if(m){
@@ -7291,7 +7104,7 @@ function makeQR(text) {
           guess = allc.filter(function(c){ return said.indexOf(String(c.n || "").toLowerCase()) >= 0; })[0] || null;
         }
         if(!guess){
-          if(!allc.length) tell("Add a number in Contacts first \u2014 mesh panel \u2192 \uD83D\uDCD3 Contacts");
+          if(!allc.length) tell("Add a number in Contacts first \u2014 mesh panel \u2192 Contacts");
           else tell("Who should I call? " + allc.slice(0, 3).map(function(c){ return c.n; }).join(", "));
           return true;
         }
@@ -7299,7 +7112,7 @@ function makeQR(text) {
       }
       var digits = who.replace(/[^\d+]/g, "").replace(/\D/g, "");
       if(digits.length >= 6){
-        if(meshHostSend("call", who, "\uD83D\uDCDE " + who.slice(0, 20))) return true;
+        if(meshHostSend("call", who, "Calling " + who.slice(0, 20))) return true;
         auraCall(who, who);
         return true;
       }
@@ -7308,7 +7121,7 @@ function makeQR(text) {
       if(mesh.code && mesh.role === "host"){
         api("/v1/mesh/command", { code: mesh.code, cmd: "callname", arg: who, from: nodeId })
           .then(function(j){
-            tell(j.queued ? ("\uD83D\uDCDE " + who + " calling \u00b7 " + j.queued + " device") : "No device is in this mesh");
+            tell(j.queued ? ("Calling " + who + " calling \u00b7 " + j.queued + " device") : "No device is in this mesh");
           }).catch(function(e){ tell("Could not place the call \u00b7 " + e.message); });
         return true;
       }
@@ -7317,7 +7130,7 @@ function makeQR(text) {
         auraCall(hit.t, hit.n);
         return true;
       }
-      try{ var near = contactsNear(who, 3); tell("Contact not found: " + who + (near.length ? " · nearest: " + near.join(", ") : "") + " \u00b7 add it in the mesh panel \u2192 \uD83D\uDCD3 Contacts"); }catch(e){}
+      try{ var near = contactsNear(who, 3); tell("Contact not found: " + who + (near.length ? " · nearest: " + near.join(", ") : "") + " \u00b7 add it in the mesh panel \u2192 Contacts"); }catch(e){}
       return true;
     }
     /* "stop" / "band karo" closes whatever AURA opened, without leaving the app */
@@ -7504,13 +7317,13 @@ function makeQR(text) {
           return tell('Voice is not available on this page \u2014 reload it and try again');
         }
         mark(true);
-        show('\uD83C\uDFA4 Listening\u2026 speak now', true);
+        show('Listening\u2026 speak now', true);
         listening = true;
         var job = window.__auraHear.record({ maxMs: 20000, silenceMs: 1200 });
         capture = { close: function(){ try{ job.cancel(); }catch(e){} } };
         job.promise.then(function(blob){
           listening = false; capture = null; mark(false);
-          show('\uD83C\uDFA4 Transcribing\u2026', true);
+          show('Transcribing\u2026', true);
           return window.__auraHear.stt(blob);
         }).then(function(text){
           listening = false; capture = null; mark(false);
@@ -7541,11 +7354,11 @@ function makeQR(text) {
           return;
         }
         mark(true);
-        show('\uD83C\uDFA4 Starting the microphone\u2026', true);
+        show('Starting the microphone\u2026', true);
         /* if the permission prompt is still waiting, say so instead of hanging forever */
         var waited = setTimeout(function(){
           if(listening) return;
-          show('\uD83C\uDFA4 Waiting for microphone permission\u2026', true);
+          show('Waiting for microphone permission\u2026', true);
           tell('Press Allow in the browser so AURA can hear you');
           /* a prompt that is never answered must not leave the button stuck on */
           setTimeout(function(){ if(!listening){ hide(); mark(false); } }, 15000);
@@ -7588,7 +7401,7 @@ function makeQR(text) {
               tell('I did not hear anything — tap the mic and speak');
               return;
             }
-            show('\uD83C\uDFA4 Transcribing\u2026', true);
+            show('Transcribing\u2026', true);
             transcribe(wav).then(function(text){
               var t = tidySpeech(text);
               sent = false;
@@ -7637,7 +7450,7 @@ function makeQR(text) {
           capture = { close: closeCapture };
           listening = true;
           mark(true);
-          show('\uD83C\uDFA4 Listening\u2026 speak now', true);
+          show('Listening\u2026 speak now', true);
           maxTimer = setTimeout(finish, 20000);
         }).catch(function(e){
           clearTimeout(waited);
@@ -7686,7 +7499,7 @@ function makeQR(text) {
         var hadImage = !!document.querySelector('#auraFiles img');
         setTimeout(function(){
           if(document.querySelectorAll('#msgs .m').length > base) return;  /* already answered */
-          show(hadImage ? '\uD83D\uDCF7 Reading the photo\u2026' : '\u26A1 Thinking\u2026', false);
+          show(hadImage ? 'Reading the photo\u2026' : 'Thinking\u2026', false);
           var iv = setInterval(function(){
             /* the reply adds one bubble; anything beyond the user's own line ends it */
             if(document.querySelectorAll('#msgs .m').length > base + 1){ clearInterval(iv); hide(); }
