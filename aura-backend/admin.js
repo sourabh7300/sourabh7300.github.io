@@ -179,6 +179,15 @@ function create(opts) {
   const attention = typeof o.attention === "function" ? o.attention : () => [];
   const selfcheck = typeof o.selfcheck === "function" ? o.selfcheck : async () => [];
   const crashes = typeof o.crashes === "function" ? o.crashes : () => [];
+  /* the owner's own Firebase id token — the same one AURA stores after Google sign-in.
+     This is the reason the room no longer needs ADMIN_PASSWORD_HASH at all. */
+  const verifyToken = typeof o.verifyToken === "function" ? o.verifyToken : null;
+  const ownerUids = String(env.MAKER_UIDS || "").split(",").map(s => s.trim()).filter(Boolean);
+  function isOwner(who) {
+    if (!who || !who.uid) return false;
+    if (ownerUids.indexOf(String(who.uid)) !== -1) return true;
+    return /^(maker|ceo|owner|admin)$/i.test(String(who.role || ""));
+  }
 
   const router = express.Router();
 
@@ -222,7 +231,7 @@ function create(opts) {
     res.setHeader("Content-Security-Policy",
       "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; " +
       "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-    res.type("html").send(PAGE.page({ nonce, build: safe(build, "") }));
+    res.type("html").send(PAGE.page({ nonce, build: safe(build, ""), tokenLogin: !!verifyToken }));
   });
 
   /* ---- setup state, before sign-in ---- */
@@ -231,6 +240,7 @@ function create(opts) {
     res.json({
       ok: true,
       configured: cfg.configured,
+      token: !!verifyToken,
       source: cfg.source,
       user: cfg.configured ? cfg.user : null,
       problem: cfg.configured ? null : cfg.error,
@@ -266,6 +276,44 @@ function create(opts) {
     res.setHeader("Set-Cookie", cookieHeader(req, s.id, Math.floor(SESSION_TTL / 1000)));
     audit(req, "login", "ok");
     res.json({ ok: true, user: cfg.user, csrf: s.csrf, expires: s.expires, idleMinutes: IDLE_TTL / 60000 });
+  });
+
+  /* ---- sign in with the AURA account (no password needed) ----
+     AURA's Admin tab opens /admin#t=<id token>. The page posts it here, this route
+     verifies it with Firebase and checks the owner list, and only then sets the same
+     HttpOnly session the password path uses. Nothing about the token is stored. */
+  router.post("/api/admin/login-token", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!verifyToken) {
+      return res.status(503).json({ error: "Account sign-in is not available on this service.", detail: cfg.error });
+    }
+    if (!sameOrigin(req)) { audit(req, "login-token", "blocked-origin"); return res.status(403).json({ error: "Cross-origin request refused." }); }
+    const ip = String(req.ip || "?");
+    const gate = throttle.check(ip);
+    if (gate.blocked) {
+      audit(req, "login-token", "throttled");
+      res.setHeader("Retry-After", String(gate.retryAfter));
+      return res.status(429).json({ error: "Too many attempts. Try again in " + Math.max(1, Math.ceil(gate.retryAfter / 60)) + " minute(s)." });
+    }
+    const idToken = String((req.body || {}).idToken || "").slice(0, 4096);
+    if (!idToken) return res.status(400).json({ error: "Sign in to AURA first, then open this room from Settings → Admin." });
+    let who = null;
+    try { who = await verifyToken(idToken); } catch (e) { who = null; }
+    if (!who) {
+      throttle.fail(ip);
+      audit(req, "login-token", "bad-token");
+      return res.status(401).json({ error: "That sign-in could not be verified. Sign in to AURA again and reopen the Control room." });
+    }
+    if (!isOwner(who)) {
+      audit(req, "login-token", "not-owner", who.email || who.uid || "");
+      return res.status(403).json({ error: "This account (" + (who.email || who.uid) + ") is not on the owner list." });
+    }
+    throttle.reset(ip);
+    const name = String(who.email || who.uid || "owner").slice(0, 60);
+    const s = sessions.create(name);
+    res.setHeader("Set-Cookie", cookieHeader(req, s.id, Math.floor(SESSION_TTL / 1000)));
+    audit(req, "login-token", "ok", name);
+    res.json({ ok: true, user: name, csrf: s.csrf, expires: s.expires, idleMinutes: IDLE_TTL / 60000 });
   });
 
   /* ---- sign out ---- */

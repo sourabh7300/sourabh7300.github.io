@@ -17,6 +17,8 @@ function page(opts) {
   const o = opts || {};
   const nonce = esc(o.nonce || "");
   const build = esc(o.build || "");
+  /* token sign-in is offered when the service can verify the owner's AURA account */
+  const tokenLogin = !!o.tokenLogin;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -84,6 +86,12 @@ function page(opts) {
   input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:#33507f}
   .field{margin-bottom:14px}
   .login{max-width:420px;margin:7vh auto 0}
+  .steps{margin:12px 0 0;padding-left:20px;line-height:1.75}
+  .steps li{margin:3px 0}
+  #setupView .acts{margin:16px 0 0}
+  a.primary{display:inline-block;padding:9px 18px;border-radius:9px;color:#fff;text-decoration:none;font-weight:600;
+    background:linear-gradient(180deg,#4364d6,#3550b8);border:1px solid #4160cc}
+  a.primary:hover{filter:brightness(1.07)}
   .banner{border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14px;border:1px solid}
   .banner.bad{background:#2a1015;border-color:#5b2230;color:#ffd7dc}
   .banner.good{background:#0f231b;border-color:#1f5540;color:#c9ffe6}
@@ -124,13 +132,25 @@ function page(opts) {
 
   <!-- ---------- setup ---------- -->
   <section id="setupView" class="card hidden">
-    <h2>One step before this room opens</h2>
-    <p>The control room has no password on this service yet, so it is closed on purpose — an admin page with a default password is a back door.</p>
-    <p>Make a hash on your machine, then paste it into the service's environment variables and redeploy:</p>
-    <pre>node aura-backend/admin-hash.js 'your-long-password'
+    <h2>Owner sign-in</h2>
+    <div id="setupToken" class="${tokenLogin ? "" : "hidden"}">
+      <p>This room opens with the AURA account that owns the app. No password to set, no environment variable to paste.</p>
+      <ol class="steps">
+        <li>Open AURA and sign in with the owner Google account.</li>
+        <li>Go to <b>Settings &rarr; Admin</b> and press <b>Control room</b>.</li>
+        <li>That button carries your session here, and this page signs itself in.</li>
+      </ol>
+      <p class="acts"><a class="primary" href="https://sourabh7300.github.io/aura/" target="_blank" rel="noopener">Open AURA</a></p>
+      <p class="muted fine">The link looks like <code>/admin#t=&hellip;</code>. The token is verified on the server against Firebase and the owner list before any session cookie is set, and it is dropped from the address bar as soon as it is used.</p>
+    </div>
+    <div id="setupPassword" class="${tokenLogin ? "hidden" : ""}">
+      <p>The control room has no password on this service yet, so it is closed on purpose &mdash; an admin page with a default password is a back door.</p>
+      <p>Make a hash on your machine, then paste it into the service's environment variables and redeploy:</p>
+      <pre>node aura-backend/admin-hash.js 'your-long-password'
 # then set:  ADMIN_PASSWORD_HASH=&lt;the printed hash&gt;
 # optional:  ADMIN_USER=owner</pre>
-    <p class="muted">Prefer one variable? <code>ADMIN_PASSWORD</code> also works, but it must be 12+ characters; it is hashed in memory at boot and never written anywhere.</p>
+      <p class="muted">Prefer one variable? <code>ADMIN_PASSWORD</code> also works, but it must be 12+ characters; it is hashed in memory at boot and never written anywhere.</p>
+    </div>
     <div id="setupWhy" class="muted"></div>
   </section>
 
@@ -296,21 +316,41 @@ function page(opts) {
   }
 
   /* ---------- views ---------- */
+  /* the owner link from AURA carries #t=<id token> */
+  function tokenFromHash(){
+    var m = String(location.hash || "").match(/(?:^#|&)t=([^&#?]+)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+
   function renderBoot(cfg){
     S.configured = !!(cfg && cfg.configured);
-    show($("setupView"), !S.configured);
-    if(!S.configured){
+    S.token = !!(cfg && cfg.token);
+    $("dot").className = "dot bad";
+    show($("appView"), false);
+    show($("refreshBtn"), false);
+    show($("outBtn"), false);
+    if(!S.configured && !S.token){
+      show($("setupView"), true);
+      show($("setupToken"), false);
+      show($("setupPassword"), true);
       show($("loginView"), false);
       $("setupWhy").textContent = (cfg && cfg.problem) || "";
-      $("dot").className = "dot bad";
       return;
     }
-    show($("loginView"), true);
-    var u = $("user");
-    if(u && cfg.user) u.value = cfg.user;
+    show($("setupView"), !S.configured);
+    show($("setupToken"), !S.configured);
+    show($("setupPassword"), false);
+    /* in account mode the password advice is noise: the room is meant to open this way */
+    $("setupWhy").textContent = (S.configured || S.token) ? "" : ((cfg && cfg.problem) || "");
+    show($("loginView"), S.configured);
+    if(S.configured){
+      var u = $("user");
+      if(u && cfg.user) u.value = cfg.user;
+    }
   }
 
   function signedIn(on, who){
+    if(on) show($("setupView"), false);
     show($("appView"), on);
     show($("loginView"), !on && S.configured);
     show($("refreshBtn"), on);
@@ -336,7 +376,11 @@ function page(opts) {
       stat("AI key bank", (num(keys.live) || 0) + " / " + (num(keys.total) || 0), "live / total"),
       stat("Crashes", num(ov.crashes), ov.lastCrash ? "last " + ago(ov.lastCrash.at) : "none this boot"),
       stat("Memory", (ov.rssMB ? ov.rssMB + " MB" : "—"), ov.node || ""),
-      stat("Sessions", num(d.sessions), "admin sessions in memory")
+      stat("Sessions", num(d.sessions), "admin sessions in memory"),
+      stat("Accounts", ov.accounts || "—", "Firebase admin SDK"),
+      stat("Push", ov.push || "—", "VAPID keys"),
+      stat("Boot", ov.bootStage || "—", ov.bootErr ? String(ov.bootErr).slice(0, 46) : "no boot error"),
+      stat("Vision key", keys.vision ? "set" : "missing", "Gemini vision and speech")
     ].join("");
     $("who").textContent = S.user ? "signed in as " + S.user : "";
     var list = d.attention || [];
@@ -475,15 +519,32 @@ function page(opts) {
       .then(function(){ btn.disabled = false; });
   });
 
-  /* boot: are we configured, and are we already signed in? */
+  function enter(d){
+    S.csrf = (d && d.csrf) || "";
+    S.user = (d && d.user) || "";
+    signedIn(true, "signed in as " + S.user);
+    banner("");
+    setTab("overview");
+  }
+
+  /* boot: the hash token first (AURA's Control room button), then an existing session */
+  var hashToken = tokenFromHash();
+  if(hashToken) history.replaceState(null, "", location.pathname + location.search);
+
   api("/api/admin/config-status").then(function(cfg){
     renderBoot(cfg);
-    if(!cfg.configured) return;
+    if(hashToken){
+      return api("/api/admin/login-token", { method: "POST", body: { idToken: hashToken } })
+        .then(enter)
+        .catch(function(e){
+          banner((e && e.message) || "That sign-in was not accepted — open the Control room from AURA again.");
+          show($("setupView"), !S.configured);
+        });
+    }
+    if(!S.configured && !S.token) return;
     return api("/api/admin/session").then(function(s){
-      if(!s.signedIn){ signedIn(false); return; }
-      S.csrf = s.csrf || ""; S.user = s.user || "";
-      signedIn(true, "signed in as " + S.user);
-      setTab("overview");
+      if(s.signedIn) enter(s);
+      else if(S.configured) signedIn(false);
     });
   }).catch(function(e){
     banner(e.message || "This server did not answer.");

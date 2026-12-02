@@ -777,6 +777,15 @@ const ADMIN_ROOM = ADMIN.create({
   env: process.env,
   build: () => BUILD,
   crashes: () => bootCrashes,
+  /* the owner signs the control room in with the same Google account AURA already
+     trusts: verify the id token here, then admin.js checks the uid against MAKER_UIDS */
+  verifyToken: async (idToken) => {
+    if (!fbAdmin) return null;
+    try {
+      const d = await fbAdmin.auth().verifyIdToken(String(idToken || ""));
+      return { uid: d.uid, email: d.email || "", role: d.role || "" };
+    } catch (e) { return null; }
+  },
   overview: () => {
     const now = Date.now();
     let q = {};
