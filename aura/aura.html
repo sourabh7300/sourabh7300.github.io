@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="0f61fbf0dc99"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="2517f0c6aa6a"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -166,7 +166,7 @@ body.cine .app,body.cine .ov{pointer-events:none}
 <div class="g2c">
 <div class="card2"><h4>Account</h4><div class="acc"><div class="av3">S</div><div><b>Guest session</b><small>Sign in to keep chats and memory on every device</small></div></div><div class="btnrow"><button class="b pr" id="g1">Continue with Google</button><button class="b" id="g2">Phone number</button></div><label class="lbl">Your name</label><input type="text" id="nameIn" placeholder="Sourabh"></div>
 <div class="card2"><h4>Personality</h4><p class="muted">Plays the activation sequence and switches the whole interface. You can also say or type "activate zeus".</p><div class="msw" id="msw2"><i></i><button data-m="aura">AURA</button><button data-m="zeus">ZEUS</button></div><div class="persc"><div><b>AURA</b><small>Calm, precise and thoughtful</small></div><div><b>ZEUS</b><small>Decisive, bold, maximum output</small></div></div></div>
-<div class="card2"><h4>Voice and sound</h4><div class="row"><div><b>Voice replies</b><p>AURA reads answers out loud</p></div><button class="tg on" id="tv"></button></div><div class="row"><div><b>Voice speed</b></div><input type="range" id="vr" min="6" max="16" value="10"></div><div class="row"><div><b>Voice pitch</b></div><input type="range" id="vp" min="2" max="18" value="10"></div><div class="row"><div><b>UI sounds</b><p>Soft ticks and effects</p></div><button class="tg on" id="ts"></button></div><div class="btnrow"><button class="b" id="tt">▶ Test voice</button></div></div>
+<div class="card2"><h4>Voice and sound</h4><div class="row"><div><b>Voice replies</b><p>Speak under an answer reads it aloud</p></div><button class="tg on" id="tv"></button></div><div class="row"><div><b>Voice speed</b></div><input type="range" id="vr" min="6" max="16" value="10"></div><div class="row"><div><b>Voice pitch</b></div><input type="range" id="vp" min="2" max="18" value="10"></div><div class="row"><div><b>UI sounds</b><p>Soft ticks and effects</p></div><button class="tg on" id="ts"></button></div><div class="btnrow"><button class="b" id="tt">▶ Test voice</button></div></div>
 <div class="card2"><h4>Appearance and language</h4><div class="row"><div><b>Accent colour</b><p>For the current personality</p></div><div class="sw" id="sws"></div></div><div class="row"><div><b>Language</b><p>Speech recognition language</p></div><button class="b" id="lg">English</button></div><div class="row"><div><b>Display</b><p>Full screen for a cleaner view</p></div><button class="b" id="fs">Fullscreen</button></div></div>
 </div></div></section>
 </main>
@@ -410,8 +410,8 @@ const nm=l.match(/my name is (\w+)/);if(nm){const n=nm[1];remember('name',n);ret
 if(/\bcode\b|python|script|program/.test(l)){setTimeout(()=>goTab('code'),1000);return z?'Opening the Code Forge. Write, run and fix code at full speed.':'Opening the Code Forge. Write, run and debug right inside the interface.'}
 if(/^(hi|hello|hey)\b/.test(l))return z?'Ready. What are we building?':'Hello. Reasoning ready. Voice, code, vision and web search are active.';
 return z?`"${q}". Understood. (Demo reply. Connect your engine through window.AURA_HOOKS.send and I will answer for real.)`:`I heard: "${q}". (Demo reply. Connect your engine with window.AURA_HOOKS.send to get real answers.)`}
-async function send(q){q=q.trim();if(!q)return;ac();const cm=parseCmd(q);if(cm){addMsg('u',q);$('#inp').value='';if(cm==mode){const r=cm=='zeus'?'ZEUS is already active.':'AURA is already active.';const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;speak(r)}else activate(cm);return}addMsg('u',q);$('#inp').value='';setState('thinking');$('#think').classList.add('on');SFX.tick();if(mode=='zeus'){SFX.zap();FLU.surge=.9}
-await sleep(500+Math.random()*500);let r;try{r=await(window.AURA_HOOKS.send?window.AURA_HOOKS.send(q,mode):reply(q))}catch(e){r='Engine error: '+e.message}$('#think').classList.remove('on');setState('speaking');const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;saveChat();speak(r);slog(`<b>CHAT</b> ${q.slice(0,40)}`)}
+async function send(q){q=q.trim();if(!q)return;ac();const cm=parseCmd(q);if(cm){addMsg('u',q);$('#inp').value='';if(cm==mode){const r=cm=='zeus'?'ZEUS is already active.':'AURA is already active.';const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;setState('idle')}else activate(cm);return}addMsg('u',q);$('#inp').value='';setState('thinking');$('#think').classList.add('on');SFX.tick();if(mode=='zeus'){SFX.zap();FLU.surge=.9}
+await sleep(500+Math.random()*500);let r;try{r=await(window.AURA_HOOKS.send?window.AURA_HOOKS.send(q,mode):reply(q))}catch(e){r='Engine error: '+e.message}$('#think').classList.remove('on');setState('speaking');const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;saveChat();setState('idle');slog(`<b>CHAT</b> ${q.slice(0,40)}`)}
 $('#send').onclick=()=>send($('#inp').value);$('#inp').onkeydown=e=>{if(e.key=='Enter')send(e.target.value)};
 
 function saveChat(){if(!curChat){curChat={id:Date.now(),title:convo[0].t.slice(0,48)};chats.unshift(curChat)}curChat.msgs=convo.slice();curChat.ts=Date.now();store.set('chats',chats.slice(0,40))}
@@ -793,32 +793,12 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
      last wrapper wins, so a wrapper was never a reliable place to speak from: the
      answer appeared on screen and the page stayed silent. The chat log itself is the
      one thing every reply path writes to, so the voice watches that instead. */
-  (function watchReplies(){
-    function attach(){
-      var box = document.getElementById("msgs");
-      if(!box) return setTimeout(attach, 400);
-      if(box.__auraSpeakWatch) return;
-      box.__auraSpeakWatch = true;
-      try{
-        new MutationObserver(function(records){
-          for(var i = 0; i < records.length; i++){
-            var added = records[i].addedNodes;
-            for(var j = 0; j < added.length; j++){
-              var n = added[j];
-              if(!n || n.nodeType !== 1 || !n.classList || !n.classList.contains("a")) continue;
-              if(n.__auraSaid) continue;
-              n.__auraSaid = true;
-              if(auraMuted()) continue;
-              var body = n.lastElementChild || n;
-              var text = String(body.textContent || "").trim();
-              if(text) VOICE.say(text.slice(0, 420));
-            }
-          }
-        }).observe(box, { childList: true });
-      }catch(e){}
-    }
-    attach();
-  })();
+  /* ANSWERS ARE NOT READ ALOUD ANY MORE.
+     This observer spoke every new answer bubble the moment it appeared, so AURA talked
+     over the user on every question and there was nothing to press to stop it — the
+     reason the Speak button looked broken and no Stop control could be found. Voice now
+     starts only from the Speak button under an answer, or from Test voice. */
+
 
   function devName(){
     /* every paired phone was called "Device", so the list was a column of clones.
@@ -3691,7 +3671,7 @@ function makeQR(text) {
           if(!sp){ if(typeof tell === "function") tell("Voice does not work in this browser"); return; }
           if(sp.speaking || sp.pending){ sp.cancel(); btn.textContent = "Speak"; return; }
           speakText(span.textContent);
-          btn.textContent = "\u23F8 Stop";
+          btn.textContent = "Stop";
           var iv = setInterval(function(){
             if(!sp.speaking && !sp.pending){ btn.textContent = "Speak"; clearInterval(iv); }
           }, 400);
@@ -9746,13 +9726,13 @@ function makeQR(text) {
     on: false, ready: false, loading: false,
     video: null, ownStream: null, camAsked: 0,
     gesture: null, face: null, loopErr: 0,
-    raf: 0, lastDetect: 0, lastFace: 0, ticks: 0, camErr: '',
+    raf: 0, lastDetect: 0, lastFace: 0, ticks: 0, camErr: '', gen: 0,
     held: { name: '', since: 0 },
     fired: {},
     pinchClose: 0,
     audioCtx: null, micStream: null, analyser: null, micBuf: null,
     energy: 0, onsets: [], pace: 0, tension: 0, joy: 0, focus: 0,
-    raw: 'neutral', mood: 'neutral', since: 0, lastNote: 0
+    raw: 'neutral', mood: 'neutral', since: 0, lastNote: 0, lastName: ''
   };
 
   const core = () => window.AURA_CORE || null;
@@ -9772,6 +9752,28 @@ function makeQR(text) {
 
   /* ---------------- UI: HUD toggle + badge + camera-modal button ---------------- */
   function hudCss() {
+    /* a 1000px window wrapped "07:32 PM" onto two lines and squeezed the brand; these
+       three rules keep the header on one line at every width the bar is shown */
+    if (!document.getElementById('auraHeadCss')) {
+      const st = document.createElement('style');
+      st.id = 'auraHeadCss';
+      st.textContent =
+        '#clk{white-space:nowrap}' +
+        '.dockw{position:relative;z-index:40}' +
+        /* .persel clips its children, so the persona menu was cut away entirely —
+           the button looked dead while the menu was open behind the clip */
+        '.persel{position:relative;z-index:2;overflow:visible}' +
+        /* the layout module clips the model column to 104px (data-crow=model); that clip
+           cut the 300px persona menu away, so the switch looked dead */
+        '#card .crow .persel[data-crow=\"model\"]{overflow:visible}' +
+        '.menu.on{opacity:1;animation-fill-mode:both}' +
+        '.menu{z-index:120}' +
+        '.permenu,.plusmenu{pointer-events:auto}' +
+        '.topr .ib{white-space:nowrap}' +
+        '.brandl small{white-space:nowrap}' +
+        '@media(max-width:1080px){#tabs button{padding:8px 11px}}';
+      document.head.appendChild(st);
+    }
     if ($('auraSyncCss')) return;
     const st = document.createElement('style');
     st.id = 'auraSyncCss';
@@ -9898,7 +9900,14 @@ function makeQR(text) {
     if (S.loading) { while (S.loading) await sleep(120); return S.ready; }
     S.loading = true;
     try {
-      const mp = await import(MP + '/vision_bundle.mjs');
+      /* one retry with a fresh URL: a half-finished CDN response otherwise left the
+         switch permanently at "starting" with no explanation */
+      let mp = null, loadErr = null;
+      for (let attempt = 0; attempt < 2 && !mp; attempt++) {
+        try { mp = await import(MP + '/vision_bundle.mjs' + (attempt ? '?r=' + Date.now() : '')); }
+        catch (e) { loadErr = e; await sleep(400); }
+      }
+      if (!mp) throw loadErr || new Error('vision bundle did not load');
       const files = await mp.FilesetResolver.forVisionTasks(WAT);
       /* the two models used to be created one after the other, and a failed GPU
          attempt threw away the whole pair and built it again on CPU — the 30 s the
@@ -9920,10 +9929,18 @@ function makeQR(text) {
           face: pair[1].status === 'fulfilled' ? pair[1].value : null
         };
       };
-      let got = await build('GPU');
-      if (!got.gesture || !got.face) {
-        const cpu = await build('CPU');
-        got = { gesture: got.gesture || cpu.gesture, face: got.face || cpu.face };
+      /* a WebGL context that never resolves is a real failure mode: the switch sat at
+         "starting…" forever while the loop threw. Each attempt now has a deadline and
+         the CPU path always gets its turn. */
+      const bounded = (p, ms) => Promise.race([
+        p,
+        new Promise((r) => setTimeout(() => r({ gesture: null, face: null }), ms))
+      ]);
+      let got = await bounded(build('GPU'), 10000);
+      if (!got.gesture) {
+        /* the CPU path is the slow but reliable one — a first run compiles the wasm */
+        const cpu = await bounded(build('CPU'), 75000);
+        got = { gesture: cpu.gesture, face: got.face || cpu.face };
       }
       if (!got.gesture) throw new Error('gesture model did not start');
       S.gesture = got.gesture;
@@ -9933,7 +9950,8 @@ function makeQR(text) {
       if(S.on && !liveFeed()) paintBadge('SYNC · waiting for camera — allow it');
       return true;
     } catch (e) {
-      note('Sync needs the MediaPipe models — check the connection');
+      S.loadErr = String((e && e.message) || e);
+      note('Sync could not start its models on this device — camera works, gestures do not');
       return false;
     } finally {
       S.loading = false;
@@ -9949,9 +9967,9 @@ function makeQR(text) {
     }
     return null;
   }
-  function openOwnCamera() {
+  function openOwnCamera(force) {
     if (!S.on || liveFeed() || S.ownStream) return;
-    if (Date.now() - S.camAsked < 15000) return;          /* no prompt storms */
+    if (!force && Date.now() - S.camAsked < 15000) return;   /* no prompt storms */
     S.camAsked = Date.now();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       S.camErr = 'unsupported';
@@ -10078,7 +10096,7 @@ function makeQR(text) {
   function topGesture(res) {
     const list = (res && res.gestures && res.gestures[0]) || [];
     const best = list[0];
-    return best && best.score > 0.55 ? best.categoryName : '';
+    return best && best.score > 0.45 ? best.categoryName : '';
   }
   /* pinch is not a recognizer category — it comes from the landmarks the same model
      returns: thumb tip (4) to index tip (8), divided by the hand's own length so the
@@ -10105,6 +10123,10 @@ function makeQR(text) {
   }
   function handleGestures(res, now) {
     const name = topGesture(res);
+    if (name && name !== S.lastName) {
+      S.lastName = name;
+      paintBadge('SYNC · ' + name.replace(/_/g, ' ').toLowerCase() + ' seen');
+    }
     if (!name || name === 'None') { S.held.name = ''; S.held.since = 0; }
     else if (S.held.name !== name) { S.held.name = name; S.held.since = now; }
     if (name === 'Open_Palm') {
@@ -10227,6 +10249,10 @@ function makeQR(text) {
   /* ---------------- the 8 FPS detection step (the HUD keeps its own 60) ----------- */
   function tick(now) {
     if (!S.on || document.hidden) return;
+    /* nothing to recognise with yet — the 8 FPS loop used to throw on every frame while
+       the models were still loading, which is why a hand in front of the camera did
+       nothing and the error count climbed */
+    if (!S.gesture) return;
     if (now - S.lastDetect < 1000 / DETECT_FPS - 1) return;
     S.lastDetect = now;
     S.ticks++;
@@ -10236,7 +10262,7 @@ function makeQR(text) {
       const res = S.gesture.recognizeForVideo(v, now);
       handleGestures(res, now);
     } catch (e) { S.loopErr++; }
-    if (now - S.lastFace > 1000 / FACE_FPS) {
+    if (S.face && now - S.lastFace > 1000 / FACE_FPS) {
       S.lastFace = now;
       try { readFace(S.face.detectForVideo(v, now)); } catch (e) { S.loopErr++; }
     }
@@ -10280,9 +10306,11 @@ function makeQR(text) {
     if (S.on) return true;
     S.on = true;
     S.lastDetect = 0; S.lastFace = 0; S.ticks = 0; S.loopErr = 0; S.camErr = '';
+    S.camAsked = 0;              /* a new press may ask for the camera again */
     S.fired = {};
     S.pinchClose = 0;
     S.bootMs = null;
+    const gen = ++S.gen;
     const tBoot = performance.now();
     paintButtons();
     paintBadge('SYNC · starting…');
@@ -10292,8 +10320,17 @@ function makeQR(text) {
     note('SYNC · starting — allow the camera');
     const models = load();
     const voice = startVoice();
-    if (!liveFeed()) openOwnCamera();
+    if (!liveFeed()) openOwnCamera(true);
+    let loadingTick = 0;
+    const loading = setInterval(function(){
+      loadingTick++;
+      if (S.ready) { clearInterval(loading); return; }
+      paintBadge('SYNC · loading models · ' + loadingTick + 's');
+    }, 1000);
     const ok = await models;
+    clearInterval(loading);
+    /* the user may have pressed the chip again while it was loading — that press wins */
+    if (!S.on || gen !== S.gen) return false;
     if (!ok) { S.on = false; paintButtons(); return false; }
     const modelsMs = Math.round(performance.now() - tBoot);
     await voice;
@@ -10309,6 +10346,8 @@ function makeQR(text) {
   }
   function disable() {
     S.on = false;
+    S.gen++;                       /* cancels an enable() that is still loading */
+
     if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
     try { if (S.ownStream) S.ownStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
     S.ownStream = null;
@@ -10336,7 +10375,7 @@ function makeQR(text) {
       on: S.on, ready: S.ready, mood: S.mood,
       tension: +S.tension.toFixed(2), joy: +S.joy.toFixed(2), focus: +S.focus.toFixed(2),
       energy: +S.energy.toFixed(2), pace: +S.pace.toFixed(2),
-      fps: DETECT_FPS, ticks: S.ticks, errors: S.loopErr, boot: S.bootMs,
+      fps: DETECT_FPS, ticks: S.ticks, errors: S.loopErr, boot: S.bootMs, loadErr: S.loadErr || '',
       camera: liveFeed() ? 'live' : (S.camErr || 'none'),
       freeze: !!(core() && core().frozen && core().frozen()),
       palette: core() && core().palette ? core().palette() : null
@@ -12386,47 +12425,96 @@ function makeQR(text) {
     return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); };
   var toast = function(m){ try{ if(typeof window.toast === "function") window.toast(m); }catch(e){} };
 
-  /* ---------------- 1. SETTINGS: every loose row gets a home ----------------
-     The engine writes its extra rows onto the page itself, so they used to sit on the
-     bare background under the two reference cards. Each row now goes into the card of
-     its own section, however late it arrives. */
+  /* ---------------- 1. SETTINGS: one grid, no stray rows ----------------
+     Two things came from the engine writing its rows after the reference had already
+     laid out its cards:
+       · the Sound row was appended to the panel instead of the page, so it showed as a
+         bare strip under the cards with no card around it;
+       · the other rows became full-width cards below a two-column grid, so the page
+         read as two different designs stitched together.
+     Every row now lands in the card of its own section — Sound joins "Voice and sound",
+     the orb colour joins "Appearance" — and the remaining sections join the same grid
+     as the reference's own cards. */
+  function settingsGrid(page){ return page.querySelector(".g2c") || page; }
+  function cardsIn(page){
+    var grid = page.querySelector(".g2c");
+    return grid ? [].slice.call(grid.children).filter(function(n){ return n.classList.contains("card2"); }) : [];
+  }
+  function mergeInto(page, re, node){
+    var cards = cardsIn(page);
+    for(var i = 0; i < cards.length; i++){
+      var h = cards[i].querySelector(":scope > h4");
+      if(h && re.test(h.textContent || "")){
+        cards[i].appendChild(node);
+        node.style.marginTop = "10px";
+        node.style.paddingTop = "10px";
+        node.style.borderTop = "1px solid rgba(255,255,255,.08)";
+        return true;
+      }
+    }
+    return false;
+  }
   function sectionOf(n){
     var t = String(n.id || "") + " " + String(n.textContent || "").slice(0, 90);
     if(/services/i.test(t)) return "Services";
     if(/full tour|show tour/i.test(t)) return "Guide";
-    if(/orb colour/i.test(t)) return "Orb colour";
-    if(/install aura/i.test(t)) return "Install";
-    if(/sound \u00b7|spoken answers/i.test(t)) return "Sound";
-    return "More controls";
+    if(/install aura|browser menu|add to home/i.test(t)) return "Install";
+    return "";
   }
   function sectionCard(page, title){
+    var grid = settingsGrid(page);
     var id = "auraSetSec-" + title.toLowerCase().replace(/[^a-z]+/g, "-");
-    var card = page.querySelector("#" + id);
+    var card = grid.querySelector("#" + id);
     if(!card){
       card = document.createElement("div");
       card.className = "card2";
       card.id = id;
       card.innerHTML = "<h4>" + title + "</h4>";
-      page.appendChild(card);
+      grid.appendChild(card);
     }
     return card;
+  }
+  /* rows the engine appends to the panel rather than the page (the Sound row) */
+  function adoptPanelRows(page){
+    var panel = page.parentElement;
+    if(!panel) return;
+    [].forEach.call(panel.children, function(n){
+      if(n === page || /^(SCRIPT|STYLE)$/.test(n.tagName)) return;
+      if(n.classList && n.classList.contains("page")) return;
+      page.appendChild(n);
+    });
   }
   function packSettings(){
     var page = $("#p-set .page");
     if(!page) return;
+    adoptPanelRows(page);
     var loose = [].filter.call(page.children, function(n){
       if(/^(SCRIPT|STYLE)$/.test(n.tagName)) return false;
       if(n.classList.contains("ph2") || n.classList.contains("card2") || n.classList.contains("g2c")) return false;
       return true;
     });
-    if(!loose.length) return;
     loose.forEach(function(n){
-      var card = sectionCard(page, sectionOf(n));
+      var title = sectionOf(n);
+      var t = String(n.id || "") + " " + String(n.textContent || "").slice(0, 90);
+      if(/sound \u00b7|spoken answers|mesh voice/i.test(t)){
+        if(mergeInto(page, /voice|sound/i, n)) return;
+      }
+      if(/orb colour|orb color/i.test(t)){
+        if(mergeInto(page, /appearance/i, n)) return;
+      }
+      if(!title){
+        var sec = n.querySelector ? n.querySelector("b, h4, strong") : null;
+        title = sec ? String(sec.textContent || "").trim().slice(0, 24) : "More controls";
+      }
+      var card = sectionCard(page, title);
       card.appendChild(n);
-      var prev = n.style.marginTop, prevPad = n.style.paddingTop, prevBorder = n.style.borderTop;
-      n.style.marginTop = "0";
-      if(n.id !== "auraServicesRow"){ n.style.paddingTop = "0"; n.style.borderTop = "0"; }
-      void prev; void prevPad; void prevBorder;
+      n.style.marginTop = "10px";
+      n.style.paddingTop = "10px";
+      n.style.borderTop = "1px solid rgba(255,255,255,.08)";
+    });
+    /* a card left with only its heading is noise; an empty grid child breaks the page */
+    [].forEach.call(page.querySelectorAll("[id^=auraSetSec-]"), function(c){
+      if(c.children.length < 2) c.remove();
     });
   }
   var packT = null;
@@ -12436,6 +12524,10 @@ function makeQR(text) {
     if(!page){ setTimeout(watchSettings, 600); return; }
     queuePack();
     try{ new MutationObserver(queuePack).observe(page, { childList: true }); }catch(e){}
+    var panel = page.parentElement;
+    if(panel){
+      try{ new MutationObserver(queuePack).observe(panel, { childList: true }); }catch(e){}
+    }
     var tab = $('#tabs button[data-p="set"]');
     if(tab) tab.addEventListener("click", function(){ setTimeout(packSettings, 120); setTimeout(packSettings, 700); });
   }
@@ -12594,8 +12686,8 @@ function makeQR(text) {
 
   /* ---------------- 3. ADMIN (owner only) ---------------- */
   var adminReady = false, adminData = { users: [], usage: null, health: null };
-  /* the console opens itself the first time the owner's token is accepted in this tab;
-     a reload inside the same tab keeps whatever page they were on */
+  /* the console opens the first time the owner's token is accepted in this tab; a
+     reload inside the same tab keeps whatever page they were on */
   var adminOpened = (function(){ try{ return sessionStorage.getItem("aura_admin_opened") === "1"; }catch(e){ return false; } })();
 
   function token(){ try{ return localStorage.getItem("aura_id_token") || ""; }catch(e){ return ""; } }
@@ -12711,11 +12803,11 @@ function makeQR(text) {
     }
   }
 
-  /* the numbers are read from the backend; a console that only updates on a click is
-     not "live", so it re-reads itself while the tab is the visible one */
+  /* a console that only updates on a click is not live, so it re-reads itself while it
+     is the open tab */
   setInterval(function(){
     if(!token()) return;
-    var pan = $("\#p-admin"), tab = document.querySelector('\#tabs button[data-p="admin"]');
+    var pan = $("#p-admin"), tab = document.querySelector('#tabs button[data-p="admin"]');
     if(!pan || !tab) return;
     if(!pan.classList.contains("on") || document.hidden) return;
     if(Date.now() - (adminLoad.last || 0) < 20000) return;
@@ -12780,9 +12872,10 @@ function makeQR(text) {
 
   /* ---------------- boot ---------------- */
   function start(){
-    /* the reference shows an Admin tab to every visitor; it belongs to the owner only */
+    /* the shell ships an Admin tab for everyone — hide it until the token is accepted */
     if(!token()) adminTab(false);
     watchSettings();
+    mountVoiceStop();
     intWire();
     var addInt = function(){
       var page = $("#p-set .page");
@@ -12795,19 +12888,363 @@ function makeQR(text) {
         '<div class="row" style="border:0;padding:12px 0"><div><b>Connected apps</b>' +
         '<p>Gmail is not connectable without an OAuth app; Slack, Notion, GitHub and the rest verify a real key.</p></div>' +
         '<button class="b pr" id="auraIntOpen">Manage</button></div>';
-      /* the settings rows now live in per-section cards, so the card goes above them */
-      var first = page.querySelector('[id^="auraSetSec-"]');
-      if(first) page.insertBefore(card, first); else page.appendChild(card);
+      var grid = page.querySelector(".g2c");
+      if(grid) grid.appendChild(card); else page.appendChild(card);
       card.querySelector("#auraIntOpen").onclick = function(){ intLoad(); };
       packSettings();
     };
     addInt();
     watchAuth();
   }
+  /* AURA no longer speaks on its own, so speech only exists after a deliberate press.
+     A Stop control still has to be reachable the moment it starts — fixed above the
+     composer, visible only while a voice is actually running. */
+  function mountVoiceStop(){
+    if($("#auraVoiceStop")) return;
+    var b = document.createElement("button");
+    b.id = "auraVoiceStop";
+    b.type = "button";
+    b.setAttribute("aria-label", "Stop voice");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
+      'stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg><span>Stop</span>';
+    b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:104px;z-index:70;display:none;" +
+      "align-items:center;gap:7px;padding:7px 14px;border-radius:20px;cursor:pointer;" +
+      "border:1px solid rgba(120,215,255,.42);background:rgba(6,14,24,.9);color:#cdeaff;" +
+      "font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;backdrop-filter:blur(10px)";
+    b.onclick = function(){
+      try{ window.speechSynthesis.cancel(); }catch(e){}
+      b.style.display = "none";
+    };
+    document.body.appendChild(b);
+    setInterval(function(){
+      var sp = window.speechSynthesis;
+      b.style.display = (sp && (sp.speaking || sp.pending)) ? "inline-flex" : "none";
+    }, 400);
+  }
+
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else setTimeout(start, 400);
 
   window.__auraPages = { integrations: intLoad, admin: function(){ return adminLoad(true); }, pack: packSettings };
+})();
+</script>
+
+<script id="aura-voice">
+/* ================= AURA VOICE — the microphone that actually hears =================
+   The mic used to call Chrome's SpeechRecognition and nothing else. That engine needs
+   Google's speech service, fails silently on a bad network or a non-Chrome build, and
+   gives no feedback while it listens — so "mic kuch nahi sun raha" was invisible.
+
+   This block records the microphone itself and sends 16 kHz mono PCM to the backend's
+   /ws/audio socket, which transcribes with Gemini and answers. What the user gets:
+     · a live level meter, so it is obvious the mic is open and hearing;
+     · voice-activity detection: it starts on speech and closes on 900 ms of silence,
+       so a sentence is one utterance instead of a stream of guesses;
+     · the transcript appears in the composer and is sent through the normal chat path;
+     · noise suppression, echo cancellation and auto gain, which fixes a quiet room;
+     · a one-shot SpeechRecognition fallback if the socket cannot be reached.
+   ============================================================================== */
+(function(){
+  "use strict";
+  var BASE = (localStorage.getItem("aura_backend_url") || "https://aura-backend-jomj.onrender.com").replace(/\/+$/, "");
+  var WSURL = BASE.replace(/^http/, "ws") + "/ws/audio";
+  var RATE = 16000, MAX_MS = 18000, SILENCE_MS = 900, MIN_MS = 350;
+  var V = {
+    on: false, ws: null, wsReady: false, stream: null, ctx: null, src: null, proc: null,
+    chunks: [], bytes: 0, spokeAt: 0, startedAt: 0, speechSeen: false,
+    level: 0, heard: "", err: "", fallback: false, timer: null
+  };
+
+  function el(id){ return document.getElementById(id); }
+  function toast(m){ try{ if(typeof window.toast === "function") window.toast(m); }catch(e){} }
+  function lang(){
+    var l = "";
+    try{ l = String(eval("typeof lang !== 'undefined' ? lang : ''")); }catch(e){ l = ""; }
+    return /hin|hi/i.test(l) ? "hi" : "en";
+  }
+
+  /* ---------- the meter + status pill ---------- */
+  function hud(){
+    var h = el("auraVoiceHud");
+    if(h) return h;
+    h = document.createElement("div");
+    h.id = "auraVoiceHud";
+    h.setAttribute("role", "status");
+    h.setAttribute("aria-live", "polite");
+    h.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:72;display:none;" +
+      "align-items:center;gap:10px;padding:9px 14px;border-radius:22px;max-width:min(560px,92vw);" +
+      "border:1px solid rgba(120,215,255,.4);background:rgba(6,14,24,.92);color:#dff4ff;" +
+      "font:600 12px/1.35 Inter,system-ui,sans-serif;letter-spacing:.02em;backdrop-filter:blur(12px);" +
+      "box-shadow:0 16px 40px rgba(0,0,0,.45)";
+    h.innerHTML =
+      '<span id="auraVoiceBars" aria-hidden="true" style="display:inline-flex;align-items:flex-end;gap:2px;height:14px;flex:none"></span>' +
+      '<span id="auraVoiceText" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Listening…</span>' +
+      '<button id="auraVoiceX" type="button" aria-label="Stop listening" style="flex:none;border:0;background:rgba(255,255,255,.1);' +
+      'color:#cfe9ff;border-radius:50%;width:22px;height:22px;cursor:pointer;font:12px/1 Inter,system-ui,sans-serif">' +
+      '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    document.body.appendChild(h);
+    var bars = h.querySelector("#auraVoiceBars");
+    for(var i = 0; i < 5; i++){
+      var b = document.createElement("i");
+      b.style.cssText = "display:block;width:3px;height:4px;border-radius:2px;background:#7fe0ff;opacity:.55;transition:height .08s linear";
+      bars.appendChild(b);
+    }
+    h.querySelector("#auraVoiceX").onclick = function(){ stop(true); };
+    return h;
+  }
+  function paint(msg, tone){
+    var h = hud();
+    h.style.display = "inline-flex";
+    var t = h.querySelector("#auraVoiceText");
+    if(msg) t.textContent = msg;
+    t.style.color = tone === "bad" ? "#ffb4a8" : tone === "ok" ? "#b8f5d0" : "#dff4ff";
+    var bars = h.querySelectorAll("#auraVoiceBars i");
+    var n = Math.max(0, Math.min(5, Math.round(V.level * 14)));
+    for(var i = 0; i < bars.length; i++){
+      bars[i].style.height = (i < n ? 4 + i * 2.2 : 4) + "px";
+      bars[i].style.opacity = i < n ? "1" : ".45";
+    }
+  }
+  function hideHud(delay){
+    var h = el("auraVoiceHud");
+    if(!h) return;
+    clearTimeout(V.timer);
+    V.timer = setTimeout(function(){ if(!V.on) h.style.display = "none"; }, delay == null ? 1800 : delay);
+  }
+
+  /* ---------- audio in ---------- */
+  function downsample(buf, from, to){
+    if(from === to) return buf;
+    var ratio = from / to, len = Math.round(buf.length / ratio), out = new Float32Array(len), i, j, sum, cnt;
+    for(i = 0; i < len; i++){
+      var at = i * ratio, end = Math.min(buf.length, Math.round((i + 1) * ratio));
+      sum = 0; cnt = 0;
+      for(j = Math.floor(at); j < end; j++){ sum += buf[j]; cnt++; }
+      out[i] = cnt ? sum / cnt : 0;
+    }
+    return out;
+  }
+  function pcm16(floats){
+    var out = new Int16Array(floats.length);
+    for(var i = 0; i < floats.length; i++){
+      var s = Math.max(-1, Math.min(1, floats[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return new Uint8Array(out.buffer);
+  }
+  function rms(buf){
+    var sum = 0;
+    for(var i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    return Math.sqrt(sum / Math.max(1, buf.length));
+  }
+
+  function openSocket(done){
+    try{
+      var ws = new WebSocket(WSURL);
+      var settled = false;
+      var give = function(ok){
+        if(settled) return;
+        settled = true;
+        V.wsReady = ok;
+        done(ok);
+      };
+      ws.onopen = function(){
+        try{ ws.send(JSON.stringify({ type: "start", lang: lang(), rate: RATE })); }catch(e){}
+        give(true);
+      };
+      ws.onmessage = function(ev){
+        var m = null;
+        try{ m = JSON.parse(String(ev.data)); }catch(e){ return; }
+        if(!m || !m.type) return;
+        if(m.type === "listening") paint("Listening · speak now");
+        else if(m.type === "transcript"){
+          V.heard = String(m.text || "").trim();
+          if(V.heard){
+            paint("Heard: " + V.heard.slice(0, 70), "ok");
+            deliver(V.heard);
+          } else {
+            paint("Could not make out words — try again closer to the mic", "bad");
+          }
+          stop(false, 1600);
+        } else if(m.type === "error"){
+          V.err = String(m.message || "speech failed");
+          paint(V.err, "bad");
+          fallback();
+        }
+      };
+      ws.onerror = function(){ give(false); };
+      ws.onclose = function(){
+        V.wsReady = false; V.ws = null;
+        if(V.on && !V.heard) fallback();
+      };
+      V.ws = ws;
+      setTimeout(function(){ give(false); }, 4000);
+    }catch(e){ done(false); }
+  }
+
+  /* ---------- one-shot browser recognition, only as a fallback ---------- */
+  function fallback(){
+    if(V.fallback || V.heard) return;
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ paint("This browser has no speech service — type instead", "bad"); return; }
+    V.fallback = true;
+    try{ if(V.ctx) V.ctx.close().catch(function(){}); }catch(e){}
+    var r = new SR();
+    r.lang = lang() === "hi" ? "hi-IN" : "en-IN";
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    r.onresult = function(e){
+      var t = "", fin = false;
+      for(var i = e.resultIndex; i < e.results.length; i++){
+        t += e.results[i][0].transcript;
+        if(e.results[i].isFinal) fin = true;
+      }
+      paint("Heard: " + String(t).slice(0, 70));
+      if(fin && String(t).trim()){ V.heard = t.trim(); deliver(V.heard); stop(false, 1200); }
+    };
+    r.onerror = function(e){
+      /* one plain sentence, never the browser's raw error code */
+      paint("Could not hear anything — allow the microphone and try again", "bad");
+      stop(false, 2400);
+    };
+    r.onend = function(){ if(!V.heard && V.on){ paint("Nothing heard — tap the mic again", "bad"); stop(false, 2400); } };
+    try{ r.start(); paint("Listening · browser speech"); }catch(e){ paint("Mic could not start", "bad"); }
+    V.sr = r;
+  }
+
+  function deliver(text){
+    var t = String(text || "").trim();
+    if(!t) return;
+    var inp = el("inp");
+    if(inp) inp.value = t;
+    setTimeout(function(){
+      try{
+        if(typeof window.send === "function"){ window.send(t); return; }
+      }catch(e){}
+      var b = el("send");
+      if(b) b.click();
+    }, 120);
+  }
+
+  /* ---------- on / off ---------- */
+  function micFlag(on){
+    var m = el("mic");
+    if(!m) return;
+    m.classList.toggle("rec", !!on);
+    m.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  function stop(silent, hideIn){
+    V.on = false;
+    micFlag(false);
+    try{ if(V.proc) V.proc.disconnect(); }catch(e){}
+    try{ if(V.src) V.src.disconnect(); }catch(e){}
+    try{ if(V.ctx) V.ctx.close(); }catch(e){}
+    try{ if(V.stream) V.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+    try{ if(V.sr) V.sr.stop(); }catch(e){}
+    V.ctx = null; V.src = null; V.proc = null; V.stream = null; V.sr = null;
+    V.chunks = []; V.bytes = 0; V.speechSeen = false; V.fallback = false;
+    try{ if(V.ws && V.ws.readyState === 1) V.ws.send(JSON.stringify({ type: "cancel" })); }catch(e){}
+    try{ if(V.ws) V.ws.close(); }catch(e){}
+    V.ws = null; V.wsReady = false;
+    if(!silent) paint(V.heard ? "Heard: " + V.heard.slice(0, 60) : "Stopped", V.heard ? "ok" : "");
+    hideHud(hideIn);
+    V.heard = "";
+  }
+
+  function start(){
+    if(V.on) return stop(true);
+    V.on = true; V.heard = ""; V.err = ""; V.fallback = false;
+    micFlag(true);
+    paint("Opening the microphone…");
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      paint("This browser cannot open a microphone", "bad");
+      return stop(false, 2600);
+    }
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+    }).then(function(st){
+      if(!V.on){ st.getTracks().forEach(function(t){ t.stop(); }); return; }
+      V.stream = st;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      V.ctx = new AC();
+      V.src = V.ctx.createMediaStreamSource(st);
+      V.proc = V.ctx.createScriptProcessor(2048, 1, 1);
+      V.startedAt = Date.now();
+      openSocket(function(ok){
+        if(!ok && V.on) paint("Server speech is busy — using the browser engine");
+      });
+      V.proc.onaudioprocess = function(e){
+        if(!V.on) return;
+        var ch = e.inputBuffer.getChannelData(0);
+        var lv = rms(ch);
+        V.level = Math.min(1, lv * 9);
+        if(V.level > 0.08){
+          if(!V.speechSeen) V.speechSeen = true;
+          V.spokeAt = Date.now();
+          paint("Listening · I can hear you");
+        } else if(V.speechSeen){
+          paint("Listening…");
+        }
+        var pcm = pcm16(downsample(ch, V.ctx.sampleRate, RATE));
+        if(V.ws && V.ws.readyState === 1 && V.bytes < MAX_MS * RATE * 2){
+          try{ V.ws.send(pcm); V.bytes += pcm.length; }catch(err){}
+        }
+        var now = Date.now();
+        if(V.speechSeen && V.spokeAt && now - V.spokeAt > SILENCE_MS && now - V.startedAt > MIN_MS){
+          try{ if(V.ws && V.ws.readyState === 1) V.ws.send(JSON.stringify({ type: "stop" })); }catch(err){}
+          V.speechSeen = false; V.spokeAt = 0;
+          paint("Working out what you said…");
+        }
+        if(now - V.startedAt > MAX_MS) stop(false, 1200);
+      };
+      V.src.connect(V.proc);
+      /* a ScriptProcessor only runs while it is connected to the graph; it outputs
+         silence, so this cannot echo back into the speakers */
+      V.proc.connect(V.ctx.destination);
+      if(V.ctx.state === "suspended") V.ctx.resume().catch(function(){});
+      paint("Listening · speak now");
+    }).catch(function(err){
+      var name = (err && err.name) || "blocked";
+      paint(name === "NotAllowedError"
+        ? "Microphone is blocked — allow it in the address bar, then tap the mic again"
+        : "Microphone could not open (" + name + ")", "bad");
+      stop(false, 3200);
+    });
+  }
+
+  /* the mic button belongs to the shell; this block takes it over so every press goes
+     through the recorder above, and keeps the shell's visual state in step */
+  function mount(){
+    var m = el("mic");
+    if(!m || m.__auraVoice) return;
+    m.__auraVoice = true;
+    m.onclick = function(e){ if(e) e.preventDefault(); start(); };
+    /* the shell (and older modules) also hold onclick handlers on this button; the
+       capture listener on the card runs first and stops them, so a press always reaches
+       the recorder instead of whichever handler was attached last */
+    var host = m.closest('.card') || m.parentElement || document.body;
+    if(!host.__auraVoiceCap){
+      host.__auraVoiceCap = true;
+      host.addEventListener('click', function(e){
+        if(!e.target || !e.target.closest || !e.target.closest('#mic')) return;
+        e.preventDefault(); e.stopPropagation();
+        start();
+      }, true);
+    }
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
+  else mount();
+  try{ new MutationObserver(mount).observe(document.body, { childList: true, subtree: true }); }catch(e){}
+
+  window.AuraVoice = {
+    start: start, stop: function(){ stop(false); },
+    state: function(){
+      return { on: V.on, socket: V.wsReady, level: +V.level.toFixed(2),
+               heard: V.heard, error: V.err, bytes: V.bytes, hasSR: !!(window.SpeechRecognition || window.webkitSpeechRecognition) };
+    },
+    say: function(t){ deliver(t); }
+  };
 })();
 </script>
 </body></html>
