@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="2517f0c6aa6a"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="b943b37f3b9d"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -467,7 +467,7 @@ $('#lg').onclick=()=>{lang=lang=='ENG'?'HIN':'ENG';$('#lg').textContent=lang=='E
 const ACC={aura:['#3fd2ff','#7a8cff','#5cf0a8','#ff7ad9'],zeus:['#ff4a2e','#ff9a3c','#ffd070','#f2f2f2']};function buildSwatches(){$('#sws').innerHTML=ACC[mode].map(c=>`<button style="background:${c}" data-c="${c}"></button>`).join('');const cur=store.get('acc',{})[mode]||ACC[mode][0];$$('#sws button').forEach(b=>{b.classList.toggle('on',b.dataset.c==cur);b.onclick=()=>{const a=store.get('acc',{});a[mode]=b.dataset.c;store.set('acc',a);applyAccent();buildSwatches();SFX.tick()}})}
 /* ---------- tools, palette, camera ---------- */
 const TG={wake:['#wk','WAKE'],deep:['#dp','DEEP'],agent:['#ag','AGENT'],live:null,robot:null};
-$$('#tools button').forEach(b=>b.onclick=()=>{const x=b.dataset.x;SFX.tick();if(x=='set')goTab('set');else if(x=='cam')camOpen();else if(x=='docs')$('#docov').classList.add('on');else if(x=='tools')toast('Tools: forge · camera · reminders · memory · squad');else if(x=='remind'){const m=parseFloat(prompt('Remind you in how many minutes?','1'));if(m>0){setTimeout(()=>{toast('⏰ Reminder!');speak('Reminder time');SFX.zap()},m*60000);toast('Reminder set for '+m+' min')}}else{b.classList.toggle('on');const on=b.classList.contains('on');if(TG[x])$(TG[x][0]).textContent=on?'on':'off';if(x=='wake'){b.textContent='WAKE: '+(on?'ON':'OFF');if(on){if(!wakeStart()){b.classList.remove('on');b.textContent='WAKE: OFF'}}else wakeStop()}if(x=='robot'){toast(on?'Robot voice: deeper, slower':'Robot voice off');vp=on?.3:1;$('#vp').value=on?3:10}}});
+$$('#tools button').forEach(b=>b.onclick=()=>{const x=b.dataset.x;SFX.tick();if(x=='set')goTab('set');else if(x=='cam')camOpen();else if(x=='docs')$('#docov').classList.add('on');else if(x=='tools')toast('Tools: forge · camera · reminders · memory · squad');else if(x=='remind'){const m=parseFloat(prompt('Remind you in how many minutes?','1'));if(m>0){setTimeout(()=>{toast('⏰ Reminder!');window.__auraSpeakAt=Date.now();speak('Reminder time');SFX.zap()},m*60000);toast('Reminder set for '+m+' min')}}else{b.classList.toggle('on');const on=b.classList.contains('on');if(TG[x])$(TG[x][0]).textContent=on?'on':'off';if(x=='wake'){b.textContent='WAKE: '+(on?'ON':'OFF');if(on){if(!wakeStart()){b.classList.remove('on');b.textContent='WAKE: OFF'}}else wakeStop()}if(x=='robot'){toast(on?'Robot voice: deeper, slower':'Robot voice off');vp=on?.3:1;$('#vp').value=on?3:10}}});
 $('#docclose').onclick=()=>$('#docov').classList.remove('on');
 let CM=[],cmSel=0;const cmds=()=>[['Activate ZEUS',()=>activate('zeus')],['Activate AURA',()=>activate('aura')],['Go to Chat',()=>goTab('chat')],['Go to Chats',()=>goTab('chats')],['Go to Code Forge',()=>goTab('code')],['Go to System',()=>goTab('sys')],['Go to Admin',()=>goTab('admin')],['Go to Settings',()=>goTab('set')],['New chat',newChat],['Run code',()=>{goTab('code');run()}],['Open camera',camOpen],['Open docs',()=>$('#docov').classList.add('on')],['Run diagnostics',()=>{goTab('chat');send('run diagnostics')}],['Fullscreen',()=>$('#fs').click()]];
 function cmR(){const q=$('#cmi').value.toLowerCase();CM=cmds().filter(c=>c[0].toLowerCase().includes(q));cmSel=Math.min(cmSel,Math.max(0,CM.length-1));$('#cml').innerHTML=CM.map((c,i)=>`<div class="cr ${i==cmSel?'on':''}" data-i="${i}">${c[0]}<small>↵</small></div>`).join('');$$('#cml .cr').forEach(e=>e.onclick=()=>cmGo(+e.dataset.i))}
@@ -675,6 +675,13 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       var o = opts || {};
       if(!sp) { lastError = "no speech synthesis"; return false; }
       if(auraMuted() && o.force !== true) return false;
+      /* NOTHING SPEAKS WITHOUT A DELIBERATE PRESS.
+         Three modules used to reach this engine (the reply watcher, the co-pilot and the
+         quantum lane), and any one of them talking over a silent user reads as "AURA is
+         speaking on its own, in a voice I did not ask for". Only a Speak / Test voice /
+         wake-word press stamps an intent here, and the intent expires, so a stray call
+         later in the minute stays silent. */
+      if(o.force !== true && Date.now() - (window.__auraSpeakAt || 0) > 12000) return false;
       var said = clean(text);
       if(!said) return false;
       var now = Date.now();
@@ -3670,6 +3677,7 @@ function makeQR(text) {
           var sp = window.speechSynthesis;
           if(!sp){ if(typeof tell === "function") tell("Voice does not work in this browser"); return; }
           if(sp.speaking || sp.pending){ sp.cancel(); btn.textContent = "Speak"; return; }
+          window.__auraSpeakAt = Date.now();
           speakText(span.textContent);
           btn.textContent = "Stop";
           var iv = setInterval(function(){
@@ -4296,6 +4304,7 @@ function makeQR(text) {
     }
 
     function copSay(line){
+      window.__auraSpeakAt = Date.now();      /* the co-pilot only speaks on its own tap */
       try{
         if(auraMuted() || !window.speechSynthesis) return;
         var u = new SpeechSynthesisUtterance(String(line || '').slice(0, 120));
@@ -4638,6 +4647,7 @@ function makeQR(text) {
     function copVoiceOn(){ try{ return localStorage.getItem('aura_cop_voice') === '1'; }catch(e){ return false; } }
     function copSetVoice(on){ try{ localStorage.setItem('aura_cop_voice', on ? '1' : '0'); }catch(e){} }
     function copSpeak(text){
+      window.__auraSpeakAt = Date.now();      /* explicit co-pilot speech */
       try{
         if(auraMuted() || !window.speechSynthesis) return false;
         var s = String(text || '').replace(/^Q:[\s\S]*?\n\n/, '').replace(/[*_`#>]/g, '').trim();
@@ -12725,10 +12735,17 @@ function makeQR(text) {
         '<div class="card2"><h4>Most answers</h4><div class="log" id="auraAdTop" style="height:210px"></div></div></div>';
       while(tpl.firstChild) page.appendChild(tpl.firstChild);
       var room = page.querySelector("#auraAdRoom");
-      if(room) room.href = BASE + "/admin";
+      if(room) room.href = roomHref();
       page.querySelector("#auraAdRefresh").onclick = function(){ adminLoad(true); };
     }
     return page;
+  }
+
+  /* Settings → Admin → Control room opens /admin with the owner's id token in the hash;
+     the room verifies it server-side, so no admin password has to exist anywhere. */
+  function roomHref(){
+    var t = token();
+    return BASE + "/admin" + (t ? "#t=" + encodeURIComponent(t) : "");
   }
 
   function adminTab(show){
@@ -12875,6 +12892,7 @@ function makeQR(text) {
     /* the shell ships an Admin tab for everyone — hide it until the token is accepted */
     if(!token()) adminTab(false);
     watchSettings();
+    mountSpeakIntent();
     mountVoiceStop();
     intWire();
     var addInt = function(){
@@ -12899,6 +12917,17 @@ function makeQR(text) {
   /* AURA no longer speaks on its own, so speech only exists after a deliberate press.
      A Stop control still has to be reachable the moment it starts — fixed above the
      composer, visible only while a voice is actually running. */
+  /* the Settings "Test voice" button and any explicit Speak control stamp the intent
+     the voice engine checks; nothing else can start speech */
+  function mountSpeakIntent(){
+    if(document.__auraSpeakIntent) return;
+    document.__auraSpeakIntent = true;
+    document.addEventListener("click", function(e){
+      var t = e.target;
+      if(t && t.closest && t.closest("#tt")) window.__auraSpeakAt = Date.now();
+    }, true);
+  }
+
   function mountVoiceStop(){
     if($("#auraVoiceStop")) return;
     var b = document.createElement("button");
