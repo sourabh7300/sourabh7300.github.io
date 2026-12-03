@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e49f7a1b8468"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="8c21f50bc656"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -10019,9 +10019,20 @@ function makeQR(text) {
         note('Sync · camera on');
       })
       .catch((err) => {
-        S.camErr = (err && err.name) || 'blocked';
-        paintBadge('SYNC · camera blocked — allow it, or open the Camera window');
-        note('Sync needs the camera — allow it, or open the Camera window');
+        /* name the real reason: a denied permission, a busy device and a browser with
+           no camera all used to read as the same unhelpful "blocked" */
+        const name = (err && err.name) || 'blocked';
+        const why = name === 'NotAllowedError' || name === 'SecurityError' ? 'permission denied'
+          : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'no camera found'
+          : name === 'NotReadableError' ? 'camera busy in another app'
+          : name === 'AbortError' ? 'camera stopped'
+          : name;
+        const embedded = (function(){ try { return window.top !== window; } catch (e) { return true; } })();
+        S.camErr = why;
+        paintBadge('SYNC \u00b7 camera: ' + why);
+        note('Sync needs the camera \u2014 ' + why +
+          (embedded ? '. This window is embedded, so allow the camera for the site that hosts it, or open AURA in its own tab.' : '. Allow it when the browser asks, then press Sync again.'));
+        try { if (window.__auraTrack) window.__auraTrack('camera_fail', { reason: why, embedded: embedded }); } catch (e) {}
       });
   }
 
@@ -10040,12 +10051,39 @@ function makeQR(text) {
       src.connect(S.analyser);
       S.micBuf = new Uint8Array(S.analyser.frequencyBinCount);
     } catch (e) {
-      /* a refused mic only means emotion runs on the face alone */
+      /* a refused mic only means emotion runs on the face alone — but say which
+         refusal it was, instead of silently reading zero forever */
+      const name = (e && e.name) || 'blocked';
+      S.micErr = name === 'NotAllowedError' || name === 'SecurityError' ? 'permission denied'
+        : name === 'NotFoundError' ? 'no microphone found'
+        : name === 'NotReadableError' ? 'microphone busy in another app'
+        : name;
       S.analyser = null;
+      note('Sync has no microphone (' + S.micErr + ') — gestures still work.');
+      try { if (window.__auraTrack) window.__auraTrack('mic_fail', { reason: S.micErr }); } catch (e2) {}
     }
   }
+  /* one honest place to read the real media state from the console or a probe */
+  window.__auraMediaState = function () {
+    let embedded = false;
+    try { embedded = window.top !== window; } catch (e) { embedded = true; }
+    return {
+      camOn: !!(S.ownStream && S.ownStream.active),
+      camErr: S.camErr || '',
+      micOn: !!S.analyser,
+      micErr: S.micErr || '',
+      audio: S.audioCtx ? S.audioCtx.state : 'none',
+      embedded: embedded,
+      secure: !!window.isSecureContext
+    };
+  };
   function sampleVoice() {
     if (!S.analyser || !S.micBuf) return;
+    /* a suspended context reads pure zeros — that was "the mic hears nothing" */
+    if (S.audioCtx && S.audioCtx.state === 'suspended' && !S.ctxResuming) {
+      S.ctxResuming = true;
+      S.audioCtx.resume().catch(() => {}).then(() => { S.ctxResuming = false; });
+    }
     S.analyser.getByteFrequencyData(S.micBuf);
     let sum = 0;
     for (let i = 0; i < S.micBuf.length; i++) sum += S.micBuf[i];
@@ -12619,6 +12657,12 @@ function makeQR(text) {
                                    : '<button class="b pr" data-int="on" data-id="' + esc(p.id) + '">Connect</button>');
     var since = p.state === "connected" && p.since
       ? '<div style="color:var(--dim);font-size:11.5px;margin-top:3px">verified ' + esc(String(p.since).slice(0, 10)) + '</div>' : '';
+    if(p.pendingMove){
+      st = '<span class="pill" style="padding:4px 10px" title="Made on this browser before you signed in"><i class="dot"></i>This device</span>';
+      act = '<button class="b pr" data-int="claim" data-id="' + esc(p.id) + '">Move to account</button>';
+      since = '<div style="color:var(--dim);font-size:11.5px;margin-top:3px">connected on this browser' +
+        (p.since ? ' and verified ' + esc(String(p.since).slice(0, 10)) : '') + ' \u2014 not in your account yet</div>';
+    }
     var note = p.state === "oauth"
       ? '<div data-note="' + esc(p.id) + '" style="display:none;margin-top:8px;padding:9px 11px;border-radius:9px;' +
         'border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--dim);font-size:12px;line-height:1.5">' +
@@ -12642,7 +12686,17 @@ function makeQR(text) {
     if(!rows.length){ intList.innerHTML = '<div style="color:var(--dim);font-size:13px;padding:10px 0">Could not load the list — check the connection and try again.</div>'; return; }
     var conn = rows.filter(function(p){ return p.state === "connected"; });
     var rest = rows.filter(function(p){ return p.state !== "connected"; });
-    intList.innerHTML = (conn.length ? '<div style="color:var(--dim);font-size:11.5px;letter-spacing:.08em;margin:2px 0 8px">CONNECTED</div>' + conn.map(intRow).join("") : "") +
+    var pend = rows.filter(function(p){ return p.pendingMove; });
+    var banner = pend.length
+      ? '<div id="auraIntClaimBar" style="margin:0 0 12px;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)">' +
+          '<div style="font-size:12.5px;line-height:1.5">' + pend.length + ' connection' + (pend.length === 1 ? '' : 's') +
+            ' on this browser ' + (pend.length === 1
+              ? 'was made before you signed in. It stays on this device until you move it \u2014 nothing is copied automatically.'
+              : 'were made before you signed in. They stay on this device until you move them \u2014 nothing is copied automatically.') + '</div>' +
+          '<div style="margin-top:8px"><button class="b pr" type="button" data-int="claimAll">Move all to this account</button></div>' +
+        '</div>'
+      : "";
+    intList.innerHTML = banner + (conn.length ? '<div style="color:var(--dim);font-size:11.5px;letter-spacing:.08em;margin:2px 0 8px">CONNECTED</div>' + conn.map(intRow).join("") : "") +
       '<div style="color:var(--dim);font-size:11.5px;letter-spacing:.08em;margin:8px 0">AVAILABLE</div>' + rest.map(intRow).join("");
   }
 
@@ -12653,10 +12707,13 @@ function makeQR(text) {
     api("/api/integrations").then(function(j){
       intState.rows = j.providers || [];
       intState.scope = j.scope || "";
+      intState.pending = j.pendingMove || 0;
       intRender();
       var m = $("#auraIntMsg");
       if(m) m.textContent = j.scope === "account"
-        ? "Signed in \u2014 these connections follow your account on every device."
+        ? (intState.pending
+            ? "Signed in \u2014 " + intState.pending + " connection(s) from this browser are not in your account yet."
+            : "Signed in \u2014 these connections follow your account on every device.")
         : "Not signed in, so these connections stay on this browser only.";
     }).catch(function(e){
       intState.rows = [];
@@ -12730,6 +12787,15 @@ function makeQR(text) {
     }).catch(function(e){ toast(e.message); });
   }
 
+  function intClaim(id){
+    toast(id ? "Moving to your account\u2026" : "Moving every connection to your account\u2026");
+    api("/api/integrations/claim", id ? { id: id } : {}).then(function(j){
+      var n = (j.moved || []).length, kept = (j.kept || []).length;
+      toast(n + " moved" + (kept ? " \u00b7 " + kept + " already in the account (kept the account copy)" : ""));
+      intLoad();
+    }).catch(function(e){ toast(e.message || "Could not move them"); });
+  }
+
   function intWire(){
     document.addEventListener("click", function(e){
       var b = e.target.closest ? e.target.closest("[data-int]") : null;
@@ -12742,6 +12808,8 @@ function makeQR(text) {
       else if(act === "off") intDisconnect(id);
       else if(act === "retry") intLoad();
       else if(act === "check") intCheck(id, b);
+      else if(act === "claim") intClaim(id);
+      else if(act === "claimAll") intClaim("");
       else if(act === "oauth"){
         /* an honest dead end is still a dead end: say what is missing, in the row,
            instead of a toast that disappears */
