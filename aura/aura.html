@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="b943b37f3b9d"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="340a5e98df05"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -671,6 +671,17 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       return out;
     }
 
+    /* A chat answer must never start talking on its own: the reply watcher, the quantum
+       lane and the docs reply reach this engine too. They pass no intent and no press is
+       recent, so they stay silent. Every explicit feature below wraps its own speak in
+       withIntent(), so wake-word replies, camera talkback, the co-pilot, reminders, the
+       diagnostics card and mesh orders keep their voice. */
+    var intentDepth = 0;
+    function withIntent(fn){
+      intentDepth++;
+      try{ return fn(); } finally { intentDepth--; }
+    }
+
     function say(text, opts){
       var o = opts || {};
       if(!sp) { lastError = "no speech synthesis"; return false; }
@@ -681,7 +692,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
          speaking on its own, in a voice I did not ask for". Only a Speak / Test voice /
          wake-word press stamps an intent here, and the intent expires, so a stray call
          later in the minute stays silent. */
-      if(o.force !== true && Date.now() - (window.__auraSpeakAt || 0) > 12000) return false;
+      if(o.force !== true && o.intent !== true && !intentDepth && Date.now() - (window.__auraSpeakAt || 0) > 2000) return false;
       var said = clean(text);
       if(!said) return false;
       var now = Date.now();
@@ -777,6 +788,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
 
     return {
       say: say,
+      withIntent: withIntent,
       stop: stop,
       pick: pick,
       voices: voices,
@@ -793,6 +805,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
   })();
   /* the name every other module already looks for */
   window.AURA_VOICE = VOICE;
+  window.auraSpeakWithIntent = function(fn){ return VOICE.withIntent(fn); };
   if(typeof window.speak !== "function") window.speak = function(t, o){ return VOICE.say(t, o); };
 
   /* ---------- every answer is spoken, whichever module owns addMsg ----------
@@ -2541,7 +2554,7 @@ function makeQR(text) {
       var u = new SpeechSynthesisUtterance(String(text || "").slice(0, 300));
       u.rate = 1; u.pitch = 1;
       u.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : (/\b(kya|hai|nahi|kar|kaise)\b/i.test(text) ? "hi-IN" : "en-US");
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
+      window.auraSpeakWithIntent(function(){ speechSynthesis.cancel(); speechSynthesis.speak(u); });
       return true;
     }catch(e){ return false; }
   }
@@ -3622,7 +3635,7 @@ function makeQR(text) {
           speechSynthesis.cancel();
           var u = new SpeechSynthesisUtterance(String(t || "").replace(/[*`#]/g, "").slice(0, 700));
           u.rate = 1.02; u.pitch = 1.02;
-          speechSynthesis.speak(u);
+          window.auraSpeakWithIntent(function(){ speechSynthesis.speak(u); });
         }catch(e){}
       }
       function mkBtn(label, fn){
@@ -4304,12 +4317,11 @@ function makeQR(text) {
     }
 
     function copSay(line){
-      window.__auraSpeakAt = Date.now();      /* the co-pilot only speaks on its own tap */
       try{
         if(auraMuted() || !window.speechSynthesis) return;
         var u = new SpeechSynthesisUtterance(String(line || '').slice(0, 120));
         u.volume = 0.55; u.rate = 1.04; u.pitch = 1.02;
-        window.speechSynthesis.speak(u);
+        window.auraSpeakWithIntent(function(){ window.speechSynthesis.speak(u); });
       }catch(e){}
     }
 
@@ -4647,7 +4659,6 @@ function makeQR(text) {
     function copVoiceOn(){ try{ return localStorage.getItem('aura_cop_voice') === '1'; }catch(e){ return false; } }
     function copSetVoice(on){ try{ localStorage.setItem('aura_cop_voice', on ? '1' : '0'); }catch(e){} }
     function copSpeak(text){
-      window.__auraSpeakAt = Date.now();      /* explicit co-pilot speech */
       try{
         if(auraMuted() || !window.speechSynthesis) return false;
         var s = String(text || '').replace(/^Q:[\s\S]*?\n\n/, '').replace(/[*_`#>]/g, '').trim();
@@ -4655,7 +4666,7 @@ function makeQR(text) {
         var u = new SpeechSynthesisUtterance(s.slice(0, 400));
         u.rate = 1.02; u.pitch = 1;
         u.lang = /[\u0900-\u097F]/.test(s) ? 'hi-IN' : (/\b(kya|hai|nahi|karu|kaise)\b/i.test(s) ? 'hi-IN' : 'en-US');
-        speechSynthesis.cancel(); speechSynthesis.speak(u);
+        window.auraSpeakWithIntent(function(){ speechSynthesis.cancel(); speechSynthesis.speak(u); });
         return true;
       }catch(e){ return false; }
     }
@@ -5604,7 +5615,7 @@ function makeQR(text) {
           if(auraMuted() || !window.speechSynthesis || !t) return;
           var u = new SpeechSynthesisUtterance(String(t).replace(/[*_`#]/g, '').slice(0, 240));
           u.rate = 1; u.lang = /[\u0900-\u097F]/.test(t) ? 'hi-IN' : 'en-US';
-          speechSynthesis.cancel(); speechSynthesis.speak(u);
+          window.auraSpeakWithIntent(function(){ speechSynthesis.cancel(); speechSynthesis.speak(u); });
         }catch(e){}
       }
       async function ask(){
@@ -6102,7 +6113,7 @@ function makeQR(text) {
         var label = what ? ': ' + what : '';
         setTimeout(function(){
           try{ toast('\u23F1 Reminder' + label); }catch(e){}
-          try{ speak('Reminder' + (what ? ': ' + what : ' time')); }catch(e){}
+          try{ window.auraSpeakWithIntent(function(){ speak('Reminder' + (what ? ': ' + what : ' time')); }); }catch(e){}
           try{ SFX.zap(); }catch(e){}
           try{ if(window.__auraNotify) window.__auraNotify('AURA reminder', what || 'Reminder time'); }catch(e){}
         }, Math.max(1, min) * 60000);
@@ -9015,7 +9026,7 @@ function makeQR(text) {
       if(V.rec){ try{ V.rec.onend = null; V.rec.abort(); }catch(e){} }
       if(P.open) sheetSet("speaking", null, said);
       u.onend = function(){ if(P.open) sheetSet("ready"); if(V.armed) V.timer = setTimeout(wakeListen, 420); };
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
+      window.auraSpeakWithIntent(function(){ speechSynthesis.cancel(); speechSynthesis.speak(u); });
     }catch(e){ if(V.armed) V.timer = setTimeout(wakeListen, 420); }
   }
   /* the voice itself lives in the ONE VOICE block near the top of this file: it owns
@@ -10454,7 +10465,7 @@ function makeQR(text) {
     try { if (window.speechSynthesis) { speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(String(msg).slice(0, 220));
       u.lang = /[\u0900-\u097F]/.test(msg) ? "hi-IN" : "en-IN";
-      speechSynthesis.speak(u); } } catch (e) {}
+      window.auraSpeakWithIntent(function(){ speechSynthesis.speak(u); }); } } catch (e) {}
   }
   function note(msg) { say(msg); loud(msg); }
 
@@ -12040,7 +12051,7 @@ function makeQR(text) {
       try{ convo.push({ r: "a", t: msg }); }catch(e){}
       try{ saveChat(); }catch(e){}
       try{ setState("speaking"); }catch(e){}
-      try{ if(typeof speak === "function") speak(msg); }catch(e){}
+      try{ if(typeof speak === "function") window.auraSpeakWithIntent(function(){ speak(msg); }); }catch(e){}
       try{ var m = document.getElementById("msgs"); if(m) m.scrollTop = 1e9; }catch(e){}
     }catch(err){
       var bad = "Diagnostics could not finish: " + ((err && err.message) || "unknown error");
