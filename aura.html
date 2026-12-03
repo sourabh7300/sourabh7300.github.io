@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="340a5e98df05"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="2df6d0ee8632"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4356,6 +4356,7 @@ function makeQR(text) {
 
     async function copSend(cv){
       if(co.busy) return;
+      if(co.askBusy) return;
       co.busy = true;
       try{
         var mode = (typeof window.mode === 'string' && /zeus/i.test(window.mode)) ? 'Zeus Mode' : 'Standard';
@@ -4379,6 +4380,9 @@ function makeQR(text) {
 
     function copTick(){
       if(!co.on || !co.stream) return;
+      /* a question the user asked owns the lane: the background watcher must not spend
+         the vision quota (or the 429 window) while that answer is being fetched */
+      if(co.askBusy) return;
       var video = co.stream.__video;
       if(!video || video.readyState < 2) return;
       var cv = copFrame(video);
@@ -4620,7 +4624,7 @@ function makeQR(text) {
         statusEl.innerHTML = co.on
           ? ("Sharing your screen \u00b7 watching quietly" + (canFloat
               ? '<br><span style="color:#7fd7ff">\u29c9 Float it to keep AURA over other apps</span>' : ""))
-          : "Not sharing \u2014 tap start and AURA can see this screen";
+          : "Not sharing \u2014 answers come from the chat brain. Start the screen share for visual answers.";
       }
       copSyncMini();
       var stats = document.getElementById("auraCopStats");
@@ -4952,7 +4956,7 @@ function makeQR(text) {
         if(btn){ btn.disabled = true; btn.style.opacity = '.6'; btn.textContent = '\u2026'; }
         co.qline = '';
         copAnswer('');
-        copProgress(co.on ? 'Looking at your screen\u2026' : 'Starting the screen share\u2026');
+        copProgress(co.on ? 'Looking at your screen\u2026' : 'Answering without the screen\u2026');
         var out = null;
         try{ out = await copAsk(q); }catch(e){ out = null; }
         asking = false;
@@ -4961,15 +4965,16 @@ function makeQR(text) {
           copAnswer(out.answer, out.model);
           if(copVoiceOn()) copSpeak(out.answer);
         } else {
-          /* nothing seen: still answer, and say plainly that the screen was not read */
+          /* nothing seen: still answer, and say exactly why the screen was skipped */
+          var why = (out && out.reason) ? out.reason : 'the screen was not read';
           copProgress('Answering without the screen\u2026');
           var plain = await copAskPlain(q);
           copProgress('');
           if(plain){
-            copAnswer(plain, 'text');
+            copAnswer(plain, out && out.action === 'NOSCREEN' ? 'text · screen not shared' : 'text');
             if(copVoiceOn()) copSpeak(plain);
           } else {
-            copAnswer('I could not reach AURA just now — check the connection and ask again. (The screen was not read: this browser blocks screen capture until you press Start screen share.)');
+            copAnswer('I could not reach AURA just now (' + why + '). Check the connection and ask again — the answer lane and the screen lane are separate, so one can fail while the other still works.');
           }
         }
       };
@@ -5433,12 +5438,12 @@ function makeQR(text) {
       co.askBusy = true;
       try{
         if(!co.on){
-          /* The screen picker can never answer: a browser without a user gesture, a
-             permission prompt left open, an embedded webview. Awaiting it used to hang
-             here forever, so the text answer below never ran and Ask looked dead. Bound
-             the wait — no stream in 9s means "answer without the screen". */
-          await copWithin(copStart().then(function(){ return true; }), 9000, false);
-          if(!co.on) return null;
+          /* Deterministic on purpose. This used to open the screen picker here and wait
+             nine seconds: a picker answered slowly meant the first question ignored the
+             screen while the second one saw it, which is exactly the "sometimes it works"
+             report. A question without a share now answers from the chat brain and the
+             panel says why, so the same question always takes the same path. */
+          return { action: 'NOSCREEN', reason: 'Screen not shared' };
         }
         /* the first frame arrives a moment after the share starts — wait for a real one
            instead of failing the question in the first 200ms */
@@ -5447,7 +5452,7 @@ function makeQR(text) {
           await new Promise(function(res){ setTimeout(res, 200); });
           cv = copNow();
         }
-        if(!cv) return null;
+        if(!cv) return { action: 'ERROR', reason: 'the shared screen sent no frame' };
         copProgress('Looking at your screen\u2026');
         var out = await copWithin(copVision(cv, question), 22000, null);
         if(out) return out;
@@ -5456,7 +5461,7 @@ function makeQR(text) {
         var text = await copWithin(copOCR(cv), 20000, '');
         if(!text || text.replace(/\s/g, '').length <= 10){
           copProgress('');
-          return null;
+          return { action: 'ERROR', reason: 'nothing readable on that screen' };
         }
         copProgress('Thinking about what it says\u2026');
         var ans = await copWithin(copAskText(text, question), 30000, null);
@@ -5466,10 +5471,10 @@ function makeQR(text) {
           return { action: 'ANSWER', answer: ans, model: 'screen-text' };
         }
         copProgress('');
-        return null;
+        return { action: 'ERROR', reason: 'the vision and text lanes both timed out' };
       }catch(e){
         copProgress('');
-        return null;
+        return { action: 'ERROR', reason: String((e && e.message) || 'the request failed').slice(0, 90) };
       }finally{
         co.askBusy = false;
       }
@@ -12566,10 +12571,13 @@ function makeQR(text) {
     }catch(e){ return ""; }
   }
   function api(path, body){
-    var h = { "Content-Type": "application/json" }, k = ownerKey();
+    var h = { "Content-Type": "application/json" }, k = ownerKey(), t = token();
     if(k) h["X-Aura-Owner"] = k;
-    var opt = { method: body ? "POST" : "GET", headers: h };
+    /* a signed-in owner's connections follow the account, not this browser */
+    if(t) h["Authorization"] = "Bearer " + t;
+    var opt = { method: body ? "POST" : "GET", headers: h, cache: "no-store" };
     if(body) opt.body = JSON.stringify(body);
+    if(window.AbortSignal && AbortSignal.timeout) opt.signal = AbortSignal.timeout(20000);
     return fetch(BASE + path, opt).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(j){
         if(!r.ok) throw new Error(j.message || j.error || ("HTTP " + r.status));
@@ -12578,7 +12586,7 @@ function makeQR(text) {
     });
   }
 
-  var intOv = null, intList = null, intState = { rows: [] };
+  var intOv = null, intList = null, intState = { rows: [], scope: "" };
 
   function intBuild(){
     if(intOv) return;
@@ -12603,16 +12611,28 @@ function makeQR(text) {
 
   function intRow(p){
     var st = p.state === "connected" ? '<span class="pill" style="padding:4px 10px"><i class="dot g"></i>Connected</span>'
-           : (p.state === "oauth" ? '<span class="pill" style="padding:4px 10px"><i class="dot"></i>OAuth</span>' : '');
-    var act = p.state === "connected" ? '<button class="b" data-int="off" data-id="' + esc(p.id) + '">Disconnect</button>'
-            : (p.state === "oauth" ? '<button class="b" data-int="oauth" data-id="' + esc(p.id) + '">Set up</button>'
+           : (p.state === "oauth" ? '<span class="pill" style="padding:4px 10px" title="Needs an OAuth app"><i class="dot"></i>OAuth</span>' : '');
+    var act = p.state === "connected"
+            ? '<button class="b" data-int="check" data-id="' + esc(p.id) + '">Verify</button>' +
+              '<button class="b" data-int="off" data-id="' + esc(p.id) + '">Disconnect</button>'
+            : (p.state === "oauth" ? '<button class="b" data-int="oauth" data-id="' + esc(p.id) + '">Details</button>'
                                    : '<button class="b pr" data-int="on" data-id="' + esc(p.id) + '">Connect</button>');
+    var since = p.state === "connected" && p.since
+      ? '<div style="color:var(--dim);font-size:11.5px;margin-top:3px">verified ' + esc(String(p.since).slice(0, 10)) + '</div>' : '';
+    var note = p.state === "oauth"
+      ? '<div data-note="' + esc(p.id) + '" style="display:none;margin-top:8px;padding:9px 11px;border-radius:9px;' +
+        'border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--dim);font-size:12px;line-height:1.5">' +
+        esc(p.name) + ' only accepts an OAuth app, so a pasted key cannot connect it. Scopes needed: ' +
+        '<b style="color:var(--txt)">' + esc(p.scopes || "read") + '</b>. AURA will not show it as connected until that OAuth app exists.' +
+        (p.help ? '<br>' + esc(p.help) : '') + '</div>'
+      : '';
     return '<div class="it" data-row="' + esc(p.id) + '" style="align-items:flex-start;cursor:default">' +
       '<div style="min-width:0"><b style="font-weight:500">' + esc(p.name) + '</b>' +
         '<div style="color:var(--dim);font-size:12.5px;margin-top:2px">' + esc(p.account || p.blurb || "") + '</div>' +
+        since + note +
         '<div data-form="' + esc(p.id) + '" style="display:none;margin-top:10px"></div>' +
       '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;flex:none">' + st + act + '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end">' + st + act + '</div>' +
     '</div>';
   }
 
@@ -12632,11 +12652,18 @@ function makeQR(text) {
     intList.innerHTML = '<div style="color:var(--dim);font-size:13px;padding:10px 0">Loading…</div>';
     api("/api/integrations").then(function(j){
       intState.rows = j.providers || [];
+      intState.scope = j.scope || "";
       intRender();
+      var m = $("#auraIntMsg");
+      if(m) m.textContent = j.scope === "account"
+        ? "Signed in \u2014 these connections follow your account on every device."
+        : "Not signed in, so these connections stay on this browser only.";
     }).catch(function(e){
       intState.rows = [];
       intRender();
-      var m = $("#auraIntMsg"); if(m) m.textContent = "Backend: " + e.message;
+      var m = $("#auraIntMsg");
+      if(m) m.innerHTML = 'Backend: ' + esc(e.message || "unreachable") +
+        ' <button class="b" type="button" data-int="retry" style="margin-left:8px">Try again</button>';
     });
   }
 
@@ -12650,7 +12677,8 @@ function makeQR(text) {
     host.innerHTML = fields.map(function(f){
       return '<label style="display:block;font-size:12px;color:var(--dim);margin:8px 0 4px">' + esc(f.label) + '</label>' +
         '<input class="fi" data-key="' + esc(f.key) + '" type="' + (f.type === "password" ? "password" : "text") + '" placeholder="' + esc(f.placeholder || "") + '" autocomplete="off" spellcheck="false">';
-    }).join("") + '<div style="display:flex;gap:8px;margin-top:10px"><button class="b pr" data-int="save" data-id="' + esc(p.id) + '">Verify and connect</button></div>' +
+    }).join("") + (p.help ? '<div style="color:var(--dim);font-size:11.5px;margin-top:8px;line-height:1.45">' + esc(p.help) + '</div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="b pr" data-int="save" data-id="' + esc(p.id) + '">Verify and connect</button></div>' +
       '<div data-err="' + esc(p.id) + '" style="color:#f0b37e;font-size:12px;margin-top:8px"></div>';
     host.style.display = "block";
     var first = host.querySelector("input"); if(first) first.focus();
@@ -12679,6 +12707,20 @@ function makeQR(text) {
     });
   }
 
+  function intCheck(id, btn){
+    var was = btn ? btn.textContent : "";
+    if(btn){ btn.disabled = true; btn.textContent = "Checking\u2026"; }
+    api("/api/integrations/check", { id: id }).then(function(j){
+      var i = (intState.rows || []).findIndex(function(x){ return x.id === id; });
+      if(i >= 0) intState.rows[i] = j.provider;
+      intRender();
+      toast((j.provider.account || j.provider.name) + " still verifies");
+    }).catch(function(e){
+      if(btn){ btn.disabled = false; btn.textContent = was; }
+      toast(e.message);
+    });
+  }
+
   function intDisconnect(id){
     api("/api/integrations/disconnect", { id: id }).then(function(j){
       var i = intState.rows.findIndex(function(x){ return x.id === id; });
@@ -12698,9 +12740,13 @@ function makeQR(text) {
         if(p) intForm(p);
       } else if(act === "save") intSave(id);
       else if(act === "off") intDisconnect(id);
+      else if(act === "retry") intLoad();
+      else if(act === "check") intCheck(id, b);
       else if(act === "oauth"){
-        var q = (intState.rows || []).filter(function(x){ return x.id === id; })[0];
-        toast((q ? q.name : "This app") + " needs an OAuth app setup — it cannot be connected with a pasted key.");
+        /* an honest dead end is still a dead end: say what is missing, in the row,
+           instead of a toast that disappears */
+        var note = intList.querySelector('[data-note="' + id + '"]');
+        if(note) note.style.display = note.style.display === "none" ? "block" : "none";
       }
     });
   }
@@ -12915,7 +12961,7 @@ function makeQR(text) {
       card.id = "auraIntCard";
       card.innerHTML = '<h4>Integrations</h4>' +
         '<div class="row" style="border:0;padding:12px 0"><div><b>Connected apps</b>' +
-        '<p>Gmail is not connectable without an OAuth app; Slack, Notion, GitHub and the rest verify a real key.</p></div>' +
+        '<p>GitHub, Slack, Notion, Linear, Sentry, Supabase, Vercel and PostHog verify a real key before they are called connected. Gmail, Drive, Calendar, Outlook, Discord and Teams need an OAuth app, and say so instead of pretending.</p></div>' +
         '<button class="b pr" id="auraIntOpen">Manage</button></div>';
       var grid = page.querySelector(".g2c");
       if(grid) grid.appendChild(card); else page.appendChild(card);
