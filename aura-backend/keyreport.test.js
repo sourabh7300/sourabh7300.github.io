@@ -29,14 +29,24 @@ ok("the last slot is the maker's reserved key", rows[2].role === "reserved" && r
 ok("the report carries only the last four characters", rows.every((r) => r.tail.length === 4 && !("key" in r)));
 ok("no key material leaks into the report", JSON.stringify(rows).indexOf("aaaaaaaaaaaaaaaa") === -1);
 
-console.log("\nkeyreport: failover");
+console.log("\nkeyreport: failover, the same function pickKey calls");
 const s = K.summary(rows);
 ok("the summary counts each state", s.total === 3 && s.ok === 1 && s.cooling === 1 && s.dead === 1, s);
-ok("the next key is a healthy one, never the dead one", K.best(rows).slot === 1, K.best(rows));
-const allCooling = K.report(pool, { now: NOW, cool: new Map(pool.map((k) => [k, NOW + 90_000])), stat });
-ok("when nothing is healthy a weak key is still tried", K.best(allCooling) !== null);
-const allDead = K.report(pool, { now: NOW, cool: new Map(pool.map((k) => [k, NOW + 24 * 3600_000])), stat });
-ok("when every key is dead it says so instead of pretending", K.best(allDead) === null && K.summary(allDead).dead === 3);
+/* the 429 path: one key is cooling, the very next call must land on another one */
+const afterCool = K.pick(pool, { now: NOW, cool: new Map([[A, NOW + 45_000]]), stat });
+ok("a cooled key is skipped for the next live one", afterCool && afterCool !== A, afterCool);
+ok("with every key equally healthy the untried one is used", afterCool === C, afterCool);
+ok("the healthiest live key wins", (function () {
+  const st = new Map([[B, { fail: 0, ms: 300, used: NOW - 5000 }], [A, { fail: 4, ms: 2000, used: NOW - 1000 }]]);
+  return K.pick([A, B], { now: NOW, cool: new Map(), stat: st }) === B;
+})());
+ok("on a near tie the key used longest ago goes first", (function () {
+  const st = new Map([[A, { fail: 0, ms: 500, used: NOW - 1000 }], [B, { fail: 0, ms: 520, used: NOW - 90000 }]]);
+  return K.pick([A, B], { now: NOW, cool: new Map(), stat: st }) === B;
+})());
+ok("the maker borrows a public key when his own is cooling", K.pick([A], { now: NOW, cool: new Map([[A, NOW + 60_000]]), stat, borrow: [B] }) === B);
+ok("a fully cooling pool returns null so the reserve brain can answer", K.pick(pool, { now: NOW, cool: new Map(pool.map((k) => [k, NOW + 90_000])), stat }) === null);
+ok("a dead key is never chosen while a live one exists", K.pick(pool, { now: NOW, cool: new Map([[C, NOW + 24 * 3600_000]]), stat }) !== C);
 const weakOnly = K.report(pool, { now: NOW, cool: new Map(), stat: new Map([[A, { fail: 12, ms: 900, used: NOW }]]) });
 ok("a key that keeps failing is marked weak", weakOnly[0].state === "weak", weakOnly[0]);
 

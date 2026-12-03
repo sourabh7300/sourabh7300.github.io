@@ -490,10 +490,6 @@ function noteKeyFail(k, ms) {
   if (ms) coolKey(k, Date.now() + ms);
 }
 const coolKey = (k, ms) => noteKeyFail(k, ms || 70_000);
-function keyScore(k) {
-  const s = keyInfo(k);
-  return s.fail * 20000 + s.ms;
-}
 /* PUBLIC vs MAKER pools — the LAST key in the bank is RESERVED for the maker's
    admin brain (staff/plan/build/agent missions), so visitors can never drain the
    quota her self-upgrades depend on. Public chat shares the remaining keys. */
@@ -501,24 +497,14 @@ const PUBLIC_KEYS = KEY_POOL.length > 1 ? KEY_POOL.slice(0, KEY_POOL.length - 1)
 /* public chat prefers lighter, higher-quota models; the flagship stays at the
    tail as a last-resort fallback. The maker always gets the full flagship list. */
 const PUBLIC_MODELS = (process.env.PUBLIC_MODELS || "openai/gpt-oss-120b,meta-llama/llama-4-scout-17b-16e-instruct,openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",").map(s => s.trim()).filter(Boolean);
+/* the selection lives in keyreport.js so the control room's key report and the real
+   rotation cannot disagree, and so the failover itself is covered by tests */
 function pickKey(reserve) {
-  const now = Date.now();
-  const pool = reserve ? KEY_POOL : PUBLIC_KEYS;
-  const live = pool.filter(k => !(keyCool.get(k) > now));
-  if (live.length) {
-    /* healthiest first; on a tie the one used longest ago, so load spreads */
-    live.sort(function (a, b) {
-      const d = keyScore(a) - keyScore(b);
-      if (Math.abs(d) > 50) return d;
-      return (keyInfo(a).used || 0) - (keyInfo(b).used || 0);
-    });
-    return live[0];
-  }
-  if (reserve) {
-    const borrow = PUBLIC_KEYS.filter(k => !(keyCool.get(k) > now));
-    if (borrow.length) return borrow[0]; /* maker may borrow when his reserved key cools */
-  }
-  return null; // every usable key is cooling = daily allowance exhausted
+  return KEYREPORT.pick(reserve ? KEY_POOL : PUBLIC_KEYS, {
+    cool: keyCool,
+    stat: keyStat,
+    borrow: reserve ? PUBLIC_KEYS : null
+  });
 }
 
 /* DEDICATED KEY LANES — one key just for the CODE forge, one just for the

@@ -47,23 +47,38 @@ function summary(rows) {
   return out;
 }
 
-/* the next key the pool should try: healthy first, then a weak one, then the key whose
-   cooldown ends soonest — a cooling key is still worth one attempt, because the
-   alternative is refusing to answer while a key is about to come back */
-function best(rows) {
-  const list = rows || [];
-  const pick = function (state) {
-    const found = list.filter(function (r) { return r.state === state; });
-    return found.length ? found[0] : null;
+/* THE REAL SELECTION — server.js's pickKey calls this, so what the report shows and
+   what the pool actually does can never drift apart.
+
+   Healthiest first (failures weigh more than latency), and on a near tie the key used
+   longest ago, so load spreads. A cooled key is skipped, which is what makes the next
+   key take over the moment one is rate-limited. When the whole pool is cooling the
+   answer is null: the caller has a reserve brain for exactly that case, and quietly
+   retrying a cooling key would only delay it. */
+function pick(pool, opts) {
+  const o = opts || {};
+  const now = o.now || Date.now();
+  const cool = o.cool || new Map();
+  const stat = o.stat || new Map();
+  const list = (Array.isArray(pool) ? pool : []).filter(Boolean);
+  const score = function (k) {
+    const s = stat.get(k) || { fail: 0, ms: 900 };
+    return (s.fail || 0) * 20000 + (s.ms || 900);
   };
-  const ok = pick("ok");
-  if (ok) return ok;
-  const weak = pick("weak");
-  if (weak) return weak;
-  const cooling = list.filter(function (r) { return r.state === "cooling" || r.state === "dead"; });
-  if (!cooling.length) return null;
-  const soonest = cooling.slice().sort(function (a, b) { return a.coolIn - b.coolIn; })[0];
-  return soonest.state === "cooling" ? soonest : null;
+  const used = function (k) { const s = stat.get(k) || {}; return s.used || 0; };
+  const live = list.filter(function (k) { return !(Number(cool.get(k) || 0) > now); });
+  if (live.length) {
+    live.sort(function (a, b) {
+      const d = score(a) - score(b);
+      if (Math.abs(d) > 50) return d;
+      return used(a) - used(b);
+    });
+    return live[0];
+  }
+  /* the maker may borrow a public key when the reserved one is cooling */
+  const borrow = (o.borrow || []).filter(function (k) { return !(Number(cool.get(k) || 0) > now); });
+  if (borrow.length) return borrow[0];
+  return null;
 }
 
-module.exports = { report, summary, best, RETIRED_SECONDS };
+module.exports = { report, summary, pick, RETIRED_SECONDS };
