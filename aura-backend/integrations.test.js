@@ -120,6 +120,25 @@ function request(port, method, p, body, headers) {
   const after = await request(c.port, "GET", "/api/integrations", null, device);
   ok("a disconnected app is gone from the stored list", after.json.providers.find((p) => p.id === "github").state === "available");
 
+  console.log("\nintegrations: connections follow the account");
+  const app2 = express();
+  app2.use(express.json());
+  app2.use(I.create({ verifyToken: async (t) => (t === "alice-token" ? { uid: "alice" } : null) }));
+  const c2 = await listen(app2);
+  const aliceAuth = { Authorization: "Bearer alice-token", "X-Aura-Owner": "device_test_123456" };
+  const bobAuth = { Authorization: "Bearer bob-token", "X-Aura-Owner": "device_bob_123456" };
+  const aliceConnect = await request(c2.port, "POST", "/api/integrations/connect", { id: "github", fields: { token: "ghp_alice" } }, aliceAuth);
+  ok("a signed-in owner connects on the account", aliceConnect.status === 200 && aliceConnect.json.provider.state === "connected");
+  const aliceList = await request(c2.port, "GET", "/api/integrations", null, aliceAuth);
+  ok("the list reports the account scope", aliceList.json.scope === "account");
+  const bobList = await request(c2.port, "GET", "/api/integrations", null, bobAuth);
+  ok("another account on another device sees no connection", bobList.json.providers.every((p) => p.state !== "connected"));
+  const deviceOnly = await request(c2.port, "GET", "/api/integrations", null, { "X-Aura-Owner": "device_test_123456" });
+  ok("the same browser without a session falls back to its device key", deviceOnly.json.scope === "device" && deviceOnly.json.providers.every((p) => p.state !== "connected"));
+  const forged = await request(c2.port, "GET", "/api/integrations", null, { Authorization: "Bearer made-up", "X-Aura-Owner": "device_test_123456" });
+  ok("an unverifiable token is not trusted as an account", forged.json.scope === "device");
+  c2.srv.close();
+
   c.srv.close();
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}
 

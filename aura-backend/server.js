@@ -995,7 +995,14 @@ app.use((req, res, next) => {
    after a real read call with the pasted key (see integrations.js).
    ========================================================================== */
 const INTEGRATIONS = require("./integrations");
-app.use(INTEGRATIONS.create({}));
+app.use(INTEGRATIONS.create({
+  /* a signed-in owner keeps their connections with the account, not with this browser;
+     the device key remains the fallback for a visitor who has not signed in */
+  verifyToken: async (t) => {
+    const u = await verifyUser({ headers: { authorization: "Bearer " + t } });
+    return u && u.uid ? { uid: u.uid, email: u.email || "" } : null;
+  }
+}));
 
 /* ============ FIREBASE ACCOUNTS — real auth, roles, cloud data ============
    Configure privately in the dashboard: FB_PROJECT, FB_EMAIL, FB_PRIVATE_KEY

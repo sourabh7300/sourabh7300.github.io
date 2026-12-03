@@ -227,22 +227,39 @@ function publicRow(entry, rec) {
 
 /* ---------------- router ---------------- */
 function create(opts) {
+  const o = opts || {};
   const express = require("express");
   const router = express.Router();
-  const owner = (req) => {
+  const verifyToken = typeof o.verifyToken === "function" ? o.verifyToken : null;
+  const deviceKey = (req) => {
     const raw = String(req.headers["x-aura-owner"] || "").trim();
     return /^[A-Za-z0-9_-]{8,64}$/.test(raw) ? raw : "";
   };
+  /* A connection belongs to a person, not to a browser. A signed-in request is scoped
+     to the verified account (bucket "u:<uid>"); only a request with no session falls
+     back to the device key. The uid comes from a token VERIFIED here, never from a
+     body or a header the caller can invent. */
+  const owner = async (req) => {
+    const m = String(req.headers["authorization"] || "").match(/^Bearer\s+(.+)$/i);
+    if (m && verifyToken) {
+      try {
+        const who = await verifyToken(m[1].trim());
+        if (who && who.uid) return "u:" + String(who.uid);
+      } catch (e) { /* an expired token falls back to the device key */ }
+    }
+    return deviceKey(req);
+  };
+  const scopeOf = (uid) => (!uid ? "" : (uid.indexOf("u:") === 0 ? "account" : "device"));
 
-  router.get("/api/integrations", (req, res) => {
-    const uid = owner(req);
+  router.get("/api/integrations", async (req, res) => {
+    const uid = await owner(req);
     const mine = uid ? (load()[uid] || {}) : {};
     res.setHeader("Cache-Control", "no-store");
-    res.json({ ok: true, signedIn: !!uid, providers: CATALOG.map((e) => publicRow(e, mine[e.id])) });
+    res.json({ ok: true, signedIn: !!uid, scope: scopeOf(uid), providers: CATALOG.map((e) => publicRow(e, mine[e.id])) });
   });
 
   router.post("/api/integrations/connect", async (req, res) => {
-    const uid = owner(req);
+    const uid = await owner(req);
     if (!uid) return res.status(401).json({ error: "no-device", message: "Open this page inside AURA so it has a device key." });
     const id = clean(req.body && req.body.id, 40);
     const entry = CATALOG.find((e) => e.id === id);
@@ -264,7 +281,7 @@ function create(opts) {
   });
 
   router.post("/api/integrations/check", async (req, res) => {
-    const uid = owner(req);
+    const uid = await owner(req);
     if (!uid) return res.status(401).json({ error: "no-device" });
     const id = clean(req.body && req.body.id, 40);
     const entry = CATALOG.find((e) => e.id === id);
@@ -282,8 +299,8 @@ function create(opts) {
     }
   });
 
-  router.post("/api/integrations/disconnect", (req, res) => {
-    const uid = owner(req);
+  router.post("/api/integrations/disconnect", async (req, res) => {
+    const uid = await owner(req);
     if (!uid) return res.status(401).json({ error: "no-device" });
     const id = clean(req.body && req.body.id, 40);
     const mine = bucket(uid);
