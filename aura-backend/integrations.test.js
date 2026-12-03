@@ -139,6 +139,26 @@ function request(port, method, p, body, headers) {
   ok("an unverifiable token is not trusted as an account", forged.json.scope === "device");
   c2.srv.close();
 
+  console.log("\nintegrations: the connect route is rate limited");
+  /* the route spends an outbound call per attempt, so it must not be free to hammer */
+  const app3 = express();
+  app3.use(express.json());
+  app3.use(I.create({ verifyToken: async () => null }));
+  const c3 = await listen(app3);
+  const flood = { "X-Aura-Owner": "device_flood_123456", "X-Forwarded-For": "203.0.113.9" };
+  let last = 0;
+  for (let i = 0; i < 31; i++) {
+    const r = await request(c3.port, "POST", "/api/integrations/connect", { id: "github", fields: { token: "ghp_x" } }, flood);
+    last = r.status;
+  }
+  ok("the 31st attempt in a minute is refused", last === 429, last);
+  const otherAddr = { "X-Aura-Owner": "device_flood_123456", "X-Forwarded-For": "198.51.100.7" };
+  const fresh = await request(c3.port, "POST", "/api/integrations/connect", { id: "github", fields: { token: "ghp_x" } }, otherAddr);
+  ok("another address is not blocked by it", fresh.status !== 429, fresh.status);
+  const stillReads = await request(c3.port, "GET", "/api/integrations", null, flood);
+  ok("reading the catalog still works while attempts are limited", stillReads.status === 200);
+  c3.srv.close();
+
   c.srv.close();
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}
 

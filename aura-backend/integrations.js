@@ -20,6 +20,26 @@ const DATA_DIR = process.env.INTEGRATIONS_DIR || path.join(__dirname, ".data");
 const STORE = process.env.INTEGRATIONS_FILE || path.join(DATA_DIR, "integrations.json");
 const KEYFILE = path.join(DATA_DIR, "integrations.key");
 
+/* ---------------- rate limit ----------------
+   `connect` makes a real outbound call with a credential the browser supplied, so an
+   unlimited route would let anyone use AURA as a token-guessing oracle and as a
+   traffic source. 30 attempts a minute per address is far above normal use (a person
+   connects a handful of apps) and cheap to hold in memory. */
+const HITS = new Map();
+function addr(req) {
+  const fwd = String((req.headers && req.headers["x-forwarded-for"]) || "").split(",")[0].trim();
+  return fwd || (req.socket && req.socket.remoteAddress) || "anon";
+}
+function tooMany(key, max) {
+  const now = Date.now();
+  const win = 60000;
+  const arr = (HITS.get(key) || []).filter((t) => now - t < win);
+  arr.push(now);
+  HITS.set(key, arr);
+  if (HITS.size > 4000) { for (const [k, v] of HITS) if (!v.some((t) => now - t < win)) HITS.delete(k); }
+  return arr.length > max;
+}
+
 /* ---------------- encryption ---------------- */
 function key() {
   const env = String(process.env.INTEGRATIONS_KEY || "").trim();
@@ -252,6 +272,7 @@ function create(opts) {
   const scopeOf = (uid) => (!uid ? "" : (uid.indexOf("u:") === 0 ? "account" : "device"));
 
   router.get("/api/integrations", async (req, res) => {
+    if (tooMany("g:" + addr(req), 240)) return res.status(429).json({ error: "slow-down" });
     const uid = await owner(req);
     const mine = uid ? (load()[uid] || {}) : {};
     res.setHeader("Cache-Control", "no-store");
@@ -259,6 +280,7 @@ function create(opts) {
   });
 
   router.post("/api/integrations/connect", async (req, res) => {
+    if (tooMany("p:" + addr(req), 30)) return res.status(429).json({ error: "slow-down", message: "Too many connection attempts — wait a minute and try again." });
     const uid = await owner(req);
     if (!uid) return res.status(401).json({ error: "no-device", message: "Open this page inside AURA so it has a device key." });
     const id = clean(req.body && req.body.id, 40);
@@ -281,6 +303,7 @@ function create(opts) {
   });
 
   router.post("/api/integrations/check", async (req, res) => {
+    if (tooMany("p:" + addr(req), 30)) return res.status(429).json({ error: "slow-down", message: "Too many checks — wait a minute and try again." });
     const uid = await owner(req);
     if (!uid) return res.status(401).json({ error: "no-device" });
     const id = clean(req.body && req.body.id, 40);
@@ -300,6 +323,7 @@ function create(opts) {
   });
 
   router.post("/api/integrations/disconnect", async (req, res) => {
+    if (tooMany("p:" + addr(req), 60)) return res.status(429).json({ error: "slow-down" });
     const uid = await owner(req);
     if (!uid) return res.status(401).json({ error: "no-device" });
     const id = clean(req.body && req.body.id, 40);
