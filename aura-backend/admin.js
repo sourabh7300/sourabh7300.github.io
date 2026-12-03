@@ -179,6 +179,7 @@ function create(opts) {
   const attention = typeof o.attention === "function" ? o.attention : () => [];
   const selfcheck = typeof o.selfcheck === "function" ? o.selfcheck : async () => [];
   const crashes = typeof o.crashes === "function" ? o.crashes : () => [];
+  const people = typeof o.people === "function" ? o.people : null;
   /* the owner's own Firebase id token — the same one AURA stores after Google sign-in.
      This is the reason the room no longer needs ADMIN_PASSWORD_HASH at all. */
   const verifyToken = typeof o.verifyToken === "function" ? o.verifyToken : null;
@@ -333,15 +334,32 @@ function create(opts) {
   });
 
   /* ---- the dashboard ---- */
-  router.get("/api/admin/overview", guards(), (req, res) => {
+  router.get("/api/admin/overview", guards(), async (req, res) => {
+    let ov = {};
+    try { ov = safe(overview, {}); } catch (e) { ov = {}; }
+    /* the registry makes the dashboard about people rather than about keys; a read
+       failure must not take the whole overview down, so it degrades to "unavailable" */
+    let ppl = { available: false, users: [], note: "no registry callback" };
+    if (people) { try { ppl = await people(); } catch (e) { ppl = { available: false, users: [], note: String((e && e.message) || e).slice(0, 120) }; } }
     res.json({
       ok: true,
       at: new Date().toISOString(),
       build: safe(build, ""),
-      overview: safe(overview, {}),
+      overview: ov,
+      people: ppl,
       attention: safe(attention, []),
       sessions: sessions.size()
     });
+  });
+
+  router.get("/api/admin/people", guards(), async (req, res) => {
+    if (!people) return res.json({ ok: true, available: false, users: [], note: "no registry callback" });
+    try {
+      const p = await people();
+      res.json(Object.assign({ ok: true, at: new Date().toISOString() }, p));
+    } catch (e) {
+      res.json({ ok: true, available: false, users: [], note: String((e && e.message) || e).slice(0, 120) });
+    }
   });
 
   router.get("/api/admin/integrations", guards(), (req, res) => {

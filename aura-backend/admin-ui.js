@@ -178,6 +178,7 @@ function page(opts) {
   <section id="appView" class="hidden">
     <nav class="tabs" role="tablist" id="tabs">
       <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="people" aria-selected="false">People</button>
       <button role="tab" data-tab="integrations" aria-selected="false">Integrations</button>
       <button role="tab" data-tab="diag" aria-selected="false">Diagnostics</button>
       <button role="tab" data-tab="security" aria-selected="false">Security</button>
@@ -189,6 +190,15 @@ function page(opts) {
       <div class="card mt14">
         <h2>Needs attention</h2>
         <div id="attention" class="list"></div>
+      </div>
+    </div>
+
+    <div id="tab-people" class="hidden">
+      <div class="card">
+        <h2>Who is using AURA</h2>
+        <div id="peopleNote" class="muted fine">Loading the registry…</div>
+        <table class="mt14"><thead><tr><th>Person</th><th>Role</th><th>Last seen</th><th>Answers</th></tr></thead>
+        <tbody id="peopleBody"></tbody></table>
       </div>
     </div>
 
@@ -380,7 +390,9 @@ function page(opts) {
       stat("Accounts", ov.accounts || "—", "Firebase admin SDK"),
       stat("Push", ov.push || "—", "VAPID keys"),
       stat("Boot", ov.bootStage || "—", ov.bootErr ? String(ov.bootErr).slice(0, 46) : "no boot error"),
-      stat("Vision key", keys.vision ? "set" : "missing", "Gemini vision and speech")
+      stat("Vision key", keys.vision ? "set" : "missing", "Gemini vision and speech"),
+      peopleStat(peopleOf(d)),
+      stat("Claude lane", claudeState(ov.claude), ov.claude ? ((ov.claude.model || "") + (ov.claude.workspace ? " · workspace set" : " · no workspace")) : "ANTHROPIC_API_KEY")
     ].join("");
     $("who").textContent = S.user ? "signed in as " + S.user : "";
     var list = d.attention || [];
@@ -395,6 +407,48 @@ function page(opts) {
     var qnote = "";
     if(q && q.maxQubits) qnote = "quantum engine: " + q.maxQubits + " qubits · " + q.maxShots + " shots max";
     $("lastRefresh").textContent = "refreshed " + new Date().toLocaleTimeString() + (qnote ? " · " + qnote : "");
+  }
+
+  function peopleOf(d){
+    var p = (d && d.people) || {};
+    var users = p.users || [];
+    var now = Date.now(), live = 0, day = 0, answers = 0;
+    users.forEach(function(u){
+      if (u.updated && now - u.updated < 15 * 60000) live++;
+      if (u.updated && now - u.updated < 24 * 3600_000) day++;
+      answers += Number(u.msgs || 0) || 0;
+    });
+    return { available: !!p.available, users: users, live: live, day: day, answers: answers, note: p.note || "" };
+  }
+  function peopleStat(p){
+    if (!p.available) return stat("People", "—", p.note || "registry unavailable");
+    return stat("People", String(p.users.length), p.live + " active in 15 min · " + p.day + " in 24h");
+  }
+  function claudeState(c){
+    if (!c || !c.available) return "off";
+    if (c.ok) return "live";
+    if (c.fail) return "failing";
+    return "configured";
+  }
+  function renderPeople(d){
+    var p = peopleOf(d || {});
+    var note = $("peopleNote");
+    if (note){
+      note.textContent = p.available
+        ? p.users.length + " account(s) · " + p.live + " active in the last 15 minutes · " + p.answers + " answers recorded"
+        : (p.note || "The account registry is not available on this service.");
+    }
+    var body = $("peopleBody");
+    if (!body) return;
+    var rows = p.users.slice().sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); });
+    body.innerHTML = rows.length ? rows.map(function(u){
+      var stale = u.updated && Date.now() - u.updated < 15 * 60000;
+      return "<tr><td><strong>" + esc(u.name || u.email || String(u.uid || "").slice(0, 8)) + "</strong>" +
+        (u.email ? '<div class="mono muted">' + esc(u.email) + "</div>" : "") + "</td>" +
+        "<td>" + pill(/^(maker|ceo|admin)$/i.test(u.role) ? "warn" : "off", u.role || "user") + "</td>" +
+        '<td class="muted">' + (u.updated ? esc(ago(u.updated)) : "never") + (stale ? " · online" : "") + "</td>" +
+        '<td class="mono">' + esc(String(u.msgs || 0)) + "</td></tr>";
+    }).join("") : '<tr><td colspan="4" class="muted">No accounts yet.</td></tr>';
   }
 
   function renderIntegrations(rows){
@@ -455,7 +509,8 @@ function page(opts) {
 
   function refresh(){
     banner("");
-    return loadOverview().then(function(){
+    return loadOverview().then(function(d){
+      renderPeople(d);
       if(S.tab === "integrations") return api("/api/admin/integrations").then(function(d){ renderIntegrations(d.rows); });
       if(S.tab === "logs") return api("/api/admin/logs").then(renderLogs);
       if(S.tab === "security") return api("/api/admin/session").then(renderSession);
@@ -465,7 +520,7 @@ function page(opts) {
 
   function setTab(name){
     S.tab = name;
-    ["overview","integrations","diag","security","logs"].forEach(function(t){
+    ["overview","people","integrations","diag","security","logs"].forEach(function(t){
       show($("tab-" + t), t === name);
       var b = document.querySelector('[data-tab="' + t + '"]');
       if(b) b.setAttribute("aria-selected", t === name ? "true" : "false");

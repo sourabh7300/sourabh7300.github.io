@@ -772,6 +772,22 @@ app.use(express.json({ limit: "8mb" })); /* room for base64 photos (vision) */
    HttpOnly session cookie, CSRF + same-origin checks on anything that changes state,
    and a per-IP login throttle. Every value here is presence or a count — never a key.
    ============================================================================ */
+/* ONE read of the account registry, shared by the app's Admin page and the control room.
+   Cached for 30s: the dashboard refreshes often and Firestore is not free. */
+let peopleCache = { at: 0, value: null };
+async function readPeople(force) {
+  if (!force && peopleCache.value && Date.now() - peopleCache.at < 30_000) return peopleCache.value;
+  if (!fbInit() || !fbDb) { peopleCache = { at: Date.now(), value: { available: false, users: [], note: "user registry needs the database" } }; return peopleCache.value; }
+  try {
+    const snap = await fbDb.collection("aura_users").limit(200).get();
+    const users = snap.docs.map(d => { const v = d.data() || {}; return { uid: d.id, name: v.name || "", email: v.email || "", role: v.role || "user", updated: v.updated || 0, msgs: (v.blob && v.blob.usage && v.blob.usage.answers) || 0 }; });
+    peopleCache = { at: Date.now(), value: { available: true, users } };
+    return peopleCache.value;
+  } catch (e) {
+    return { available: false, users: [], note: "registry read failed" };
+  }
+}
+
 const ADMIN = require("./admin");
 const ADMIN_ROOM = ADMIN.create({
   env: process.env,
@@ -786,6 +802,7 @@ const ADMIN_ROOM = ADMIN.create({
       return { uid: d.uid, email: d.email || "", role: d.role || "" };
     } catch (e) { return null; }
   },
+  people: () => readPeople(false),
   overview: () => {
     const now = Date.now();
     let q = {};
@@ -809,7 +826,8 @@ const ADMIN_ROOM = ADMIN.create({
         if (!p || !s) return "missing";
         return p.length === 87 && s.length === 43 ? "ready" : "bad-length";
       })(),
-      quantum: q
+      quantum: q,
+      claude: CLAUDE.status()
     };
   },
   integrations: () => {
@@ -839,7 +857,12 @@ const ADMIN_ROOM = ADMIN.create({
       { id: "github", name: "GitHub lane (live mirror + self-edit)", status: GH_TOKEN ? "ok" : "off",
         needs: "GH_TOKEN", note: GH_TOKEN ? "mirror + source edits enabled" : "read-only: no GitHub token" },
       { id: "voice", name: "Voice output", status: ELEVEN_KEY ? "ok" : "warn", needs: "ELEVENLABS_API_KEY",
-        note: ELEVEN_KEY ? "ElevenLabs key present" : "browser voice fallback only" }
+        note: ELEVEN_KEY ? "ElevenLabs key present" : "browser voice fallback only" },
+      { id: "claude", name: "Claude (reserve brain + second eye)",
+        status: CLAUDE.available() ? (CLAUDE.status().workspace ? "ok" : "warn") : "off",
+        needs: "ANTHROPIC_API_KEY, ANTHROPIC_WORKSPACE_ID",
+        note: !CLAUDE.available() ? "no reserve brain configured"
+          : (CLAUDE.status().workspace ? "answers when the key bank is drained, and reads images when Gemini is off" : "key saved, but the API needs its workspace id") }
     ];
   },
   attention: () => {
@@ -994,6 +1017,7 @@ app.use((req, res, next) => {
    owner's sites can call it and a stranger cannot. A connection only exists
    after a real read call with the pasted key (see integrations.js).
    ========================================================================== */
+const CLAUDE = require("./claude");
 const INTEGRATIONS = require("./integrations");
 app.use(INTEGRATIONS.create({
   /* a signed-in owner keeps their connections with the account, not with this browser;
@@ -1146,11 +1170,10 @@ app.delete("/v1/userdata", async (req, res) => {
 app.get("/v1/admin/users", async (req, res) => {
   const u = await requireRole(req, res, ["maker", "ceo"]);
   if (!u) return;
-  if (!fbDb) return res.status(503).json({ error: "User registry needs the database enabled." });
   try {
-    const snap = await fbDb.collection("aura_users").limit(200).get();
-    const users = snap.docs.map(d => { const v = d.data() || {}; return { uid: d.id, name: v.name || "", email: v.email || "", role: v.role || "user", updated: v.updated || 0, msgs: (v.blob && v.blob.usage && v.blob.usage.answers) || 0 }; });
-    res.json({ ok: true, users });
+    const p = await readPeople(true);
+    if (!p.available) return res.status(503).json({ error: p.note || "User registry needs the database enabled." });
+    res.json({ ok: true, users: p.users });
   } catch (e) { res.status(500).json({ error: "registry read failed" }); }
 });
 app.post("/v1/admin/setrole", async (req, res) => {
@@ -2832,7 +2855,7 @@ app.get("/health", (req, res) => {
   const now = Date.now();
   try { fbInit(); } catch (e) { noteCrash("fb-init", e); } /* lazy+eager both fine: it caches its verdict */
   const fbState = fbTried ? (fbAdmin ? "online" : (FB_PROJECT ? "package-missing" : "not-configured")) : "pending";
-  res.json({ ok: true, build: BUILD, srcBuild: SRC_BUILD, copilot: copilotStats, node: process.version, rssMB: Math.round(process.memoryUsage().rss / 1048576), crashes: bootCrashes.length, lastCrash: bootCrashes[bootCrashes.length - 1] || null, started: new Date(Date.now() - process.uptime() * 1000).toISOString(), uptime: process.uptime(), keysTotal: KEY_POOL.length, publicKeys: PUBLIC_KEYS.length, makerReserved: KEY_POOL.length > 1, keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length, reserve: !!RESERVE_KEY, nimKey: !!NVIDIA_NIM_KEY, codeLane: !!CODE_KEY, adminLane: !!ADMIN_KEY, vision: !!GEMINI_API_KEY,
+  res.json({ ok: true, build: BUILD, srcBuild: SRC_BUILD, copilot: copilotStats, node: process.version, rssMB: Math.round(process.memoryUsage().rss / 1048576), crashes: bootCrashes.length, lastCrash: bootCrashes[bootCrashes.length - 1] || null, started: new Date(Date.now() - process.uptime() * 1000).toISOString(), uptime: process.uptime(), keysTotal: KEY_POOL.length, publicKeys: PUBLIC_KEYS.length, makerReserved: KEY_POOL.length > 1, keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length, reserve: !!RESERVE_KEY, nimKey: !!NVIDIA_NIM_KEY, codeLane: !!CODE_KEY, adminLane: !!ADMIN_KEY, vision: !!GEMINI_API_KEY, claude: CLAUDE.status(),
     /* Web Push: "missing" = env vars not set on this service, "ready" = a full 87-char
        public key + 43-char private key pair is present (checked in /v1/push/* too). */
     push: (function () {
@@ -3981,7 +4004,7 @@ app.post(["/api/passive-vision", "/v1/passive-vision"], async (req, res) => {
   const c = copilotCount.get(ip);
   const n = c && c.day === day ? c.n : 0;
   if (n >= COPILOT_DAY_MAX) return res.status(429).json({ action: "IGNORE", reason: "daily_cap" });
-  if (!GEMINI_API_KEY) return res.json({ action: "IGNORE", reason: "vision_off" });
+  if (!GEMINI_API_KEY && !CLAUDE.available()) return res.json({ action: "IGNORE", reason: "vision_off" });
   if (!body.image) return res.status(400).json({ action: "IGNORE", reason: "image_required" });
 
   copilotSeen.set(ip, now);
@@ -3991,7 +4014,12 @@ app.post(["/api/passive-vision", "/v1/passive-vision"], async (req, res) => {
 
   try {
     if (question) {
-      const ans = await copilotAnswer(body.image, question, copContext);
+      let ans = await copilotAnswer(body.image, question, copContext);
+      /* Gemini reads first; Claude is the second eye when it is missing or silent */
+      if (!ans && CLAUDE.available()) {
+        const cl = await CLAUDE.vision(body.image, question, { maxTok: 700 });
+        if (cl) ans = { action: "ANSWER", answer: cl, model: "claude-vision" };
+      }
       if (!ans) { copilotStats.lastErr = copilotStats.lastErr || "ask: no read"; return res.json({ action: "ANSWER", answer: "", reason: "no_read", why: String(copilotStats.lastErr || "").slice(0, 160), vision: (typeof visionDebug !== "undefined" ? visionDebug.slice(-2) : null) }); }
       copilotStats.answers = (copilotStats.answers || 0) + 1;
       return res.json(ans);
@@ -4342,6 +4370,20 @@ app.post("/v1/chat/completions", async (req, res) => {
     /* every model lane is down — a grounded headline list beats an error page */
     const lf = liveFallback();
     if (lf) return res.json({ choices: [{ message: { content: lf } }], model: "live web" });
+    /* the reserve brain: an owner-configured Claude key answers when the Groq pool is
+       drained or every model failed. This is the difference between "out of tokens"
+       and a real answer, so it runs before the friendly notice. */
+    if (CLAUDE.available()) {
+      const cl = await CLAUDE.ask(messages, { maxTok: Math.min(body.max_tokens || 1400, 4000), temperature: body.temperature });
+      if (cl) {
+        let safe = await rosterGuard(cl, messages);
+        safe = await finalizeAnswer(messages, safe, req);
+        if (safe && safe.trim() && !needsRewrite(lastUserMsg(messages), safe) && !staleExcuse(safe)) {
+          if (!makerHere) { cachePut(messages, safe.trim(), "claude"); countAnswer(req); }
+          return res.json({ choices: [{ message: { content: safe.trim() } }], model: "claude" });
+        }
+      }
+    }
     /* nothing left — a drained bank gets the friendly notice, anything else the reason */
     if (sawLimit) return res.status(429).json({ error: "out_of_tokens", outOfTokens: true,
       message: "Today's free AI allowance is used up. Full power returns tomorrow — meanwhile the offline core still answers." });
@@ -5330,6 +5372,21 @@ app.post("/v1/chat/stream", async (req, res) => {
     {
       const mt = await reserveCall(messages, Math.min(body.max_tokens || 1600, 4000), body.temperature);
       if (mt) { send({ model: RESERVE_MODEL + " (reserve)" }); send({ delta: await rosterGuard(mt, messages) }); delivered = true; finish(); return; }
+      /* the same reserve for the stream lane: one delta, exactly like the image lane */
+      if (CLAUDE.available()) {
+        const cl = await CLAUDE.ask(messages, { maxTok: Math.min(body.max_tokens || 1600, 4000), temperature: body.temperature });
+        if (cl) {
+          const safe = await rosterGuard(cl, messages);
+          if (safe && safe.trim()) {
+            send({ model: "claude" });
+            send({ delta: safe });
+            delivered = true;
+            if (!makerHere) { cachePut(messages, safe, "claude"); countAnswer(req); }
+            finish();
+            return;
+          }
+        }
+      }
       if (sawLimit) send({ outOfTokens: true });
       else { chatLast.at = Date.now(); chatLast.err = lastChatErr || ""; send({ error: "All models exhausted or rate-limited. Try again shortly." + (lastChatErr ? " (" + lastChatErr + ")" : "") }); }
     }
