@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="2df6d0ee8632"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e49f7a1b8468"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -12969,6 +12969,7 @@ function makeQR(text) {
       packSettings();
     };
     addInt();
+    addPrivacy();
     watchAuth();
   }
   /* AURA no longer speaks on its own, so speech only exists after a deliberate press.
@@ -12983,6 +12984,86 @@ function makeQR(text) {
       var t = e.target;
       if(t && t.closest && t.closest("#tt")) window.__auraSpeakAt = Date.now();
     }, true);
+  }
+
+  /* ---------------- 4. PRIVACY — what leaves, what is kept, and delete it ---------------- */
+  function auraKeys(){
+    var out = [];
+    try{ for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if(k && k.indexOf("aura_") === 0) out.push(k); } }catch(e){}
+    return out;
+  }
+  function addPrivacy(){
+    var page = $("#p-set .page");
+    if(!page) return setTimeout(addPrivacy, 500);
+    if($("#auraPrivCard")) return;
+    var card = document.createElement("div");
+    card.className = "card2";
+    card.id = "auraPrivCard";
+    card.innerHTML = '<h4>Privacy and data</h4>' +
+      '<div class="row" style="border:0;padding:12px 0;align-items:flex-start">' +
+        '<div style="min-width:0"><b>What leaves this device</b>' +
+        '<p id="auraPrivLine">Your question goes to AURA\u2019s backend and then to the model that answers it. A co-pilot frame is sent only while you are sharing your screen, and it is not stored. Documents you attach stay under your account until you delete them.</p>' +
+        '<div id="auraPrivHolds" style="color:var(--dim);font-size:12px;margin-top:6px">Local data: ' + auraKeys().length + ' saved item(s) in this browser.</div></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">' +
+          '<button class="b" type="button" id="auraPrivExport">Export</button>' +
+          '<button class="b" type="button" id="auraPrivLocal">Delete local data</button>' +
+          '<button class="b" type="button" id="auraPrivServer">Delete server copy</button>' +
+        '</div>' +
+      '</div>';
+    var grid = page.querySelector(".g2c");
+    if(grid) grid.appendChild(card); else page.appendChild(card);
+
+    var exportBtn = card.querySelector("#auraPrivExport");
+    exportBtn.onclick = function(){
+      var dump = { exported: new Date().toISOString(), local: {} };
+      auraKeys().forEach(function(k){ try{ dump.local[k] = localStorage.getItem(k); }catch(e){} });
+      try{
+        var blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "aura-my-data.json";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+        toast("Exported your local data");
+      }catch(e){ toast("Export is blocked in this browser"); }
+    };
+
+    card.querySelector("#auraPrivLocal").onclick = function(){
+      if(!confirm("Delete every AURA setting, chat and note saved in this browser? This also signs you out here. It cannot be undone.")) return;
+      var n = auraKeys().length;
+      auraKeys().forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+      try{ sessionStorage.clear(); }catch(e){}
+      try{ toast("Deleted " + n + " local item(s) — reloading"); }catch(e){}
+      setTimeout(function(){ location.reload(); }, 700);
+    };
+
+    card.querySelector("#auraPrivServer").onclick = function(){
+      if(!token()) return toast("Sign in first — the server copy belongs to your account.");
+      if(!confirm("Delete the server copy of your data? This removes your synced chats, memory, documents and connected apps. It cannot be undone.")) return;
+      toast("Deleting the server copy\u2026");
+      api("/v1/privacy/purge", { confirm: "DELETE" }).then(function(j){
+        var d = j.deleted || {};
+        toast("Server data deleted · account " + (d.account ? "yes" : "no") + " · documents " + (d.documents || 0) + " · apps " + (d.integrations || 0));
+        refreshPrivacy();
+      }).catch(function(e){ toast(e.message || "Delete failed"); });
+    };
+
+    refreshPrivacy();
+    packSettings();
+  }
+  function refreshPrivacy(){
+    var holds = $("#auraPrivHolds");
+    if(!holds) return;
+    var local = "Local data: " + auraKeys().length + " saved item(s) in this browser.";
+    if(!token()){ holds.textContent = local + " Sign in to see the server copy."; return; }
+    holds.textContent = local + " Reading the server copy\u2026";
+    api("/v1/privacy").then(function(j){
+      var h = j.holds || {};
+      var kb = Math.round((h.userBlobBytes || 0) / 1024 * 10) / 10;
+      holds.textContent = local + " Server holds " + kb + " KB of synced data · " + (h.ragFiles || 0) + " document(s) · " + (h.integrations || 0) + " connected app(s).";
+    }).catch(function(){
+      holds.textContent = local + " The server copy could not be read right now.";
+    });
   }
 
   function mountVoiceStop(){
