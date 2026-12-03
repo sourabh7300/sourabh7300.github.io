@@ -820,7 +820,10 @@ const ADMIN_ROOM = ADMIN.create({
       keys: {
         total: KEY_POOL.length,
         live: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length,
-        reserve: !!RESERVE_KEY, code: !!CODE_KEY, admin: !!ADMIN_KEY, vision: !!GEMINI_API_KEY
+        reserve: !!RESERVE_KEY, code: !!CODE_KEY, admin: !!ADMIN_KEY, vision: !!GEMINI_API_KEY,
+        /* per-slot health: which key to replace, never the key itself */
+        health: KEYREPORT.summary(keyRows()),
+        slots: keyRows()
       },
       accounts: fbAdmin ? "online" : (FB_PROJECT ? "configured" : "not-configured"),
       push: (function () {
@@ -1020,6 +1023,8 @@ app.use((req, res, next) => {
    after a real read call with the pasted key (see integrations.js).
    ========================================================================== */
 const CLAUDE = require("./claude");
+const KEYREPORT = require("./keyreport");
+function keyRows() { return KEYREPORT.report(KEY_POOL, { cool: keyCool, stat: keyStat }); }
 const INTEGRATIONS = require("./integrations");
 app.use(INTEGRATIONS.create({
   /* a signed-in owner keeps their connections with the account, not with this browser;
@@ -2883,7 +2888,7 @@ app.get("/health", (req, res) => {
   const now = Date.now();
   try { fbInit(); } catch (e) { noteCrash("fb-init", e); } /* lazy+eager both fine: it caches its verdict */
   const fbState = fbTried ? (fbAdmin ? "online" : (FB_PROJECT ? "package-missing" : "not-configured")) : "pending";
-  res.json({ ok: true, build: BUILD, srcBuild: SRC_BUILD, copilot: copilotStats, node: process.version, rssMB: Math.round(process.memoryUsage().rss / 1048576), crashes: bootCrashes.length, lastCrash: bootCrashes[bootCrashes.length - 1] || null, started: new Date(Date.now() - process.uptime() * 1000).toISOString(), uptime: process.uptime(), keysTotal: KEY_POOL.length, publicKeys: PUBLIC_KEYS.length, makerReserved: KEY_POOL.length > 1, keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length, reserve: !!RESERVE_KEY, nimKey: !!NVIDIA_NIM_KEY, codeLane: !!CODE_KEY, adminLane: !!ADMIN_KEY, vision: !!GEMINI_API_KEY, claude: CLAUDE.status(),
+  res.json({ ok: true, build: BUILD, srcBuild: SRC_BUILD, copilot: copilotStats, node: process.version, rssMB: Math.round(process.memoryUsage().rss / 1048576), crashes: bootCrashes.length, lastCrash: bootCrashes[bootCrashes.length - 1] || null, started: new Date(Date.now() - process.uptime() * 1000).toISOString(), uptime: process.uptime(), keysTotal: KEY_POOL.length, publicKeys: PUBLIC_KEYS.length, makerReserved: KEY_POOL.length > 1, keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length, keyHealth: KEYREPORT.summary(keyRows()), reserve: !!RESERVE_KEY, nimKey: !!NVIDIA_NIM_KEY, codeLane: !!CODE_KEY, adminLane: !!ADMIN_KEY, vision: !!GEMINI_API_KEY, claude: CLAUDE.status(),
     /* Web Push: "missing" = env vars not set on this service, "ready" = a full 87-char
        public key + 43-char private key pair is present (checked in /v1/push/* too). */
     push: (function () {

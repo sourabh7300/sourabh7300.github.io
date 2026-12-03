@@ -275,8 +275,61 @@ function create(opts) {
     if (tooMany("g:" + addr(req), 240)) return res.status(429).json({ error: "slow-down" });
     const uid = await owner(req);
     const mine = uid ? (load()[uid] || {}) : {};
+    /* Signed in? A connection this browser made BEFORE signing in still lives in the
+       device bucket. Show it (marked) instead of pretending it vanished, so the person
+       can decide whether to move it. It is never copied silently: see /claim. */
+    const dev = deviceKey(req);
+    const devMine = (scopeOf(uid) === "account" && dev && dev !== uid) ? (load()[dev] || {}) : {};
+    let pending = 0;
+    const providers = CATALOG.map((e) => {
+      const row = publicRow(e, mine[e.id]);
+      const old = devMine[e.id];
+      if (row.state !== "connected" && old) {
+        row.state = "connected";
+        row.account = old.account || "";
+        row.since = old.at || "";
+        row.pendingMove = true;
+        pending++;
+      }
+      return row;
+    });
     res.setHeader("Cache-Control", "no-store");
-    res.json({ ok: true, signedIn: !!uid, scope: scopeOf(uid), providers: CATALOG.map((e) => publicRow(e, mine[e.id])) });
+    res.json({ ok: true, signedIn: !!uid, scope: scopeOf(uid), pendingMove: pending, providers });
+  });
+
+  /* Move this browser's device-scoped connections into the signed-in account.
+     Safe by construction: the account comes from a token verified here, the source
+     bucket comes from this browser's device key, and an entry the account already has
+     always wins (the device copy is dropped, never the other way round). Every moved
+     entry leaves the device bucket, so a different account on this browser cannot
+     inherit it. */
+  router.post("/api/integrations/claim", async (req, res) => {
+    if (tooMany("p:" + addr(req), 30)) return res.status(429).json({ error: "slow-down", message: "Too many attempts — wait a minute and try again." });
+    let uid = "";
+    const m = String(req.headers["authorization"] || "").match(/^Bearer\s+(.+)$/i);
+    if (m && verifyToken) {
+      try { const who = await verifyToken(m[1].trim()); if (who && who.uid) uid = "u:" + String(who.uid); } catch (e) { uid = ""; }
+    }
+    if (!uid) return res.status(401).json({ error: "needs-account", message: "Sign in first — moving connections needs the account they should belong to." });
+    const dev = deviceKey(req);
+    if (!dev) return res.status(400).json({ error: "no-device", message: "This browser has no device key, so there is nothing to move." });
+    if (dev === uid) return res.status(400).json({ error: "same-bucket" });
+
+    const all = load();
+    const from = all[dev] || {};
+    const to = (all[uid] = all[uid] || {});
+    const only = clean(req.body && req.body.id, 40);
+    if (only && !from[only]) return res.status(404).json({ error: "not-connected" });
+    const moved = [], kept = [], dropped = [];
+    for (const id of (only ? [only] : Object.keys(from))) {
+      const rec = from[id];
+      if (!CATALOG.some((e) => e.id === id)) { dropped.push(id); delete from[id]; continue; }
+      if (to[id]) kept.push(id); else { to[id] = rec; moved.push(id); }
+      delete from[id];
+    }
+    if (!Object.keys(from).length) delete all[dev];
+    save();
+    res.json({ ok: true, moved, kept, dropped, account: { uid: uid.slice(2) } });
   });
 
   router.post("/api/integrations/connect", async (req, res) => {

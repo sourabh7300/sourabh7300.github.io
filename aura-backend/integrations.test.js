@@ -137,6 +137,41 @@ function request(port, method, p, body, headers) {
   ok("the same browser without a session falls back to its device key", deviceOnly.json.scope === "device" && deviceOnly.json.providers.every((p) => p.state !== "connected"));
   const forged = await request(c2.port, "GET", "/api/integrations", null, { Authorization: "Bearer made-up", "X-Aura-Owner": "device_test_123456" });
   ok("an unverifiable token is not trusted as an account", forged.json.scope === "device");
+
+  console.log("\nintegrations: a device connection can move into the account");
+  /* the browser connected Linear before signing in; only the person can move it */
+  I.VERIFY.linear = async () => "before@signin";
+  const devKey = "device_pre_signin_9a8b7c";
+  const pre = await request(c2.port, "POST", "/api/integrations/connect", { id: "linear", fields: { token: "lin_pre" } }, { "X-Aura-Owner": devKey });
+  ok("the connection exists before signing in", pre.status === 200 && pre.json.provider.state === "connected");
+
+  const aliceOnPre = { Authorization: "Bearer alice-token", "X-Aura-Owner": devKey };
+  const signed = await request(c2.port, "GET", "/api/integrations", null, aliceOnPre);
+  const prow = signed.json.providers.find((p) => p.id === "linear");
+  ok("signing in still shows it, marked as this device", prow.state === "connected" && prow.pendingMove === true);
+  ok("the list counts what is waiting to move", signed.json.pendingMove === 1);
+
+  const elsewhere = await request(c2.port, "GET", "/api/integrations", null, { Authorization: "Bearer alice-token", "X-Aura-Owner": "device_elsewhere_111" });
+  ok("another browser of the same account does not inherit it silently", elsewhere.json.providers.find((p) => p.id === "linear").state !== "connected");
+
+  const anonClaim = await request(c2.port, "POST", "/api/integrations/claim", {}, { "X-Aura-Owner": devKey });
+  ok("moving needs a verified account", anonClaim.status === 401 && anonClaim.json.error === "needs-account");
+  const stillDevice = await request(c2.port, "GET", "/api/integrations", null, { "X-Aura-Owner": devKey });
+  ok("a refused move changes nothing", stillDevice.json.providers.find((p) => p.id === "linear").state === "connected");
+
+  const claim = await request(c2.port, "POST", "/api/integrations/claim", {}, aliceOnPre);
+  ok("a signed-in move takes the connection", claim.status === 200 && claim.json.moved.indexOf("linear") >= 0);
+  const nowAccount = await request(c2.port, "GET", "/api/integrations", null, { Authorization: "Bearer alice-token", "X-Aura-Owner": "device_elsewhere_111" });
+  ok("it now follows the account on any browser", nowAccount.json.providers.find((p) => p.id === "linear").state === "connected");
+  const devGone = await request(c2.port, "GET", "/api/integrations", null, { "X-Aura-Owner": devKey });
+  ok("the device copy is deleted, so no other account can pick it up", devGone.json.providers.find((p) => p.id === "linear").state !== "connected");
+
+  await request(c2.port, "POST", "/api/integrations/connect", { id: "linear", fields: { token: "lin_second" } }, { "X-Aura-Owner": devKey });
+  const claim2 = await request(c2.port, "POST", "/api/integrations/claim", {}, aliceOnPre);
+  ok("an app the account already has is kept, not overwritten", claim2.json.kept.indexOf("linear") >= 0 && claim2.json.moved.length === 0);
+  const devAfterKept = await request(c2.port, "GET", "/api/integrations", null, { "X-Aura-Owner": devKey });
+  ok("the dropped device copy still leaves the browser", devAfterKept.json.providers.find((p) => p.id === "linear").state !== "connected");
+
   c2.srv.close();
 
   console.log("\nintegrations: the connect route is rate limited");
