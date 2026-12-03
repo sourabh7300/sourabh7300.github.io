@@ -2926,7 +2926,11 @@ const AURA_FACT_RULES =
      CEO" — a well-known name refused because the search results happened to be about
      something else. Refusing a name you do know is as unhelpful as inventing one; the
      answer is to say it WITH its date, or to admit you cannot confirm today's holder. */
-  "When the results name nobody and the holder is a long-standing, widely known name, answer with it and date your information in the same sentence ('as of my last update, X was CEO') — never dress an old name as today's. If you are not sure the holder has not changed since your knowledge, say in one short natural line that you cannot confirm today's holder, then give the last name you know with that caveat. Only stay silent about a name you have no reason to believe. " +
+  /* 3 Dec 2026 MEASURED REGRESSION: the looser wording above ("answer with the name you
+     know and date it") produced "Reinstate Jensen Huang is the current CEO — confirmed by
+     today's live sources" for OpenAI. An invented name dressed as a verified fact is worse
+     than an honest gap, so the strict form stays until retrieval is trustworthy. */
+  "When the results name nobody, say in one short natural line that today's sources do not name them — do not offer a name from memory as the current holder, and never say a name is 'confirmed' unless the results actually confirm it. " +
   /* the other half of honesty: saying "I cannot know this" instead of inventing a detail */
   "When the answer depends on something no assistant can know — what a specific person ate, what they said in private, what they are planning before it is announced, or where they are right now — say in one natural line that you cannot know that, then offer what you can actually help with. Never invent a personal detail, a private message or an unannounced plan to fill the gap. " +
   "If the LIVE WEB RESULTS below do not contain the exact list asked for, say so in one short line and answer with what they DO establish — never fill the gap with placeholders like 'Team A', and never refuse an answer the results already support (a version, a date, a price or a winner they name is the answer, even when the wording differs from the question). Only when there are no live results at all may you say you don't have it yet. " +
