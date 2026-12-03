@@ -313,4 +313,18 @@ function create(opts) {
   return router;
 }
 
-module.exports = { create, CATALOG, VERIFY, seal, open };
+/* privacy: how many apps a bucket holds, and delete the whole bucket */
+function count(uid) {
+  if (!uid) return 0;
+  const mine = load()[uid];
+  return mine ? Object.keys(mine).length : 0;
+}
+function wipe(uid) {
+  if (!uid) return 0;
+  const all = load();
+  const n = all[uid] ? Object.keys(all[uid]).length : 0;
+  if (all[uid]) { delete all[uid]; save(); }
+  return n;
+}
+
+module.exports = { create, CATALOG, VERIFY, seal, open, count, wipe };

@@ -22,6 +22,8 @@ try { FOCUS = require("./search-focus"); } catch (e) { FOCUS = null; }
 let GATE = null;
 try { GATE = require("./evidence-gate"); } catch (e) { GATE = null; }
 const app = express();
+app.use(require("./security").headers);
+const SECURITY = require("./security");
 /* Behind Render's load balancer every socket looks like the same internal IP.
    Trusting the ONE proxy hop gives us the REAL visitor IP (rightmost entry —
    spoof-proof, so caps can't be dodged with fake X-Forwarded-For headers).
@@ -1576,6 +1578,32 @@ const RAG = require("./rag").createRag({
   geminiKey: GEMINI_API_KEY,
   db: () => { try { fbInit(); return fbDb; } catch (e) { return null; } }
 });
+/* ================= PRIVACY — what the server holds, and delete it =================
+   Both routes are scoped to the VERIFIED uid: no request may name another account.
+   `inspect` reports sizes and counts only; the content never leaves the database. */
+app.use(SECURITY.createPrivacy({
+  verify: (req) => verifyUser(req),
+  inspect: async (u) => {
+    let userBlobBytes = 0, userUpdated = 0, ragFiles = 0, integrations = 0;
+    try {
+      if (fbDb) {
+        const d = await fbDb.collection("aura_users").doc(String(u.uid)).get();
+        if (d.exists) { const v = d.data() || {}; userBlobBytes = JSON.stringify(v.blob || {}).length; userUpdated = v.updated || 0; }
+      }
+    } catch (e) {}
+    try { ragFiles = (await RAG.list(String(u.uid)) || []).length; } catch (e) {}
+    try { integrations = INTEGRATIONS.count("u:" + u.uid); } catch (e) {}
+    return { holds: { userBlobBytes: userBlobBytes, userUpdated: userUpdated, ragFiles: ragFiles, integrations: integrations } };
+  },
+  purge: async (u) => {
+    const out = { account: false, documents: 0, integrations: 0 };
+    try { if (fbDb) { await fbDb.collection("aura_users").doc(String(u.uid)).delete(); out.account = true; } } catch (e) {}
+    try { out.documents = await RAG.removeAll(String(u.uid)); } catch (e) {}
+    try { out.integrations = INTEGRATIONS.count("u:" + u.uid); INTEGRATIONS.wipe("u:" + u.uid); } catch (e) {}
+    return out;
+  }
+}));
+
 const PYTOOL = require("./pytool");
 let audioWss = null; /* /ws/audio — attached with the HTTP server inside the boot block */
 /* one owner id for documents: the verified uid when signed in, else the IP. Never a
