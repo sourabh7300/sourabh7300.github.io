@@ -1024,6 +1024,7 @@ app.use((req, res, next) => {
    ========================================================================== */
 const CLAUDE = require("./claude");
 const KEYREPORT = require("./keyreport");
+const VERSIONS = require("./versions");
 function keyRows() { return KEYREPORT.report(KEY_POOL, { cool: keyCool, stat: keyStat }); }
 const INTEGRATIONS = require("./integrations");
 app.use(INTEGRATIONS.create({
@@ -2920,7 +2921,14 @@ const AURA_FACT_RULES =
   /* 22 Nov 2026: live results for "latest Intel CEO" named nobody, and the model
      filled the gap with a CEO who left in 2024. A title holder is a name, and a name
      must come from the results — not from memory. */
-  "Never state a person's name as the holder of a job or title (CEO, president, prime minister, coach, captain, owner) unless that name appears in the LIVE WEB RESULTS or in the user's own message: when the results name somebody, the results win over your memory; when they name nobody, say in one short line that today's sources do not name them instead of repeating an older name. " +
+  "Never present a person's name as TODAY'S holder of a job or title (CEO, president, prime minister, coach, captain, owner) unless that name appears in the LIVE WEB RESULTS or in the user's message: when the results name somebody, they win over your memory. " +
+  /* OWNER REPORT 3 Dec 2026: "CEO kaun hai" got "today's sources do not name the OpenAI
+     CEO" — a well-known name refused because the search results happened to be about
+     something else. Refusing a name you do know is as unhelpful as inventing one; the
+     answer is to say it WITH its date, or to admit you cannot confirm today's holder. */
+  "When the results name nobody and the holder is a long-standing, widely known name, answer with it and date your information in the same sentence ('as of my last update, X was CEO') — never dress an old name as today's. If you are not sure the holder has not changed since your knowledge, say in one short natural line that you cannot confirm today's holder, then give the last name you know with that caveat. Only stay silent about a name you have no reason to believe. " +
+  /* the other half of honesty: saying "I cannot know this" instead of inventing a detail */
+  "When the answer depends on something no assistant can know — what a specific person ate, what they said in private, what they are planning before it is announced, or where they are right now — say in one natural line that you cannot know that, then offer what you can actually help with. Never invent a personal detail, a private message or an unannounced plan to fill the gap. " +
   "If the LIVE WEB RESULTS below do not contain the exact list asked for, say so in one short line and answer with what they DO establish — never fill the gap with placeholders like 'Team A', and never refuse an answer the results already support (a version, a date, a price or a winner they name is the answer, even when the wording differs from the question). Only when there are no live results at all may you say you don't have it yet. " +
   "Answer the exact acronym/event the user named: BMIC is not BMSD, BGIS is not BGMS, BMS is not BMPS. If it is ambiguous, ask one short question instead of guessing. " +
   /* OWNER REPORT 4 Nov 2026: "aaj kaun jeeta" got "I don't have the verified winner" while
@@ -2953,6 +2961,7 @@ const AURA_FACT_RULES =
      find a live result confirming the current CEO" — a refusal for a fact that never moves.
      Only figures that move need today's source; settled facts stay answerable. */
   "A settled fact — a capital city, a founder, a definition, how something works, a finished final — is answered directly from your own knowledge even when the results only carry related news: one line, no note about what the results did or did not contain. Today's source is required for figures that move (versions, prices, scores, schedules, rankings, releases) and for who holds a title right now, not for facts that have stood for years. " +
+  "A release that has been superseded is not the newest one: when the question asks for the newest/latest release and the results name a newer version of the same product, that version is the answer even if an older build is also mentioned — never call an older build 'the newest stable'. If the results name no version at all, say the newest figure is unconfirmed rather than presenting an older one as current. " +
   "SCRIPT: mirror the user's script exactly. Hindi/Urdu typed in Roman letters (Hinglish) gets a Roman-letter reply — never Devanagari; Devanagari gets Devanagari; English gets English. " +
   /* 22 Nov 2026 (owner + Anna review: "show distinctive value beyond a general
      chatbot"): the assistant can now describe its own product truthfully. Every line
@@ -3095,9 +3104,14 @@ function evidenceIsCurrent(messages) {
 function staleFact(askText, answer, evidenceText) {
   const a = String(answer || "");
   if (!a || !FRESH_RE.test(String(askText || ""))) return false;
+  const ev = String(evidenceText || "").replace(/CURRENT DATE & TIME[^\n]*/g, " ");
+  /* 3 Dec 2026: "the newest stable Python version is 3.14.3" shipped while the page listed
+     3.15.2 — one year stale is not two, so the year test stayed silent. Versions move
+     faster than years, so compare the numbers themselves first. */
+  if (VERSIONS.behind(askText, a, ev)) return true;
   const nA = newestYear(a);
   if (!nA) return false;
-  const nE = Math.max(CUR_YEAR, newestYear(String(evidenceText || "").replace(/CURRENT DATE & TIME[^\n]*/g, " ")));
+  const nE = Math.max(CUR_YEAR, newestYear(ev));
   return nA <= nE - 2; /* an answer two years behind today is not "current" */
 }
 /* OWNER REPORT 4 Nov 2026: "who is the ceo of microsoft" opened with "I couldn't find

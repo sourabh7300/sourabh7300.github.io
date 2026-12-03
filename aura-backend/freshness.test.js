@@ -81,10 +81,11 @@ ok("a normal answer is not stale", mod.staleExcuse("Canberra is the capital of A
  * October 2024" while the web said 3.15 in 2026. The page asks on the non-stream lane
  * and ships its own search block, which the server trusted blindly. */
 const mod2 = new Function(
+  "VERSIONS",
   slice("const CUR_YEAR = new Date().getFullYear();", "/* one exit for every answer lane") +
   slice("const FRESH_RE", "async function realSearch") +
   "; return { staleFact, evidenceIsCurrent, newestYear };"
-)();
+)(require("./versions"));
 
 console.log("E. a confident stale answer is caught, not just a cutoff excuse");
 const ASK = "python ka latest version kya hai abhi";
