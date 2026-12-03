@@ -116,6 +116,11 @@ function cookieFrom(res) {
   ok("the page cannot be framed", /DENY/.test(page.headers["x-frame-options"] || "") && /frame-ancestors 'none'/.test(page.headers["content-security-policy"] || ""));
   ok("the page ships a nonce'd CSP with no inline eval", /script-src 'nonce-[^']+'/.test(page.headers["content-security-policy"] || ""));
   ok("the page carries no password or hash", !page.text.includes(PW) && !page.text.includes(ENV.ADMIN_PASSWORD_HASH));
+  /* the sites list is where a copied page shows up, so it must exist in the shell */
+  ok("the security tab lists the hosts that call this backend",
+    /Sites calling this backend/.test(page.text) && /id="siteOut"/.test(page.text));
+  ok("the sites list renders own, Anna and foreign counts",
+    /own · /.test(page.text) && /foreign/.test(page.text) && /function renderSites/.test(page.text));
 
   const status = await request(port, "/api/admin/config-status");
   ok("config-status says it is configured, without a hash", status.json && status.json.configured === true && !/scrypt\$/.test(status.text), status.text.slice(0, 80));

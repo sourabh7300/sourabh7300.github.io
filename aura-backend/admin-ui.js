@@ -239,6 +239,10 @@ function page(opts) {
           </div>
         </div>
       </div>
+      <div class="card mt14">
+        <h2>Sites calling this backend</h2>
+        <div class="list" id="siteOut"><div class="muted">Loading…</div></div>
+      </div>
     </div>
 
     <div id="tab-logs" class="hidden">
@@ -481,6 +485,28 @@ function page(opts) {
       '<div class="row"><div class="t"><strong>Absolute limit</strong><div class="muted">8 hours, then sign in again.</div></div></div>';
   }
 
+  /* who is calling: our sites, Anna, sandboxed frames, and anything else that found the
+     backend. A copied page is inert, but it still shows up here by hostname. */
+  function renderSites(d){
+    var host = $("siteOut");
+    if(!host) return;
+    var rows = d.sites || [], k = d.siteKinds || {};
+    var head = '<div class="row"><div class="t"><strong>' + esc(String(k.total || 0)) + ' host' + ((k.total === 1) ? '' : 's') + '</strong>' +
+      '<div class="muted">' + esc(String(k.own || 0)) + ' own · ' + esc(String(k.anna || 0)) + ' Anna · ' +
+      esc(String(k["null"] || 0)) + ' sandboxed · ' + esc(String(k.foreign || 0)) + ' foreign</div></div></div>';
+    if(!rows.length){
+      host.innerHTML = head + '<div class="row"><div class="t muted">No calls recorded since this process started.</div></div>';
+      return;
+    }
+    host.innerHTML = head + rows.map(function(r){
+      var kind = r.kind === "foreign" ? "warn" : ((r.kind === "own" || r.kind === "anna") ? "ok" : "info");
+      return '<div class="row"><span class="pill ' + kind + '">' + esc(r.kind || "?") + '</span><div class="t">' +
+        '<strong class="mono">' + esc(r.host || "?") + '</strong>' +
+        '<div class="muted">' + esc(String(r.count || 0)) + ' request' + ((r.count === 1) ? '' : 's') +
+        ' · last ' + esc(ago(r.last)) + '</div></div></div>';
+    }).join("");
+  }
+
   function renderLogs(d){
     $("auditBody").innerHTML = (d.audit || []).map(function(a){
       return "<tr><td>" + esc(ago(a.at)) + "</td><td>" + esc(a.action) + "</td><td>" +
@@ -511,6 +537,7 @@ function page(opts) {
     banner("");
     return loadOverview().then(function(d){
       renderPeople(d);
+      renderSites(d);
       if(S.tab === "integrations") return api("/api/admin/integrations").then(function(d){ renderIntegrations(d.rows); });
       if(S.tab === "logs") return api("/api/admin/logs").then(renderLogs);
       if(S.tab === "security") return api("/api/admin/session").then(renderSession);
