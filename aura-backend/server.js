@@ -3841,7 +3841,8 @@ async function groundChat(messages) {
            returns the page text, and a Liquipedia hit already IS the facts block
            (h.extract && /DATES:|TEAMS\s*\(/) — re-reading either through the proxy
            cost 4-20s per question and was the whole "1 minute" lag. */
-        web = top.map((h, i) => "[SOURCE " + (i + 1) + ": live web — " + (h.title || "") + "]" +
+        web = top.map((h, i) => "[SOURCE " + (i + 1) + ": live web — " + (h.title || "") +
+          (h.url ? " — " + String(h.url).slice(0, 120) : "") + "]" +
           (h.date ? " (published " + String(h.date).slice(0, 24) + ")" : " (no publish date)") +
           "\n" + String(h.snippet || h.extract || h.title || "").slice(0, 1600)).join("\n\n");
         /* CURRENT FACT FIRST (5 Nov 2026): the small/fast models skim long evidence and

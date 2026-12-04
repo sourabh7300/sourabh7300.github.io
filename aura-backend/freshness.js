@@ -137,27 +137,48 @@ function bestVersion() {
 }
 
 /* ---------- does the evidence carry the slot the question asked? ---------- */
+/* A page that names a version is not automatically a source for TODAY's version: an
+   undated SEO stub saying "the latest Python is 3.11" counted as grounding, so the
+   variant search never ran and the model answered 3.14.3 from memory. A version line
+   counts only from an official domain or from a page dated inside the last 400 days. */
+function freshEnough(chunk) {
+  const d = hitDate(chunk);
+  if (d && Date.now() - d < 400 * 864e5) return true;
+  const s = String((chunk && (chunk.url || chunk.title || chunk.snippet)) || chunk || "");
+  const doms = officialDomains(s);
+  return doms.some(dm => s.toLowerCase().includes(dm)) || /official|release notes|downloads?\b/i.test(s);
+}
+function versionSlotAsk(ask, chunk) {
+  const text = (chunk && typeof chunk === "object" && !Array.isArray(chunk))
+    ? hitText(chunk)
+    : (Array.isArray(chunk) ? chunk.map(hitText).join("\n") : String(chunk || ""));
+  const has = !!bestVersion(text);
+  if (!has && !(/\blts\b/i.test(String(ask || "")) && ltsMajor(text) > 0)) return false;
+  const labelled = /\b(latest|newest|current|stable|active lts|maintenance lts|download|released?)\b/i.test(text);
+  return labelled && freshEnough(chunk);
+}
+function personIn(line) {
+  const role = /\b(?:ceo|chief executive|c\.e\.o|president|coach|captain|chairman)\b/i;
+  const person = /\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b/;
+  return role.test(line) && person.test(line);
+}
 function supports(ask, hitsOrText) {
-  const text = Array.isArray(hitsOrText)
-    ? hitsOrText.filter(h => h && !placeholder(h)).map(hitText).join("\n")
-    : String(hitsOrText || "").replace(/CURRENT DATE & TIME[^\n]*/g, " "); /* a date line is not evidence */
+  if (Array.isArray(hitsOrText)) {
+    const hits = hitsOrText.filter(h => h && !placeholder(h));
+    if (!hits.length) return false;
+    if (isVersionAsk(ask)) return hits.some(h => versionSlotAsk(ask, h));
+    if (isIdentityAsk(ask)) return hits.some(h => personIn(hitText(h)));
+    return hits.some(h => /20(2[5-9]|3\d)/.test(hitText(h)) || freshEnough(h));
+  }
+  const text = String(hitsOrText || "").replace(/CURRENT DATE & TIME[^\n]*/g, " "); /* a date line is not evidence */
   if (!text.trim()) return false;
   if (isVersionAsk(ask)) {
-    const has = !!bestVersion(text);
-    /* "Node.js 26 is the Active LTS line" carries a release line with no dotted
-       version; on an LTS ask that bare major IS the slot */
-    if (!has && !(/\blts\b/i.test(String(ask || "")) && ltsMajor(text) > 0)) return false;
-    /* support only when the page presents it as the current/stable one */
-    return /\b(latest|newest|current|stable|active lts|maintenance lts|download|released?)\b/i.test(text);
+    /* the built evidence block keeps one chunk per [SOURCE n: … url] header */
+    const chunks = text.split(/\[SOURCE \d+:/).slice(1);
+    if (!chunks.length) return versionSlotAsk(ask, text);
+    return chunks.some(c => !placeholder({ snippet: c }) && versionSlotAsk(ask, c));
   }
-  if (isIdentityAsk(ask)) {
-    /* a role and a person in the SAME sentence: "OpenAI CEO Sam Altman said…",
-       "the company's C.E.O., Sam Altman". The role test ignores case; the name does not,
-       or "the ceo of the company" would pass as a person. */
-    const role = /\b(?:ceo|chief executive|c\.e\.o|president|coach|captain|chairman)\b/i;
-    const person = /\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b/;
-    return text.split(/[.\n]/).some(line => role.test(line) && person.test(line));
-  }
+  if (isIdentityAsk(ask)) return text.split(/[.\n]/).some(personIn);
   return /20(2[5-9]|3\d)/.test(text);
 }
 
