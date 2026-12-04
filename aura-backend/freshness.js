@@ -215,17 +215,39 @@ function versionSlotAsk(ask, chunk) {
   const labelled = /\b(latest|newest|current|stable|active lts|maintenance lts|download|released?)\b/i.test(text);
   return labelled && freshEnough(chunk);
 }
-function personIn(line) {
-  const role = /\b(?:ceo|chief executive|c\.e\.o|president|coach|captain|chairman)\b/i;
-  const person = /\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b/;
-  return role.test(line) && person.test(line);
+/* ONE CLAUSE, ONE ROLE, ONE NAME. The first version accepted a role anywhere in a
+   sentence and named the first capitalised pair, which answered "Elon Musk is the CEO
+   of OpenAI" from a headline about a petition naming Jensen Huang as Nvidia's CEO. */
+const ROLE_RE = /\b(?:ceo|chief executive(?: officer)?|c\.e\.o\.?|president|prime minister|coach|captain|chairman)\b/i;
+const NAME_RE = /\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b/;
+const NOT_CURRENT = /\b(former|ex-|resigned|stepped down|removed as|no longer|petition|sues?|lawsuit|candidate)\b/i;
+/* the name must sit NEXT to the role and start with a capital: reading with a
+   case-insensitive name pattern produced "for IPO is the CEO of OpenAI" */
+function esc(s) { return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function pairIn(line, entity) {
+  const s = String(line || "");
+  if (!s.trim() || NOT_CURRENT.test(s)) return null;
+  const rm = s.match(ROLE_RE);
+  if (!rm) return null;
+  if (entity && !new RegExp(esc(entity), "i").test(s)) return null;
+  const i = rm.index, len = rm[0].length;
+  const before = s.slice(Math.max(0, i - 60), i);
+  const after = s.slice(i + len, i + len + 60).replace(/^\s*(?:of|for|is|the|at|,)+\s*/i, "");
+  const bm = before.match(NAME_RE), am = after.match(NAME_RE);
+  const name = (bm && bm[0]) || (am && am[0]);
+  if (!name) return null;
+  return { name, role: rm[0] };
 }
+function personIn(line, entity) { return !!pairIn(line, entity); }
 function supports(ask, hitsOrText) {
   if (Array.isArray(hitsOrText)) {
     const hits = hitsOrText.filter(h => h && !placeholder(h));
     if (!hits.length) return false;
     if (isVersionAsk(ask)) return hits.some(h => versionSlotAsk(ask, h));
-    if (isIdentityAsk(ask)) return hits.some(h => personIn(hitText(h)));
+    if (isIdentityAsk(ask)) {
+      const ent = entityOf(ask);
+      return hits.some(h => personIn(hitText(h), ent || undefined));
+    }
     return hits.some(h => /20(2[5-9]|3\d)/.test(hitText(h)) || freshEnough(h));
   }
   const text = String(hitsOrText || "").replace(/CURRENT DATE & TIME[^\n]*/g, " "); /* a date line is not evidence */
@@ -236,7 +258,10 @@ function supports(ask, hitsOrText) {
     if (!chunks.length) return versionSlotAsk(ask, text);
     return chunks.some(c => !placeholder({ snippet: c }) && versionSlotAsk(ask, c));
   }
-  if (isIdentityAsk(ask)) return text.split(/[.\n]/).some(personIn);
+  if (isIdentityAsk(ask)) {
+    const ent = entityOf(ask);
+    return text.split(/[.\n]/).some(line => personIn(line, ent || undefined));
+  }
   return /20(2[5-9]|3\d)/.test(text);
 }
 
@@ -353,13 +378,13 @@ function quickPerson(ask, hits) {
     const text = hitText(h);
     if (entity && !new RegExp(entity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(text)) continue;
     for (const line of text.split(/[.\n]/)) {
-      /* a former holder is not the current one */
-      if (/\b(former|ex-|resigned|stepped down|removed as|no longer)\b/i.test(line)) continue;
-      if (!role || !new RegExp("\\b" + role.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(line)) {
-        if (!personIn(line)) continue;
+      for (const part of line.split(/[,;()]/)) {
+        const pair = pairIn(part, entity || undefined);
+        if (!pair) continue;
+        return { name: pair.name, role: role || pair.role, entity: entity || "the company", source: String(h.title || "").slice(0, 90), url: String(h.url || "") };
       }
-      const p = line.match(/\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b/);
-      if (p) return { name: p[0], role: role || "CEO", entity: entity || "the company", source: String(h.title || "").slice(0, 90), url: String(h.url || "") };
+      const whole = pairIn(line, entity || undefined);
+      if (whole) return { name: whole.name, role: role || whole.role, entity: entity || "the company", source: String(h.title || "").slice(0, 90), url: String(h.url || "") };
     }
   }
   return null;
