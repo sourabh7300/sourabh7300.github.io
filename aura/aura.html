@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="30a145dff3e5"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="ee638d0c3302"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4288,7 +4288,16 @@ function makeQR(text) {
       log: []
     };
     function copLogText(){
-      return co.log.slice(-3).map(function(e){ return "Q: " + e.q + "\nA: " + String(e.a).slice(0, 220); }).join("\n");
+      /* the follow-up chips ("Simpler", "Next step") are ordinary questions — the only
+         thing that makes them a continuation is this log travelling with them */
+      var rows = co.log.slice(-3).map(function(e){ return "Q: " + e.q + "\nA: " + String(e.a).slice(0, 300); });
+      return rows.join("\n\n");
+    }
+    /* the same block for the chat lanes, which take messages[] instead of one string */
+    function copContextMessage(){
+      var ctx = copLogText();
+      if(!ctx) return null;
+      return { role: 'system', content: 'CONVERSATION SO FAR (oldest first; the user message below continues it). "that", "it", "uska", "isko" refer to the last answer. Keep the previous answer in view — do not restart from scratch, and do not repeat it word for word unless asked.\n' + ctx };
     }
 
     function copCard(){
@@ -5047,6 +5056,9 @@ function makeQR(text) {
         if(btn){ btn.disabled = false; btn.style.opacity = '1'; btn.textContent = 'Ask'; }
         if(out && out.answer){
           copAnswer(out.answer, out.model, Date.now() - t0);
+          /* every lane remembers its turn, not only the vision/photo ones: the chips
+             continue from this log */
+          copRemember(q, out.answer);
           if(copVoiceOn()) copSpeak(out.answer);
         } else {
           /* nothing seen: still answer, and say exactly why the screen was skipped */
@@ -5056,6 +5068,7 @@ function makeQR(text) {
           copProgress('');
           if(plain){
             copAnswer(plain, out && out.action === 'NOSCREEN' ? 'text · screen not shared' : 'text', Date.now() - t0);
+            copRemember(q, plain);
             if(copVoiceOn()) copSpeak(plain);
           } else {
             copAnswer('I could not reach AURA just now (' + why + '). Check the connection and ask again — the answer lane and the screen lane are separate, so one can fail while the other still works.');
@@ -5386,14 +5399,15 @@ function makeQR(text) {
           '(OCR, may be messy). Answer the question from it in under 90 words, plain text, no markdown headers, ' +
           'no preamble. If the answer is not on the screen, say that in one line and give the most useful next step. ' +
           'Never repeat passwords, tokens or private messages you happen to read.';
+        var msgs = [{ role: 'system', content: sys }];
+        var ctx = copContextMessage();
+        if(ctx) msgs.push(ctx);
+        msgs.push({ role: 'user', content: 'SCREEN TEXT:\n' + String(screenText).slice(0, 3500) + '\n\nQUESTION: ' + question });
         var r = await fetch(BASE + '/v1/chat/completions', {
           method: 'POST', headers: hdrs(),
           body: JSON.stringify({
             model: 'aura', stream: false, user_state: auraUserState(),
-            messages: [
-              { role: 'system', content: sys },
-              { role: 'user', content: 'SCREEN TEXT:\n' + String(screenText).slice(0, 3500) + '\n\nQUESTION: ' + question }
-            ]
+            messages: msgs
           }),
           signal: AbortSignal.timeout(50000)
         });
@@ -5411,14 +5425,17 @@ function makeQR(text) {
        answered by the text brain with one honest line that it cannot see the screen. */
     async function copAskPlain(question){
       try{
+        var msgs = [{ role: 'system', content: 'You are AURA co-pilot. The screen could not be read (the user has not shared it, or this browser blocks screen capture). Answer the question helpfully from what you know, under 90 words, plain text. Start with one short line: "I cannot see your screen —" and then give the answer or the exact steps.' }];
+        /* the follow-up chips land here whenever the screen is not shared, which is the
+           default path — without this block "Simpler" was a brand-new cold question */
+        var ctx = copContextMessage();
+        if(ctx) msgs.push(ctx);
+        msgs.push({ role: 'user', content: String(question).slice(0, 1500) });
         var r = await fetch(BASE + '/v1/chat/completions', {
           method: 'POST', headers: hdrs(),
           body: JSON.stringify({
             model: 'aura', stream: false, user_state: auraUserState(),
-            messages: [
-              { role: 'system', content: 'You are AURA co-pilot. The screen could not be read (the user has not shared it, or this browser blocks screen capture). Answer the question helpfully from what you know, under 90 words, plain text. Start with one short line: "I cannot see your screen —" and then give the answer or the exact steps.' },
-              { role: 'user', content: String(question).slice(0, 1500) }
-            ]
+            messages: msgs
           }),
           signal: AbortSignal.timeout(45000)
         });
@@ -5485,7 +5502,7 @@ function makeQR(text) {
       var text = await copOCR(cv);
       if(text && text.replace(/\s/g, '').length > 10){
         var ans = await copAskText(text, q);
-        if(ans){ copAnswer(ans, 'photo-text'); if(copVoiceOn()) copSpeak(ans); return; }
+        if(ans){ copAnswer(ans, 'photo-text'); copRemember(q, ans); if(copVoiceOn()) copSpeak(ans); return; }
       }
       copAnswer('Nothing readable in that photo. Zoom in or send a clearer shot.');
       } finally { copAskPhoto.busy = false; }
@@ -5530,6 +5547,10 @@ function makeQR(text) {
       ]).then(function(v){ clearTimeout(timer); return v; });
     }
     function copRemember(question, answer){
+      /* the vision lane logs its own answer; the panel then remembers the same turn, so
+         the same exchange is never counted or sent twice */
+      var last = co.log[co.log.length - 1];
+      if(last && last.q === String(question || '') && last.a === String(answer || '')) return;
       co.asked = (co.asked || 0) + 1;
       co.log.push({ q: question, a: answer });
       if(co.log.length > 6) co.log.shift();
