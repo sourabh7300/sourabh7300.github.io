@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="2360b83069b3"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="ccf93e07b488"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4702,9 +4702,15 @@ function makeQR(text) {
         if(meta) bits.push(String(meta));
         if(typeof ms === 'number' && ms > 0) bits.push((ms / 1000).toFixed(1) + 's');
         bits.push(co.on ? 'screen shared' : 'screen not shared');
-        metaEl.textContent = s ? bits.join(' \u00b7 ') : '';
+        /* one fact, one time: "text · screen not shared · 2.9s · screen not shared" was
+           the same sentence twice on every answer that ran without the screen */
+        var uniq = bits.filter(function(b, i){ return bits.indexOf(b) === i; });
+        metaEl.textContent = s ? uniq.join(' \u00b7 ') : '';
       }
       copActions(s);
+      /* a long answer grows the panel AFTER it was placed, which used to push the action
+         bar and meta line off the bottom of a short window */
+      if(panelEl && panelEl.style.display !== 'none') copClamp(panelEl);
     }
     /* ---- what you can do with an answer ----
        Copy / hear / ask again, then two follow-ups that ride the SAME conversation log
@@ -4798,11 +4804,18 @@ function makeQR(text) {
         localStorage.setItem(key, JSON.stringify({ l: Math.round(r.left), t: Math.round(r.top) }));
       }catch(e){}
     }
+    /* keeps the whole panel on screen: the answer, the action bar and the meta line are
+       only useful if they are visible, so the panel is capped to the viewport and
+       scrolls inside instead of running off the bottom edge */
     function copClamp(el){
       try{
+        var vh = Math.max(220, innerHeight - 12);
+        el.style.maxHeight = vh + 'px';
+        el.style.overflowY = 'auto';
         var r = el.getBoundingClientRect();
+        var h = Math.min(r.height, vh);
         var l = Math.min(Math.max(6, r.left), Math.max(6, innerWidth - Math.min(r.width, innerWidth) - 6));
-        var t = Math.min(Math.max(0, r.top), Math.max(0, innerHeight - Math.min(r.height, innerHeight)));
+        var t = Math.min(Math.max(6, r.top), Math.max(6, innerHeight - h - 6));
         el.style.left = l + 'px'; el.style.top = t + 'px';
         el.style.right = 'auto'; el.style.bottom = 'auto';
       }catch(e){}
@@ -5025,7 +5038,10 @@ function makeQR(text) {
           '<summary style="cursor:pointer;color:#7f8b9a;font-size:10.8px;letter-spacing:.04em">Advanced</summary>' +
           '<div id="auraCopAdv" style="margin-top:6px;color:#8ea1b2;font-size:11px"></div>' +
         '</details>';
-      document.body.appendChild(p);
+            document.body.appendChild(p);
+      /* rotating a phone or resizing the window must re-fit the panel, not leave the
+         meta line hanging below the new bottom edge */
+      window.addEventListener('resize', function(){ if(p.style.display !== 'none') copClamp(p); });
 
       panelEl = p;
       try{ copFileInput(); }catch(e){}
