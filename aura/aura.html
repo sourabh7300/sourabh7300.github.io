@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="ee638d0c3302"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="2360b83069b3"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -2531,7 +2531,9 @@ function makeQR(text) {
       /* results come back from the other device, so the host can see whether the order
          actually ran instead of guessing */
       var results = (j.results || []).slice(-3).map(function(r){
-        return '<div style="color:#8ea1b2">\u21b3 ' + String(r.result || r.note || "done").replace(/[<>&]/g, '').slice(0, 90) + '</div>';
+        var what = (r.cmd ? r.cmd + " \u00b7 " : "") + (r.detail || (r.ok ? "done" : "failed"));
+        return '<div style="color:#8ea1b2">\u21b3 ' + String(r.name || "device").replace(/[<>&]/g, "") + ': ' +
+          String(what).replace(/[<>&]/g, "").slice(0, 110) + '</div>';
       }).join("");
       listSet('<div><b>' + mesh.code + '</b> \u00b7 ' + here.length + ' device' + (here.length === 1 ? "" : "s") +
         (awayNow ? ' \u00b7 ' + awayNow + ' in background' : '') + '</div>' +
@@ -2908,7 +2910,7 @@ function makeQR(text) {
   }
   function meshExec(c){
     var cmd = String(c.cmd || ""), arg = String(c.arg || "");
-    var done = function(note){ meshResult(c.id, note || "ok"); };
+    var done = function(note, ok){ meshResult(c.id, note || "ok", cmd, ok); };
     if(cmd === "play"){
       /* YouTube's embed endpoint with listType=search really starts playing the first
          result, which a plain results page never does */
@@ -2996,10 +2998,19 @@ function makeQR(text) {
     if(cmd === "toast"){ tell(String(arg || "").slice(0, 120)); meshBanner("AURA mesh", arg || "", null, null); done("shown"); return; }
     if(cmd === "vibrate"){ try{ navigator.vibrate && navigator.vibrate([120, 60, 120]); }catch(e){} done("vibrated"); return; }
     tell("Unknown order: " + cmd);
-    done("unknown command");
+    done("unknown command", false);
   }
-  function meshResult(id, note){
-    api("/v1/mesh/result", { code: mesh.code, nodeId: nodeId, cmdId: id, result: String(note || "").slice(0, 120) }).catch(function(){});
+  /* the host shows WHAT ran and whether it worked, so the result carries the order
+     name and its outcome — it used to send cmdId/result under names the relay never
+     reads, which is why every row arrived blank with ok:false */
+  function meshResult(id, note, cmd, ok){
+    api("/v1/mesh/result", {
+      code: mesh.code, nodeId: nodeId, name: devName(),
+      id: (typeof id === "number" ? id : null),
+      cmd: String(cmd || "").slice(0, 24),
+      ok: ok !== false,
+      detail: String(note || "").slice(0, 160)
+    }).catch(function(){});
   }
   /* the host's own words become a command: "open youtube", "speak hello", "vibrate" */
   function meshParse(text){
@@ -3059,10 +3070,16 @@ function makeQR(text) {
     if(mesh.timer) clearInterval(mesh.timer);
     var tick = function(){
       if(!mesh.code) return;
+      var __pollT0 = Date.now();
       api("/v1/mesh/poll", { code: mesh.code, nodeId: nodeId, name: devName(), seen: mesh.seen.slice(-40),
-        /* tells the backend this device is backgrounded, so the host keeps it targetable */
-        vis: document.visibilityState === "hidden" })
+        /* the PREVIOUS poll's round-trip: the number cannot be known before the request,
+           and one poll of lag is invisible on a list that refreshes every 1.5s */
+        rtt: (typeof mesh.rtt === "number" ? mesh.rtt : undefined),
+        /* vis means VISIBLE, which is what the relay's away flag reads — it used to send
+           true while hidden, so a backgrounded phone never showed as background */
+        vis: document.visibilityState === "visible" })
         .then(function(j){
+          mesh.rtt = Math.round(Date.now() - __pollT0);
           /* left the mesh while this poll was in flight — its commands are not ours */
           if(!mesh.code) return;
           /* measurable, so "how fast does an order arrive" is a number, not a claim */
