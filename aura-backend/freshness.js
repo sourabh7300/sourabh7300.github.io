@@ -224,18 +224,30 @@ const NOT_CURRENT = /\b(former|ex-|resigned|stepped down|removed as|no longer|pe
 /* the name must sit NEXT to the role and start with a capital: reading with a
    case-insensitive name pattern produced "for IPO is the CEO of OpenAI" */
 function esc(s) { return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+/* "Recent Xbox" and "Reinstate Jensen Huang" are capitalised pairs, not people */
+const NON_PERSON_WORD = /^(recent|latest|newest|current|today|top|best|breaking|update|updated|official|download|according|report|reports|analysis|market|markets|stock|shares|while|after|before|former|chief|executive|senior|global|world|news|video|live|source|sources|more|read|watch|subscribe|share|comment|comments|reinstate|petition|backs|says|said|named|appoints?|appointed|hires?|fires?|resigns?|joins?|leaves?)$/i;
+const ORG_WORD = /\b(xbox|windows|microsoft|google|apple|openai|anthropic|nvidia|amazon|meta|tesla|intel|adobe|android|iphone|chatgpt|copilot|linkedin|youtube|instagram|facebook|twitter|samsung|sony|oracle|ibm)\b/i;
+function looksLikePerson(n) {
+  const parts = String(n || "").trim().split(/\s+/);
+  if (parts.length < 2 || parts.length > 3) return false;
+  if (parts.some(p => NON_PERSON_WORD.test(p))) return false;
+  if (ORG_WORD.test(String(n))) return false;
+  return parts.every(p => /^[A-Z][a-z'\u2019-]{1,}$/.test(p) || /^[A-Z]{2,}$/.test(p));
+}
 function pairIn(line, entity) {
   const s = String(line || "");
   if (!s.trim() || NOT_CURRENT.test(s)) return null;
   const rm = s.match(ROLE_RE);
   if (!rm) return null;
-  if (entity && !new RegExp(esc(entity), "i").test(s)) return null;
   const i = rm.index, len = rm[0].length;
+  /* the company belongs NEXT TO the role: "Jensen Huang as Nvidia CEO" in an article
+     that mentions OpenAI somewhere else must not pass as OpenAI's CEO */
+  if (entity && !new RegExp(esc(entity), "i").test(s.slice(Math.max(0, i - 15), i + len + 15))) return null;
   const before = s.slice(Math.max(0, i - 60), i);
   const after = s.slice(i + len, i + len + 60).replace(/^\s*(?:of|for|is|the|at|,)+\s*/i, "");
   const bm = before.match(NAME_RE), am = after.match(NAME_RE);
   const name = (bm && bm[0]) || (am && am[0]);
-  if (!name) return null;
+  if (!name || !looksLikePerson(name)) return null;
   return { name, role: rm[0] };
 }
 function personIn(line, entity) { return !!pairIn(line, entity); }
@@ -394,6 +406,6 @@ module.exports = {
   quickVersion, quickPerson, productName,
   isFresh, isVersionAsk, isIdentityAsk, claimsNewest,
   officialDomains, officialPages, officialVersion, releaseExcerpt, variants, rank, supports, staleClaim,
-  bestVersion, versionList, ltsMajor, hitDate, placeholder, higher,
+  bestVersion, versionList, ltsMajor, hitDate, placeholder, higher, looksLikePerson,
   ASK, CLAIM,
 };

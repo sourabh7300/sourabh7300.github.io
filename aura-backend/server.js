@@ -3393,8 +3393,16 @@ const ROLE_RE = "(?:CEO|chief executive officer|chief executive|prime minister|p
    executive", "Intel’s CEO says…" — only these count. Merely mentioning the old
    name somewhere in an article (shareholder lawsuits still cite Gelsinger) must
    not excuse an answer that hands him the job again. */
-function roleNames(evidence) {
+function roleNames(evidence, ask) {
   const ev = String(evidence || "");
+  /* ONE RULE FOR A HOLDER (4 Dec 2026): this regex named "Reinstate Jensen Huang" as
+     OpenAI's CEO because a three-word capitalised group sat 23 chars before "CEO" in a
+     petition headline. The freshness pair reader (name beside the role, asked company in
+     the same clause, no former/petition/lawsuit wording) is the only reader now. */
+  if (typeof FR !== "undefined" && FR && ask) {
+    const p = FR.quickPerson(ask, [{ title: "", snippet: ev.slice(0, 8000) }]);
+    return p ? [p.name] : [];
+  }
   const out = [];
   const NAME = "[A-Z][a-z]{1,}(?:[ \\-][A-Z][a-z]{1,}){1,2}";
   const after = new RegExp("\\b" + ROLE_RE + "\\b[^.\\n]{0,26}?\\b(" + NAME + ")\\b", "g");
@@ -3421,7 +3429,7 @@ function roleWord(q) {
    answer; when it names nobody, the caller falls back to the live headline list. */
 function nameRepair(messages, answer) {
   if (!nameConflict(messages, answer)) return null;
-  const holders = roleNames(systemText(messages) || "");
+  const holders = roleNames(systemText(messages) || "", lastUserMsg(messages));
   if (!holders.length) return null;
   const role = roleWord(lastUserMsg(messages));
   return holders[0] + " is the current " + role + " — confirmed by today's live sources.";
