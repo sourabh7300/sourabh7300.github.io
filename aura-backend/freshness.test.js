@@ -82,10 +82,11 @@ ok("a normal answer is not stale", mod.staleExcuse("Canberra is the capital of A
  * and ships its own search block, which the server trusted blindly. */
 const mod2 = new Function(
   "VERSIONS",
+  "FR",
   slice("const CUR_YEAR = new Date().getFullYear();", "/* one exit for every answer lane") +
   slice("const FRESH_RE", "async function realSearch") +
   "; return { staleFact, evidenceIsCurrent, newestYear };"
-)(require("./versions"));
+)(require("./versions"), require("./freshness"));
 
 console.log("E. a confident stale answer is caught, not just a cutoff excuse");
 const ASK = "python ka latest version kya hai abhi";

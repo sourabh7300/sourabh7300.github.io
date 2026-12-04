@@ -1,0 +1,230 @@
+/* ============================================================
+   FRESHNESS RETRIEVAL — "latest Python" was answered 3.14.3 and "latest Node LTS" 24.x
+   while the live web already said 3.15.2 and Node 26. The search ran; its result never
+   became evidence, because (a) the prep budget threw the slow search away, (b) the index
+   returned undated SEO pages with last year's version, and (c) nothing stopped the model
+   from calling an old value "the newest".
+
+   This module decides, without a model or a network call:
+     - which asks really move (so they always pay for a search)
+     - whether a result set actually carries the slot asked for (a version, a named CEO)
+     - which result is newest (dated first, official domain first for version asks)
+     - whether an answer may say "latest/newest" at all, and whether it is behind.
+   ============================================================ */
+
+/* a value that can have changed since training */
+const ASK = /\b(latest|newest|current(ly)?|now|today|tonight|aaj|abhi|version|release[sd]?|release date|update[sd]?|lts|download|price[sd]?|rate[sd]?|score[sd]?|winner|won|launch(ed)?|ceo|chief executive|president|minister|coach|captain|chairman|population|gdp|ranking|standings|stock|ipo|crypto|weather)\b|20[2-9]\d/i;
+const VERSION = /\b(version|release date|lts|download|stable)\b/i;
+const IDENTITY = /\b(ceo|chief executive|president|prime minister|coach|captain|chairman|owner|head)\b/i;
+const WHO = /\b(who('s| is)?|kaun|kaunsa|kis)\b/i;
+const CLAIM = /\b(latest|newest|current(ly)?|abhi|aaj|naya|new)\b/i;
+const PRERELEASE = /pre[- ]?release|alpha|beta|\brc\d?\b|release candidate|planned|in development|nightly|canary/i;
+
+function isFresh(q) { return ASK.test(String(q || "")); }
+function isVersionAsk(q) {
+  const s = String(q || "");
+  if (/\blts\b/i.test(s)) return true;
+  return VERSION.test(s) && CLAIM.test(s);
+}
+function isIdentityAsk(q) {
+  const s = String(q || "");
+  return IDENTITY.test(s) && WHO.test(s);
+}
+/* does the answer put an unproven "latest/current" claim on the table? */
+function claimsNewest(a) {
+  const s = String(a || "");
+  if (!s) return false;
+  return (CLAIM.test(s) && /\b(version|release|lts|ceo|chief executive|president|model|price|available|line|series)\b/i.test(s)) ||
+    /\bthe (newest|latest|current)\b/i.test(s);
+}
+
+/* official homes for the products people ask about most: the release page beats an SEO
+   round-up that names last year's number */
+const OFFICIAL = [
+  [/\bpython\b/i, ["python.org"]],
+  [/\bnode(\.?js)?\b/i, ["nodejs.org"]],
+  [/\breact\b/i, ["react.dev"]],
+  [/\bnext(\.?js)?\b/i, ["nextjs.org"]],
+  [/\btypescript\b/i, ["typescriptlang.org"]],
+  [/\bdjango\b/i, ["djangoproject.com"]],
+  [/\bphp\b/i, ["php.net"]],
+  [/\bchrome\b/i, ["chromereleases.googleblog.com"]],
+  [/\bandroid\b/i, ["developer.android.com"]],
+  [/\bubuntu\b/i, ["ubuntu.com"]],
+];
+function officialDomains(q) {
+  const s = String(q || "");
+  for (const [re, doms] of OFFICIAL) if (re.test(s)) return doms.slice();
+  return [];
+}
+
+/* the second and third query a freshness ask earns when the first set has no slot:
+   release notes for a version, a plain news phrasing for a person */
+function variants(q) {
+  const s = String(q || "").replace(/\s+/g, " ").trim();
+  const out = [s];
+  if (isVersionAsk(s)) {
+    out.push(s.replace(/\b(kya hai|kya|hai|abhi|aaj)\b/gi, " ").replace(/\s+/g, " ").trim() + " official release notes");
+    out.push("newest stable " + s.replace(/\b(latest|newest|current(ly)?|kya hai|kya|hai|abhi|aaj)\b/gi, " ").replace(/\s+/g, " ").trim());
+  } else if (isIdentityAsk(s)) {
+    out.push(s.replace(/\b(who is|who's|who|kaun hai|kaun|current(ly)?|abhi|aaj)\b/gi, " ").replace(/\s+/g, " ").trim() + " 2026");
+    out.push(s + " news");
+  } else {
+    out.push(s + " 2026");
+  }
+  const seen = new Set();
+  return out.filter(x => x && x.length > 3 && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 3);
+}
+
+/* ---------- dates ---------- */
+function hitDate(h) {
+  const raw = h && (h.date || h.published || h.published_date);
+  if (!raw) return 0;
+  if (typeof raw === "number") return raw;
+  const s = String(raw);
+  if (/^\d{10,13}$/.test(s)) return Number(s.length === 10 ? s * 1000 : s);
+  const t = Date.parse(s);
+  if (!isNaN(t) && t > 0) return t;
+  /* "3 days ago" */
+  const ago = s.match(/(\d+)\s*(minute|hour|day|week|month)s?\s+ago/i);
+  if (ago) {
+    const n = Number(ago[1]);
+    const unit = { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[ago[2].toLowerCase()];
+    return Date.now() - n * unit;
+  }
+  return 0;
+}
+function hitText(h) {
+  return [h && h.title, h && h.snippet, h && h.extract].filter(Boolean).join(" ");
+}
+/* placeholder pages literally say "as of [current date]" and carry no year: not evidence
+   of today, however fresh the crawl looks */
+function placeholder(h) {
+  return /\bas of\s*\[?current date\]?|\bupdated\s*\[?today\]?/i.test(hitText(h));
+}
+
+/* ---------- versions ---------- */
+function versionList(text) {
+  const out = [];
+  const s = String(text || "");
+  const re = /\b(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?\b/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const maj = Number(m[1]), min = Number(m[2]), pat = m[3] === undefined ? -1 : Number(m[3]);
+    if (maj > 40 || min > 40) continue; /* years, IPs, ratios are not releases */
+    /* "3.16 pre-release" marks the number it follows, not the stable 3.15.2 that a
+       later sentence names — look mostly forward, not 90 chars in both directions */
+    const after = s.slice(m.index, Math.min(s.length, m.index + m[0].length + 45));
+    const before = s.slice(Math.max(0, m.index - 25), m.index);
+    out.push({ maj, min, pat, raw: m[0], pre: PRERELEASE.test(after + " " + before) });
+  }
+  return out;
+}
+function higher(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  if (a.maj !== b.maj) return a.maj > b.maj ? a : b;
+  if (a.min !== b.min) return a.min > b.min ? a : b;
+  return (a.pat || 0) >= (b.pat || 0) ? a : b;
+}
+/* the newest STABLE release any of these texts name */
+function bestVersion() {
+  let best = null;
+  for (let i = 0; i < arguments.length; i++) {
+    for (const v of versionList(arguments[i])) if (!v.pre) best = higher(best, v);
+  }
+  return best;
+}
+
+/* ---------- does the evidence carry the slot the question asked? ---------- */
+function supports(ask, hitsOrText) {
+  const text = Array.isArray(hitsOrText)
+    ? hitsOrText.filter(h => h && !placeholder(h)).map(hitText).join("\n")
+    : String(hitsOrText || "").replace(/CURRENT DATE & TIME[^\n]*/g, " "); /* a date line is not evidence */
+  if (!text.trim()) return false;
+  if (isVersionAsk(ask)) {
+    const has = !!bestVersion(text);
+    /* "Node.js 26 is the Active LTS line" carries a release line with no dotted
+       version; on an LTS ask that bare major IS the slot */
+    if (!has && !(/\blts\b/i.test(String(ask || "")) && ltsMajor(text) > 0)) return false;
+    /* support only when the page presents it as the current/stable one */
+    return /\b(latest|newest|current|stable|active lts|maintenance lts|download|released?)\b/i.test(text);
+  }
+  if (isIdentityAsk(ask)) {
+    /* a role and a person in the SAME sentence: "OpenAI CEO Sam Altman said…",
+       "the company's C.E.O., Sam Altman". The role test ignores case; the name does not,
+       or "the ceo of the company" would pass as a person. */
+    const role = /\b(?:ceo|chief executive|c\.e\.o|president|coach|captain|chairman)\b/i;
+    const person = /\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b/;
+    return text.split(/[.\n]/).some(line => role.test(line) && person.test(line));
+  }
+  return /20(2[5-9]|3\d)/.test(text);
+}
+
+/* ---------- ranking ---------- */
+function rank(ask, hits) {
+  const list = (Array.isArray(hits) ? hits : []).filter(Boolean);
+  const doms = officialDomains(ask);
+  const score = (h) => {
+    let s = 0;
+    const url = String(h.url || "");
+    if (doms.length && doms.some(d => url.includes(d))) s += 100;
+    if (placeholder(h)) s -= 60;
+    const t = hitText(h);
+    if (/\b(latest|newest|current|stable|active lts|released?)\b/i.test(t)) s += 10;
+    const d = hitDate(h);
+    if (d) {
+      const days = (Date.now() - d) / 864e5;
+      if (days < 45) s += 20;
+      else if (days < 200) s += 10;
+      else if (days > 700) s -= 20;
+    }
+    return s;
+  };
+  return list.map((h, i) => ({ h, i, s: score(h) }))
+    .sort((a, b) => (b.s - a.s) || (a.i - b.i))
+    .map(x => x.h);
+}
+
+/* "Node.js 26 is the Active LTS line" names a release line with no dotted version,
+   and "LTS version is 24.22.0" puts the role between product and number. Read the
+   major of every LTS sentence separately so the two are comparable. */
+function ltsMajor(text) {
+  const parts = String(text || "").split(/\n|(?<!\d)\.\s+/);
+  let best = 0;
+  for (const p of parts) {
+    if (!/\blts\b/i.test(p)) continue;
+    /* "v26" has no word boundary before the digits, so anchor on "not a digit" */
+    const m = p.match(/(?<!\d)(\d{2})(?:\.\d{1,2}){0,2}(?!\d)/);
+    if (m) best = Math.max(best, Number(m[1]));
+  }
+  return best;
+}
+
+/* ---------- did the answer fall behind what the evidence shows? ---------- */
+function staleClaim(ask, answer, evidence) {
+  const a = String(answer || "");
+  if (!a || !isFresh(ask) || !claimsNewest(a)) return false;
+  const av = bestVersion(a);
+  const ev = bestVersion(evidence);
+  if (!av) return false;
+  if (!ev) {
+    /* an LTS line named by major only ("Node.js 26") is still comparable */
+    if (!/\blts\b/i.test(String(ask || ""))) return false;
+    const am = versionList(a);
+    const em = ltsMajor(evidence);
+    return !!(am.length && em && em > am[0].maj);
+  }
+  if (av.maj !== ev.maj) return ev.maj > av.maj; /* Node 24 answered, evidence says 26 */
+  if (ev.min > av.min) return true;
+  if (ev.min < av.min) return false;
+  if (ev.pat >= 0 && av.pat >= 0) return ev.pat > av.pat;
+  return false;
+}
+
+module.exports = {
+  isFresh, isVersionAsk, isIdentityAsk, claimsNewest,
+  officialDomains, variants, rank, supports, staleClaim,
+  bestVersion, versionList, ltsMajor, hitDate, placeholder, higher,
+  ASK, CLAIM,
+};

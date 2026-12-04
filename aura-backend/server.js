@@ -21,6 +21,11 @@ try { FOCUS = require("./search-focus"); } catch (e) { FOCUS = null; }
    "aaj kaun jeeta"). Only pages that mention the ask's subject reach the model. */
 let GATE = null;
 try { GATE = require("./evidence-gate"); } catch (e) { GATE = null; }
+/* freshness retrieval (freshness.js) — "latest Python" was answered from memory while
+   the search result (3.15.2) never reached the answer. This decides which asks must be
+   searched, whether the results carry the slot, and when "latest" is not allowed. */
+let FR = null;
+try { FR = require("./freshness"); } catch (e) { FR = null; }
 const app = express();
 app.use(require("./security").headers);
 const SECURITY = require("./security");
@@ -3151,16 +3156,29 @@ function scriptNote(q) {
 /* A STALE ANSWER GETS ONE LIVE LOOK (4 Nov 2026): when the draft admits a training
    cutoff, the question earns a real search and one rewrite grounded in today's
    evidence — instead of the visitor reading "as of my last update in 2024". */
-async function freshnessRepair(messages, draft, req) {
+async function freshnessRepair(messages, draft, req, meta) {
   const now = new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   let block = "";
   try {
     const q = withYearAnchor(cleanAsk(searchQuery(messages)) || searchQuery(messages));
-    const hits = await toolSearch(q);
+    let hits = await toolSearch(q);
+    /* the repair searches too, so it gets the same second chance: undated/unsupported
+       results earn the official-release or news variants before the rewrite (4 Dec 2026) */
+    if (FR && FR.isFresh(q) && (!hits || !hits.length || !FR.supports(q, hits))) {
+      const doms = FR.officialDomains(q);
+      const more = await Promise.all(FR.variants(q).slice(1, 3).map(v =>
+        realSearch(v, 4, false, doms.length ? { include_domains: doms } : null).catch(() => null)));
+      const merged = (hits || []).concat(...more.map(x => x || []));
+      const seen = new Set(), uniq = [];
+      for (const h of merged) { const k = String((h && (h.url || h.title)) || ""); if (!k || seen.has(k)) continue; seen.add(k); uniq.push(h); }
+      hits = FR.rank(q, uniq).slice(0, 5);
+    }
     if (hits && hits.length) {
+      if (meta) { meta.hits = hits.length; meta.block = ""; }
       block = "LIVE WEB RESULTS (fetched seconds ago — REAL and CURRENT; these WIN over the model's memory):\n" +
         hits.slice(0, 3).map((h, i) => "[" + (i + 1) + "] " + (h.title || "") + (h.date ? " (" + String(h.date).slice(0, 24) + ")" : "") +
           "\n" + String(cleanRead(h.extract || h.snippet || "") || "").slice(0, 900)).join("\n\n");
+      if (meta) meta.block = block;
     }
   } catch (e) { block = ""; }
   const note = "CURRENT DATE & TIME: " + now + "\n" +
@@ -3201,10 +3219,20 @@ function staleFact(askText, answer, evidenceText) {
      3.15.2 — one year stale is not two, so the year test stayed silent. Versions move
      faster than years, so compare the numbers themselves first. */
   if (VERSIONS.behind(askText, a, ev)) return true;
+  /* a different major line is a different release, and the higher one is the answer:
+     "Node 24.22 LTS" shipped while the evidence said Node 26 is Active LTS */
+  if (FR && FR.staleClaim(askText, a, ev)) return true;
   const nA = newestYear(a);
   if (!nA) return false;
   const nE = Math.max(CUR_YEAR, newestYear(ev));
   return nA <= nE - 2; /* an answer two years behind today is not "current" */
+}
+/* the honest stand-in for a "latest" claim that no current source backs */
+function unverifiedLine(q) {
+  const s = String(q || "");
+  if (DEVANAGARI.test(s)) return "इसका सबसे नया आंकड़ा आज के किसी सोर्स से पक्का नहीं हुआ, इसलिए मैं इसे \"latest\" नहीं कहूँगा — चाहो तो आधिकारिक पेज का लिंक दे दूँ।";
+  if (ROMAN_HINGLISH.test(s)) return "Iska sabse naya figure aaj ke kisi source se pakka nahi hua, isliye main ise \"latest\" nahi kahunga — chaho to official page ka link de doon.";
+  return "I couldn't confirm the newest value from a current source, so I won't call any number the latest.";
 }
 /* OWNER REPORT 4 Nov 2026: "who is the ceo of microsoft" opened with "I couldn't find
    that detail in the provided sources, but Satya Nadella is…". The rule says never talk
@@ -3238,6 +3266,22 @@ async function finalizeAnswer(messages, text, req) {
   if (evidenceConflict(messages, t)) {
     const fresh2 = await freshnessRepair(messages, t, req);
     if (fresh2 && !evidenceConflict(messages, fresh2)) t = fresh2;
+  }
+  /* NO EVIDENCE, NO "LATEST" (4 Dec 2026): the model called 3.14.3 "the latest Python"
+     and 24.22 "the latest Node LTS" from memory while the search carried 3.15.2 and 26.
+     A freshness question that claims a current value the evidence does not carry gets
+     one grounded re-look; if that still carries nothing for the slot, the claim becomes
+     an honest line instead of a confident stale number. */
+  if (FR && FR.isFresh(q) && (FR.claimsNewest(t) || /couldn[’']?t (confirm|find)|no (verified|current) (figure|information|data)/i.test(t))) {
+    const __ev = systemText(messages);
+    if (!FR.supports(q, __ev)) {
+      const __meta = { hits: 0, block: "" };
+      const __fresh = await freshnessRepair(messages, t, req, __meta);
+      const __ev2 = __ev + "\n" + (__meta.block || "");
+      if (__fresh && FR.supports(q, __ev2) && !FR.staleClaim(q, __fresh, __ev2)) t = __fresh;
+      else if (__fresh && !FR.claimsNewest(__fresh) && !staleExcuse(__fresh)) t = __fresh;
+      else t = unverifiedLine(q);
+    }
   }
   /* a holder named by the live evidence replaces a stale one instantly */
   const __nr = nameRepair(messages, t);
@@ -3718,7 +3762,10 @@ async function groundChat(messages) {
        that actually carries web results counts as armed. */
     const armedWeb = (messages || []).some(m => m && m.role === "system" && /LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS/.test(String(m.content || "")));
     /* a results block from an older year is not grounding for a version/price ask */
-    const armed = armedWeb && (!FRESH_RE.test(ask) || evidenceIsCurrent(messages));
+    /* a block that does not carry the slot (a version, a named CEO) is not arming
+       either — a page dated this year still says "Python 3.11" if it is an SEO stub */
+    const armed = armedWeb && (!FRESH_RE.test(ask) || evidenceIsCurrent(messages)) &&
+      (!FR || !FR.isFresh(ask) || FR.supports(ask, systemText(messages)));
     const f0 = evidenceFacts(messages);
     const esp = !!(LIQUI && (LIQUI.isEsportsQuery(ask) || LIQUI.isEsportsQuery(q0)));
     /* A RESULT QUESTION IS ALWAYS RE-SEARCHED (4 Nov 2026): the browser arrives with its own
@@ -3751,8 +3798,28 @@ async function groundChat(messages) {
          from it or hedges because of it. Drop every page that never mentions the
          subject the user asked about; fail-open when the ask has no subject. */
       const gated = GATE ? GATE.gateHits(ask, raw) : { hits: raw || [], offTopic: false };
-      const hits = gated.hits;
+      let hits = gated.hits;
       offTopic = !!gated.offTopic;
+      /* ONE QUERY IS NOT A RETRIEVAL (4 Dec 2026): "latest python version" came back
+         as two undated SEO pages naming 3.11 and 3.13, and "CEO of OpenAI" as lawsuit
+         stories that never name a person. A freshness ask whose first set does not
+         carry the slot earns the variant queries — official release notes for a
+         version, plain news for a person — merged, gated, and ranked newest-first. */
+      if (FR && FR.isFresh(ask) && (!hits || !hits.length || !FR.supports(ask, hits))) {
+        const doms = FR.officialDomains(ask);
+        const alts = FR.variants(ask).slice(1, 3);
+        const more = await Promise.all(alts.map(v =>
+          realSearch(v, 4, false, doms.length ? { include_domains: doms } : null).catch(() => null)));
+        const merged = (hits || []).concat(...more.map(x => x || []));
+        const seen = new Set(), uniq = [];
+        for (const h of merged) { const k = String((h && (h.url || h.title)) || ""); if (!k || seen.has(k)) continue; seen.add(k); uniq.push(h); }
+        const g2 = GATE ? GATE.gateHits(ask, uniq) : { hits: uniq };
+        const pool = (g2 && g2.hits && g2.hits.length) ? g2.hits : uniq;
+        hits = FR.rank(ask, pool).slice(0, 5);
+        if (process.env.AURA_DEBUG) console.log("[retrieval] alts=" + alts.length + " hits=" + hits.length + " support=" + FR.supports(ask, hits));
+      } else if (FR) {
+        hits = FR.rank(ask, hits);
+      }
       if (gated.dropped && gated.dropped.length && process.env.AURA_DEBUG) console.log("[gate] dropped " + gated.dropped.length + " off-topic hit(s) for q=\"" + ask + "\"");
       if (hits && hits.length) {
         const top = hits.slice(0, 2);
@@ -3774,7 +3841,9 @@ async function groundChat(messages) {
            returns the page text, and a Liquipedia hit already IS the facts block
            (h.extract && /DATES:|TEAMS\s*\(/) — re-reading either through the proxy
            cost 4-20s per question and was the whole "1 minute" lag. */
-        web = top.map((h, i) => "[SOURCE " + (i + 1) + ": live web — " + (h.title || "") + "]\n" + String(h.snippet || h.extract || h.title || "").slice(0, 1600)).join("\n\n");
+        web = top.map((h, i) => "[SOURCE " + (i + 1) + ": live web — " + (h.title || "") + "]" +
+          (h.date ? " (published " + String(h.date).slice(0, 24) + ")" : " (no publish date)") +
+          "\n" + String(h.snippet || h.extract || h.title || "").slice(0, 1600)).join("\n\n");
         /* CURRENT FACT FIRST (5 Nov 2026): the small/fast models skim long evidence and
            still answer from memory. The newest headline is repeated as ONE line before
            the sources, so the current name/version/price is the easiest thing to copy. */
@@ -3795,7 +3864,8 @@ async function groundChat(messages) {
       : messages;
     const out = base.concat([{ role: "system", content:
       "CURRENT DATE & TIME: " + now + " (anchor 'today/now/latest' to THIS moment).\n" +
-      (web ? head + web + "\n" : offTopic
+      (web ? head + web + "\n" +
+        "WHEN SOURCES DISAGREE: the source with the newest published date wins, and for a version ask the highest STABLE release named wins (ignore pre-release, alpha, beta, RC). Never present an older version, name or price as the current one.\n" : offTopic
         ? "No live result was about this question — the search returned only unrelated pages.\n"
         : "No live results were found for this question.\n") +
       AURA_FACT_RULES }]);
@@ -4236,7 +4306,10 @@ app.post("/v1/chat/completions", async (req, res) => {
   /* an attached file IS the context — searching the web for "file ka total kitna hai"
      only added seconds before the obvious answer */
   const __hasFile = messages.some(m => m && m.role === "user" && /---\s*file:|\[attached/i.test(String(m.content || "")));
-  if (!__hasFile) messages = await deadline(groundChat(messages), 3500, messages);
+  /* a moving value gets the whole search, not 3.5 seconds of it: the deadline used to
+     throw the finished evidence away and the answer fell back to memory (4 Dec 2026) */
+  const __freshAsk = FRESH_RE.test(lastUserMsg(messages)) || !!(FOCUS && FOCUS.isResultAsk(lastUserMsg(messages)));
+  if (!__hasFile) messages = await deadline(groundChat(messages), __freshAsk ? 12000 : 3500, messages);
   /* server-side document memory: whichever device asks, the same files answer */
   messages = await withRagContext(messages, req);
   const makerHere = req.__role === "maker" || req.__role === "ceo";
@@ -4778,7 +4851,7 @@ function withYearAnchor(q) {
    these lines means the answer is not current, whatever date the page shows. */
 const STALE_EXCUSE = /\b(as of my (last |latest )?(knowledge|training|update)|my (knowledge|training) (cutoff|data)|knowledge cutoff|i (do not|don't) have (access to )?(real[- ]?time|live|current)|training data (only )?(goes|up to)|i (cannot|can't) (browse|access the internet)|beyond my (last )?update|meri jankari .{0,20}(tak|tak hi)|mera data .{0,20}(purana|2024))/i;
 function staleExcuse(text) { return STALE_EXCUSE.test(String(text || "")); }
-async function realSearch(q, n, fresh) {
+async function realSearch(q, n, fresh, extra) {
   const count = Math.max(3, Math.min(n || 5, 8));
   const provider = searchProvider();
   try {
@@ -4797,7 +4870,7 @@ async function realSearch(q, n, fresh) {
         });
         let r;
         try {
-          r = await tav(fresh ? { search_depth: "ultra-fast", topic: "news", days: 30 } : { search_depth: "basic" });
+          r = await tav(Object.assign({}, fresh ? { search_depth: "ultra-fast", topic: "news", days: 30 } : { search_depth: "basic" }, extra || {}));
           if (!r.ok && fresh) r = await tav({ search_depth: "basic" });
         } catch (e) { tavRefund(key, charged); continue; }
         if (r.status === 429) {
@@ -5261,7 +5334,9 @@ app.post("/v1/chat/stream", async (req, res) => {
   {
     const __preQ = lastUserMsg(messages);
     const __live = (FRESH_RE.test(__preQ) || (FOCUS && FOCUS.isResultAsk(__preQ))) && !isSmallTalk(__preQ);
-    messages = await deadline(groundChat(messages), __live ? 6500 : 2200, messages);
+    /* the whole budget for a question whose answer moves: 6.5s cut off the variant
+       searches this lane now needs (measured retrieval: first set 1.5s, variants 1.5s) */
+    messages = await deadline(groundChat(messages), __live ? 12000 : 2200, messages);
   }
   if (process.env.AURA_DEBUG) console.log("[timing] ground " + (Date.now() - __t0) + "ms");
   /* resolve a continuation ("teams in it") against the previous turn — the stream lane
@@ -5273,6 +5348,23 @@ app.post("/v1/chat/stream", async (req, res) => {
   /* stream lane gets the same server-side document memory as the proxy route */
   messages = await deadline(withRagContext(messages, req), 1200, messages);
   if (process.env.AURA_DEBUG) console.log("[timing] rag " + (Date.now() - __t0) + "ms");
+  /* NO EVIDENCE, NO "LATEST" IN THE STREAM LANE (4 Dec 2026): the app reads this lane,
+     and here a token cannot be un-sent, so the guard sits BEFORE the model. A moving
+     question whose retrieval carries no current value for the slot gets an honest line
+     instead of a stale number. The proxy lane applies the same rule after the draft. */
+  {
+    const __fq = lastUserMsg(messages);
+    let __ev = "";
+    try {
+      __ev = (messages || []).filter(m => m && m.role === "system" && /LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|CURRENT FACT \(/.test(String(m.content || ""))).map(m => String(m.content)).join("\n");
+    } catch (e) {}
+    try { res.setHeader("X-Aura-Live", String((__ev.match(/\[SOURCE \d+:/g) || []).length)); } catch (e) {}
+    if (FR && FR.isFresh(__fq) && !FR.supports(__fq, __ev || systemText(messages))) {
+      send({ model: "freshness guard" });
+      send({ delta: unverifiedLine(__fq) });
+      finish(); return;
+    }
+  }
   /* REPEAT QUESTIONS COST NOTHING — the stream lane never read the cache, so the
      same question paid for a model call again and again */
   /* A TIME-SENSITIVE ANSWER IS NEVER SERVED FROM THE CACHE (4 Nov 2026): the page asks
