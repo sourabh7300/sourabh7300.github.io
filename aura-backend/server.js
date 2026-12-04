@@ -2336,6 +2336,39 @@ function meshSweep() {
   }
 }
 setInterval(meshSweep, 30_000).unref();
+/* JOIN GUARD (4 Dec 2026): a six-digit code is 900k possibilities, so an unthrottled
+   /join is a guessing machine. Ten wrong codes from one address in ten minutes blocks
+   that address for ten minutes — the real owner's phone never hits it, and the panel
+   gets a plain sentence instead of a silent failure. */
+const meshJoinFails = new Map(); /* ip → { n, first, until } */
+const MESH_JOIN_MAX = 10;
+const MESH_JOIN_WINDOW = 10 * 60_000;
+function meshJoinIp(req) { return String((req.headers["x-forwarded-for"] || req.ip || "anon")).split(",")[0].trim().slice(0, 60); }
+function meshJoinBlocked(ip) {
+  const r = meshJoinFails.get(ip);
+  return !!(r && r.until > Date.now());
+}
+function meshJoinFail(ip) {
+  const now = Date.now();
+  const r = meshJoinFails.get(ip) || { n: 0, first: now, until: 0 };
+  if (now - r.first > MESH_JOIN_WINDOW) { r.n = 0; r.first = now; }
+  r.n++;
+  if (r.n >= MESH_JOIN_MAX) r.until = now + MESH_JOIN_WINDOW;
+  meshJoinFails.set(ip, r);
+  if (meshJoinFails.size > 4000) meshJoinFails.clear();
+}
+function meshJoinOk(ip) { meshJoinFails.delete(ip); }
+/* a script must not mint hundreds of codes either */
+const meshRegHits = new Map(); /* ip → {n, win} */
+function meshRegOk(ip) {
+  const now = Date.now();
+  const r = meshRegHits.get(ip) || { n: 0, win: now };
+  if (now - r.win > 60_000) { r.n = 0; r.win = now; }
+  r.n++;
+  meshRegHits.set(ip, r);
+  if (meshRegHits.size > 4000) meshRegHits.clear();
+  return r.n <= 8;
+}
 function meshGuard(req, res) {
   if (!REQUIRE_SECRET) return true;
   if (req.headers["x-aura-key"] !== SECRET) { res.status(401).json({ error: "Missing or wrong X-AURA-Key." }); return false; }
@@ -2356,6 +2389,7 @@ app.post("/v1/mesh/register", async (req, res) => {
   let u = null;
   try { u = await verifyUser(req); } catch (e) { u = null; }
   const owner = meshOwnerKey(req, u);
+  if (!meshRegOk(meshJoinIp(req))) return res.status(429).json({ error: "Too many new meshes from this address — try again in a minute." });
   const want = String((req.body && req.body.code) || "").trim();
   let code = null;
   /* 1. the code this owner already holds */
@@ -2376,8 +2410,17 @@ app.post("/v1/mesh/join", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   const { code, nodeId, name, battery, charging, net, allow } = req.body || {};
   if (!code || !/^\d{6}$/.test(String(code)) || !nodeId) return res.status(400).json({ error: "code (6 digits) and nodeId required" });
+  const jip = meshJoinIp(req);
+  if (meshJoinBlocked(jip)) {
+    res.setHeader("Retry-After", "600");
+    return res.status(429).json({ error: "Too many wrong codes from this address — wait a few minutes, then try the code again." });
+  }
   const devs = meshDevices.get(String(code));
-  if (!devs) return res.status(404).json({ error: "No mesh found for that code." });
+  if (!devs) {
+    meshJoinFail(jip);
+    return res.status(404).json({ error: "No mesh found for that code." });
+  }
+  meshJoinOk(jip);
   const id = String(nodeId).slice(0, 40);
   const prev = devs.get(id) || {};
   devs.set(id, {
