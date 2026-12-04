@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e3cece868fe0"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="30a145dff3e5"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -2370,7 +2370,25 @@ function makeQR(text) {
   function codeShow(){ var el = $("#amuCode"); if(el && mesh.code) el.value = mesh.code; }
   function setStatus(t){ var el = $("#amuStatus"); if(el) el.textContent = t; }
 
-  function host(){
+  /* ONE retry with a visible state: a phone that just woke up often misses its first
+     request, and a silent toast left the panel saying "not connected" with no way
+     forward. A wrong-codes block is never retried (that would burn the guard). */
+  function meshRetry(kind, fn, attempt){
+    var n = attempt || 0;
+    return function(e){
+      var msg = String((e && e.message) || "failed");
+      if(/too many|retry-after|429/i.test(msg) || n >= 2){
+        listSet("<div>" + kind + " failed: " + msg.replace(/[<>&]/g, "") + "</div>");
+        setStatus(kind + " failed — tap Reconnect");
+        tell(kind + " failed · " + msg);
+        return;
+      }
+      setStatus(kind + " failed — retrying…");
+      setTimeout(function(){ try{ fn(n + 1); }catch(err){} }, 1200 * (n + 1));
+    };
+  }
+  function host(attempt){
+    var n = attempt || 0;
     api("/v1/mesh/register", { hostId: nodeId }).then(function(j){
       mesh.code = j.code; mesh.role = "host";
       try{ localStorage.setItem("aura_mesh_role", "host"); }catch(e){}
@@ -2378,13 +2396,13 @@ function makeQR(text) {
       codeShow(); qrDraw(); meshRoleUI(); setStatus("Hosting \u00b7 code " + j.code + " \u00b7 waiting for a device");
       tell("Mesh hosted \u00b7 code " + j.code);
       pollStart(); refresh(); pushSync();
-    }).catch(function(e){ listSet("<div>host failed: " + e.message + "</div>"); tell("Host failed \u00b7 " + e.message); });
+    }).catch(meshRetry("Host", host, n));
   }
   /* NO permission prompts at all (owner order, 16 Nov): joining a mesh IS the consent.
      Only the device that hosted the mesh can send orders — the server enforces that —
      so an ordinary joined phone is safe without nagging its owner every time. */
-  function join(){
-
+  function join(attempt){
+    var n = attempt || 0;
     var c = String(($("#amuCode") || {}).value || "").trim();
     if(!/^\d{6}$/.test(c)) return tell("Enter the six-digit code");
     meshSetAllow(true);
@@ -2395,7 +2413,11 @@ function makeQR(text) {
       setStatus("Joined \u00b7 code " + c); qrDraw();
       meshRoleUI();
       tell("Joined \u00b7 host can control this device"); pollStart(); refresh(); pushSync();
-    }).catch(function(e){ listSet("<div>join failed: " + e.message + "</div>"); tell("Join failed \u00b7 " + e.message); });
+    }).catch(function(e){
+      /* keep the typed code: a retry must not ask the owner to type it again */
+      var ci = $("#amuCode"); if(ci) ci.value = c;
+      meshRetry("Join", function(k){ join(k); }, n)(e);
+    });
   }
   function leave(){
     var c = mesh.code;
@@ -2496,7 +2518,12 @@ function makeQR(text) {
         var me = String(d.id || "") === nodeId ? " \u00b7 this device" : "";
         var bg = (!isLive(d) && d.away) ? " \u00b7 in background" : "";
         return '<div>' + (isLive(d) ? "\u25cf " : "\u25cb ") + (d.name || "Device") + me + bg +
-               (d.battery != null ? " \u00b7 " + d.battery + "%" : "") + '</div>';
+               (d.host ? " \u00b7 host" : "") +
+               (d.battery != null ? " \u00b7 " + d.battery + "%" : "") +
+               /* the mesh is a network, so it reports network facts: round-trip time and
+                  how many orders are still queued for that device */
+               (typeof d.rtt === "number" ? " \u00b7 " + d.rtt + "ms" : "") +
+               (d.pending ? " \u00b7 " + d.pending + " queued" : "") + '</div>';
       }).join("");
       setStatus((mesh.role === "host" ? "Hosting" : "Joined") + " \u00b7 code " + mesh.code +
         " \u00b7 " + here.length + " device" + (here.length === 1 ? "" : "s") +
@@ -2516,7 +2543,8 @@ function makeQR(text) {
         sel.innerHTML = '<option value="all">All devices</option>' + here.map(function(d){
           var id = String(d.id || "");
           var label = (d.name || "Device") + (id === nodeId ? " (this device)" : "") +
-            (id !== nodeId && !isLive(d) && d.away ? " · background" : "");
+            (id !== nodeId && !isLive(d) && d.away ? " · background" : "") +
+            (typeof d.rtt === "number" ? " · " + d.rtt + "ms" : "");
           return '<option value="' + id.replace(/"/g, "") + '">' + label.replace(/[<>&]/g, "") + '</option>';
         }).join("");
         sel.value = keep;
@@ -4630,13 +4658,46 @@ function makeQR(text) {
       var stats = document.getElementById("auraCopStats");
       if(stats) stats.textContent = "Frames sent " + co.sent + " · skipped " + co.skipped + " · questions " + (co.asked || 0) + " · mode " + copMode();
     }
-    function copAnswer(text, meta){
+    function copAnswer(text, meta, ms){
       if(!answerEl) return;
       var s = String(text == null ? '' : text);
       answerEl.style.display = s ? 'block' : 'none';
       answerEl.textContent = s;
       if(meta){ answerEl.setAttribute('data-model', meta); }
-      if(s) copProgress('');
+      if(s){
+        co.lastA = s;
+        copProgress('');
+      }
+      /* the line under the answer says which lane answered, so "why was my screen
+         ignored" is never a mystery, and how long it took */
+      var metaEl = document.getElementById('auraCopMeta');
+      if(metaEl){
+        var bits = [];
+        if(meta) bits.push(String(meta));
+        if(typeof ms === 'number' && ms > 0) bits.push((ms / 1000).toFixed(1) + 's');
+        bits.push(co.on ? 'screen shared' : 'screen not shared');
+        metaEl.textContent = s ? bits.join(' \u00b7 ') : '';
+      }
+      copActions(s);
+    }
+    /* ---- what you can do with an answer ----
+       Copy / hear / ask again, then two follow-ups that ride the SAME conversation log
+       (the panel already sends the last exchanges as context), so "aur simple karo" works
+       like a person continuing a conversation instead of a new cold question. */
+    function copActions(text){
+      var box = document.getElementById('auraCopActs');
+      if(!box) return;
+      if(!text){ box.style.display = 'none'; box.innerHTML = ''; return; }
+      var btn = function(attr, val, label){ return '<button type="button" ' + attr + '="' + val + '" style="padding:4px 9px;border-radius:999px;' +
+        'border:1px solid rgba(120,215,255,.24);background:rgba(120,215,255,.07);color:#cfe9ff;' +
+        'font:11px Inter,system-ui,sans-serif;cursor:pointer">' + label + '</button>'; };
+      box.innerHTML =
+        btn('data-act', 'copy', 'Copy') +
+        btn('data-act', 'speak', 'Hear it') +
+        btn('data-act', 'retry', 'Ask again') +
+        btn('data-follow', 'Explain that in one simple line.', 'Simpler') +
+        btn('data-follow', 'What is the exact next step? Be specific.', 'Next step');
+      box.style.display = 'flex';
     }
     /* a small floating pill while sharing: the panel can be closed and the co-pilot is
        still running, so there has to be something to tap */
@@ -4662,6 +4723,23 @@ function makeQR(text) {
     }
     function copVoiceOn(){ try{ return localStorage.getItem('aura_cop_voice') === '1'; }catch(e){ return false; } }
     function copSetVoice(on){ try{ localStorage.setItem('aura_cop_voice', on ? '1' : '0'); }catch(e){} }
+    function copCopy(text){
+      var s = String(text || '');
+      if(!s) return;
+      try{
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(s).then(function(){ try{ tell('Answer copied'); }catch(e){} }, function(){ tell('Copy blocked \u2014 select the text instead'); });
+          return;
+        }
+      }catch(e){}
+      try{
+        var a = document.createElement('textarea');
+        a.value = s; a.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(a); a.select();
+        document.execCommand('copy'); a.remove();
+        tell('Answer copied');
+      }catch(e){ tell('Copy blocked \u2014 select the text instead'); }
+    }
     function copSpeak(text){
       try{
         if(auraMuted() || !window.speechSynthesis) return false;
@@ -4909,6 +4987,10 @@ function makeQR(text) {
         '<div id="auraCopLog" style="display:none"></div>' +
         '<div id="auraCopAnswer" style="display:none;margin:0 12px 10px;padding:9px 11px;border-radius:10px;max-height:34vh;overflow:auto;' +
           'background:rgba(120,215,255,.08);border:1px solid rgba(120,215,255,.18);font-size:12.6px;white-space:pre-wrap"></div>' +
+        /* an answer is only useful if you can act on it: copy it, hear it, ask again,
+           or take the next step without typing */
+        '<div id="auraCopActs" style="display:none;gap:6px;flex-wrap:wrap;padding:0 12px 6px"></div>' +
+        '<div id="auraCopMeta" style="padding:0 12px 8px;font:10.6px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#6f8194"></div>' +
         '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 9px;font:11px Inter,system-ui,sans-serif;color:#8ea1b2">' +
           '<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="auraCopVoice"> Speak answers</label>' +
           '<button id="auraCopShut" type="button" style="background:none;border:0;color:#8ea1b2;font:11px Inter,system-ui,sans-serif;cursor:pointer;padding:0">Stop voice</button>' +
@@ -4955,6 +5037,8 @@ function makeQR(text) {
         var btn = p.querySelector('#auraCopAsk');
         if(btn){ btn.disabled = true; btn.style.opacity = '.6'; btn.textContent = '\u2026'; }
         co.qline = '';
+        co.lastQ = q;
+        var t0 = Date.now();
         copAnswer('');
         copProgress(co.on ? 'Looking at your screen\u2026' : 'Answering without the screen\u2026');
         var out = null;
@@ -4962,7 +5046,7 @@ function makeQR(text) {
         asking = false;
         if(btn){ btn.disabled = false; btn.style.opacity = '1'; btn.textContent = 'Ask'; }
         if(out && out.answer){
-          copAnswer(out.answer, out.model);
+          copAnswer(out.answer, out.model, Date.now() - t0);
           if(copVoiceOn()) copSpeak(out.answer);
         } else {
           /* nothing seen: still answer, and say exactly why the screen was skipped */
@@ -4971,13 +5055,33 @@ function makeQR(text) {
           var plain = await copAskPlain(q);
           copProgress('');
           if(plain){
-            copAnswer(plain, out && out.action === 'NOSCREEN' ? 'text · screen not shared' : 'text');
+            copAnswer(plain, out && out.action === 'NOSCREEN' ? 'text · screen not shared' : 'text', Date.now() - t0);
             if(copVoiceOn()) copSpeak(plain);
           } else {
             copAnswer('I could not reach AURA just now (' + why + '). Check the connection and ask again — the answer lane and the screen lane are separate, so one can fail while the other still works.');
           }
         }
       };
+      /* one delegated listener for answer actions and follow-ups: they are rebuilt
+         with every answer, so per-button handlers would leak on each question */
+      p.addEventListener('click', function(e){
+        var t = e.target;
+        if(!t || !t.closest) return;
+        var act = t.closest('[data-act]');
+        if(act){
+          e.preventDefault();
+          var kind = act.getAttribute('data-act');
+          if(kind === 'copy') copCopy(co.lastA);
+          else if(kind === 'speak') copSpeak(co.lastA);
+          else if(kind === 'retry') ask(co.lastQ || (p.querySelector('#auraCopQ').value || ''));
+          return;
+        }
+        var fol = t.closest('[data-follow]');
+        if(fol){ e.preventDefault(); ask(fol.getAttribute('data-follow')); }
+      });
+      document.addEventListener('keydown', function(e){
+        if(e.key === 'Escape' && p.style.display !== 'none') p.style.display = 'none';
+      });
       [].forEach.call(p.querySelectorAll('.auracop-chip'), function(ch){
         ch.style.cssText = 'padding:5px 9px;border-radius:999px;border:1px solid rgba(120,215,255,.22);' +
           'background:rgba(120,215,255,.07);color:#cfe9ff;font:11px Inter,system-ui,sans-serif;cursor:pointer';
