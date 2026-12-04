@@ -108,7 +108,17 @@ function attachAudioWs(server, deps) {
       if (pcm.length < 3200) { send({ type: "error", message: "too short — hold the mic a moment longer" }); st.running = false; return; }
       const started = Date.now();
       try {
-        const text = await transcribe(wavFromPcm(pcm, st.rate), d.geminiKey, st.lang, d.models);
+        /* WHISPER FIRST (4 Dec 2026): the browser ear opens this socket, so the
+           transcription here is the whole voice feature. The Whisper lane answers in
+           about a second with the exact words; Gemini audio stays as the fallback for
+           when the chat key bank is cooling. Whichever lane answers, st.lang decides
+           Hindi vs English. */
+        const wav = wavFromPcm(pcm, st.rate);
+        let text = "";
+        if (typeof d.stt === "function") {
+          try { text = String((await d.stt(wav, st.lang)) || "").trim(); } catch (e) { text = ""; }
+        }
+        if (!text) text = await transcribe(wav, d.geminiKey, st.lang, d.models);
         send({ type: "transcript", text, ms: Date.now() - started });
         if (!text) { send({ type: "done" }); st.running = false; return; }
         const answer = await d.answer(text, { lang: st.lang, signal: ws, history: st.history.slice(-6) });

@@ -5630,6 +5630,9 @@ if (IS_MAIN) {
     audioWss = attachAudioWs(srv, {
       geminiKey: GEMINI_API_KEY,
       allowedOrigins: ALLOW_ORIGINS,
+      /* the fast lane: one sentence comes back in ~1s from Whisper on the same key
+         bank the chat already rotates, so the socket ear does not wait on Gemini */
+      stt: (wav, lang) => groqStt(wav, lang === "hi" ? "hi" : ""),
       /* STT rides the same key as vision: use the ids discovered for THIS key instead
          of hard-coded names that 404 on newer accounts */
       models: async () => {
