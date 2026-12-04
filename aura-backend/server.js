@@ -3272,7 +3272,7 @@ async function finalizeAnswer(messages, text, req) {
      A freshness question that claims a current value the evidence does not carry gets
      one grounded re-look; if that still carries nothing for the slot, the claim becomes
      an honest line instead of a confident stale number. */
-  if (FR && FR.isFresh(q) && (FR.claimsNewest(t) || /couldn[’']?t (confirm|find)|no (verified|current) (figure|information|data)/i.test(t))) {
+  if (FR && FR.isFresh(q) && (FR.claimsNewest(t) || /couldn[’']?t (confirm|find)|no (verified|current) (figure|information|data)|do(?:es)? not name|sources? (?:do|does) not name/i.test(t))) {
     const __ev = systemText(messages);
     if (!FR.supports(q, __ev)) {
       const __meta = { hits: 0, block: "" };
@@ -3820,6 +3820,27 @@ async function groundChat(messages) {
       } else if (FR) {
         hits = FR.rank(ask, hits);
       }
+      /* PIN THE RELEASE (4 Dec 2026): search hits for "latest python" included the
+         What's New in 3.13 article (its header mentions 3.15.2) and the model read 3.13.
+         The official release page states the number itself, so it is fetched directly,
+         ranked first, and its exact line becomes the CURRENT FACT the answer copies. */
+      if (FR && FR.isVersionAsk(ask) && hits) {
+        for (const u of FR.officialPages(ask).slice(0, 1)) {
+          try {
+            const page = await Promise.race([
+              toolFetch(u, 3000).catch(() => ""),
+              new Promise(r => setTimeout(() => r(""), 3400))
+            ]);
+            /* the raw body matters for the JSON index, so it is read before cleanRead */
+            const v = page ? FR.officialVersion(u, page) : null;
+            if (v) {
+              const host = (u.match(/^https?:\/\/([^/]+)/) || [])[1] || "official";
+              hits = [{ title: "Official release page — " + host + ": latest stable " + v.raw, url: u, date: "today", snippet: v.excerpt }].concat(hits);
+              if (process.env.AURA_DEBUG) console.log("[retrieval] official " + v.raw + " from " + u);
+            }
+          } catch (e) {}
+        }
+      }
       if (gated.dropped && gated.dropped.length && process.env.AURA_DEBUG) console.log("[gate] dropped " + gated.dropped.length + " off-topic hit(s) for q=\"" + ask + "\"");
       if (hits && hits.length) {
         const top = hits.slice(0, 2);
@@ -3873,6 +3894,8 @@ async function groundChat(messages) {
     /* the page ships its own "say you don't have the verified version" rule, and it wins
        over the fresh evidence unless it is explicitly overridden — this is the last thing
        the model reads, so the override goes last (4 Nov 2026). */
+    if (FR && FR.isIdentityAsk(ask) && FR.supports(ask, hits)) return out.concat([{ role: "system", content:
+      "WHO-ASK OVERRIDE (newest): the sources above name the person who holds this role. Answer with that name and the date the source gives. Do not reply that the sources do not name the CEO — they do." }]);
     if (resultAsk && web) return out.concat([{ role: "system", content:
       "RESULT-QUESTION OVERRIDE (owner order, newest): the results above were fetched seconds ago and replace every earlier web block in this thread. Answer with the events and outcomes they contain, one line each, together with the date each result belongs to. Do not say you lack a verified winner while these results are present, and never present an older result as today's. Only if the results above are empty may you say you don't have it yet." }]);
     return out;

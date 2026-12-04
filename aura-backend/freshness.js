@@ -18,7 +18,7 @@ const VERSION = /\b(version|release date|lts|download|stable)\b/i;
 const IDENTITY = /\b(ceo|chief executive|president|prime minister|coach|captain|chairman|owner|head)\b/i;
 const WHO = /\b(who('s| is)?|kaun|kaunsa|kis)\b/i;
 const CLAIM = /\b(latest|newest|current(ly)?|abhi|aaj|naya|new)\b/i;
-const PRERELEASE = /pre[- ]?release|alpha|beta|\brc\d?\b|release candidate|planned|in development|nightly|canary/i;
+const PRERELEASE = /pre[- ]?releases?|alpha|beta|\brc\d?\b|release candidate|planned|in development|nightly|canary/i;
 
 function isFresh(q) { return ASK.test(String(q || "")); }
 function isVersionAsk(q) {
@@ -56,6 +56,61 @@ function officialDomains(q) {
   const s = String(q || "");
   for (const [re, doms] of OFFICIAL) if (re.test(s)) return doms.slice();
   return [];
+}
+/* the page that states the release itself, not a page that discusses it: a search hit
+   for "latest python" was the What's New in 3.13 article (its header mentions 3.15.2),
+   and the model read 3.13 as the answer. One deterministic fetch removes the lottery. */
+const OFFICIAL_PAGES = [
+  [/\bpython\b/i, ["https://www.python.org/downloads/"]],
+  [/\bnode(\.?js)?\b/i, ["https://nodejs.org/dist/index.json"]],
+  [/\breact\b/i, ["https://react.dev/versions"]],
+  [/\bnext(\.?js)?\b/i, ["https://nextjs.org/blog"]],
+  [/\btypescript\b/i, ["https://www.typescriptlang.org/download"]],
+  [/\bphp\b/i, ["https://www.php.net/downloads"]],
+  [/\bubuntu\b/i, ["https://releases.ubuntu.com/"]],
+  [/\bchrome\b/i, ["https://chromereleases.googleblog.com/"]],
+  [/\bandroid\b/i, ["https://developer.android.com/tools/releases/platforms"]],
+];
+function officialPages(q) {
+  const s = String(q || "");
+  for (const [re, urls] of OFFICIAL_PAGES) if (re.test(s)) return urls.slice();
+  return [];
+}
+/* the few lines around the newest stable number — what the model should copy */
+/* the official snapshot, read the way that source states it: python.org says
+   "Download Python 3.15.2"; Node publishes a JSON index where `lts` is the codename
+   of the Active LTS line. Falling back to "highest version on the page" read the
+   pre-release 3.16 and a JS-rendered page with no numbers at all. */
+function officialVersion(url, body) {
+  const u = String(url || ""), b = String(body || "");
+  if (/python\.org/.test(u)) {
+    const m = b.match(/Download Python\s+(\d{1,2}\.\d{1,2}\.\d{1,2})/);
+    if (m) return { raw: m[1], excerpt: "Python.org lists Python " + m[1] + " for download as the latest stable release." };
+  }
+  if (/nodejs\.org/.test(u) && /\.json/.test(u)) {
+    try {
+      const arr = JSON.parse(b);
+      const lts = (Array.isArray(arr) ? arr : []).filter(x => x && x.lts).sort((x, y) => {
+        const p = v => String(v.version || "").replace(/^v/, "").split(".").map(Number);
+        const a = p(x), c = p(y);
+        return (c[0] - a[0]) || (c[1] - a[1]) || (c[2] - a[2]);
+      })[0];
+      if (lts) {
+        const ver = String(lts.version || "").replace(/^v/, "");
+        return { raw: ver, excerpt: "Node.js " + ver + " ('" + lts.lts + "') is the Active LTS release, published " + (lts.date || "recently") + "." };
+      }
+    } catch (e) {}
+  }
+  const text = b.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+  const v = bestVersion(text);
+  return v ? { raw: v.raw, excerpt: releaseExcerpt(text, v) } : null;
+}
+function releaseExcerpt(text, v) {
+  const s = String(text || "").replace(/\s+/g, " ");
+  if (!v) return s.slice(0, 240);
+  const i = s.indexOf(v.raw);
+  if (i < 0) return s.slice(0, 240);
+  return s.slice(Math.max(0, i - 110), Math.min(s.length, i + 170)).trim();
 }
 
 /* the second and third query a freshness ask earns when the first set has no slot:
@@ -245,7 +300,7 @@ function staleClaim(ask, answer, evidence) {
 
 module.exports = {
   isFresh, isVersionAsk, isIdentityAsk, claimsNewest,
-  officialDomains, variants, rank, supports, staleClaim,
+  officialDomains, officialPages, officialVersion, releaseExcerpt, variants, rank, supports, staleClaim,
   bestVersion, versionList, ltsMajor, hitDate, placeholder, higher,
   ASK, CLAIM,
 };
