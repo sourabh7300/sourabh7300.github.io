@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="8c21f50bc656"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e3cece868fe0"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -13463,6 +13463,9 @@ function makeQR(text) {
       host.__auraVoiceCap = true;
       host.addEventListener('click', function(e){
         if(!e.target || !e.target.closest || !e.target.closest('#mic')) return;
+        /* the conversation engine (below) takes the mic when it is present: letting both
+           handlers run opened two microphones and two sockets for one press */
+        if(window.AuraConvo) return;
         e.preventDefault(); e.stopPropagation();
         start();
       }, true);
@@ -13479,6 +13482,501 @@ function makeQR(text) {
                heard: V.heard, error: V.err, bytes: V.bytes, hasSR: !!(window.SpeechRecognition || window.webkitSpeechRecognition) };
     },
     say: function(t){ deliver(t); }
+  };
+})();
+</script>
+
+<script id="aura-convo">
+/* ============ AURA CONVERSATION — talk to it like you talk to a person =============
+   Why this block exists: the two ears before it were one-shot. The recorder sent one
+   sentence and stopped; the voice sheet used Chrome's SpeechRecognition, which answers
+   on Google's schedule and gives nothing when it fails. So a back-and-forth felt like
+   pressing a button, not like talking.
+
+   This is the conversation lane. It records continuously, closes a turn on a real pause,
+   sends the audio to the server's speech lane, streams the answer back, speaks it while
+   the rest is still arriving, and goes straight back to listening — so a second sentence
+   needs no second tap. If you start talking while AURA is speaking, she stops mid-word
+   and takes your turn (barge-in), which is what makes it feel like a conversation.
+
+   Honesty rules kept here: the meter only moves when the mic is really open, the status
+   line says which lane is answering, an answer is never spoken from a reply that did not
+   arrive, and every failure has a plain sentence instead of a spinner.
+   ============================================================================== */
+(function(){
+  "use strict";
+
+  /* ---------------- pure core (regression-tested in convo.test.js) ---------------- */
+  var CORE = {
+    ENDPOINT_MS: 900,
+    MIN_MS: 350,
+    MAX_SEC: 18,
+    /* room noise is not speech; a quiet fan sits well under this */
+    speechLevel: 0.075,
+    /* while AURA speaks the mic hears her, so the bar to interrupt is higher */
+    bargeLevel: 0.16,
+    backoff: function(n){ return Math.min(8000, 400 * Math.pow(2, Math.max(0, n || 0))); },
+    /* split an answer into speakable pieces so the first sentence starts immediately */
+    sentences: function(text){
+      var out = [], s = String(text == null ? "" : text).replace(/\s+/g, " ");
+      var re = /[^.!?\u0964\n]+[.!?\u0964\n]?/g, m;
+      while ((m = re.exec(s))) {
+        var t = m[0].trim();
+        if (t) out.push(t);
+      }
+      return out;
+    },
+    /* did the mic just hear AURA's own voice? compare word sets, not raw strings */
+    echoLike: function(text, reply){
+      var words = function(x){ return String(x || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f ]+/g, " ").split(/\s+/).filter(function(w){ return w.length > 2; }); };
+      var a = words(text), b = words(reply);
+      if (a.length < 3 || !b.length) return false;
+      var set = {}, hit = 0;
+      for (var i = 0; i < b.length; i++) set[b[i]] = 1;
+      for (var j = 0; j < a.length; j++) if (set[a[j]]) hit++;
+      return hit / a.length >= 0.7;
+    },
+    /* the ear follows the language the person actually used */
+    nextLang: function(text, prev){
+      var t = String(text || "");
+      if (/[\u0900-\u097f]/.test(t)) return "hi";
+      if (/[a-zA-Z]{3,}/.test(t)) return "en";
+      return prev === "hi" ? "hi" : "en";
+    }
+  };
+  window.__AuraConvoCore = CORE;
+
+  var BASE = String(localStorage.getItem("aura_backend_url") || "https://aura-backend-jomj.onrender.com").replace(/\/+$/, "");
+  var WSURL = BASE.replace(/^http/, "ws") + "/ws/audio";
+
+  var C = {
+    on: false, ws: null, ready: false, ctx: null, stream: null, src: null, proc: null,
+    sending: false, waiting: false, bytes: 0, turnStart: 0, speechSeen: false, spokeAt: 0,
+    level: 0, speaking: false, lang: "hi", errors: 0, retry: 0, hadReply: false, interrupted: false,
+    lastHeard: "", lastReply: "", turns: [], sr: null, srMode: false
+  };
+
+  function el(id){ return document.getElementById(id); }
+  function sheetOpen(){ var s = el("auraSheetOv"); return !!(s && s.classList.contains("on")); }
+
+  /* ---------------- the one status surface ---------------- */
+  var hud, bars;
+  function buildHud(){
+    if (hud) return hud;
+    hud = document.createElement("div");
+    hud.id = "auraConvoHud";
+    hud.setAttribute("role", "status");
+    hud.setAttribute("aria-live", "polite");
+    hud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:78;display:none;" +
+      "align-items:center;gap:10px;padding:8px 10px 8px 13px;border-radius:999px;max-width:min(580px,93vw);" +
+      "border:1px solid rgba(120,215,255,.38);background:rgba(6,14,24,.93);color:#dff4ff;" +
+      "font:600 12px/1.35 Inter,system-ui,sans-serif;letter-spacing:.01em;backdrop-filter:blur(12px);" +
+      "box-shadow:0 16px 40px rgba(0,0,0,.45)";
+    hud.innerHTML =
+      '<span id="auraConvoBars" aria-hidden="true" style="display:inline-flex;align-items:flex-end;gap:2px;height:14px;flex:none"></span>' +
+      '<span id="auraConvoText" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Listening…</span>' +
+      '<button id="auraConvoNotes" type="button" title="Turn the conversation so far into minutes" style="flex:none;border:1px solid rgba(120,215,255,.3);background:rgba(120,215,255,.12);color:#cfe9ff;border-radius:999px;padding:4px 9px;cursor:pointer;font:600 11px Inter,system-ui,sans-serif">Minutes</button>' +
+      '<button id="auraConvoStop" type="button" aria-label="Stop listening" style="flex:none;border:0;background:rgba(255,255,255,.1);color:#cfe9ff;border-radius:50%;width:22px;height:22px;cursor:pointer;font:12px/1 Inter,system-ui,sans-serif">' +
+      '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    document.body.appendChild(hud);
+    bars = hud.querySelector("#auraConvoBars");
+    for (var i = 0; i < 5; i++){
+      var b = document.createElement("i");
+      b.style.cssText = "display:block;width:3px;height:4px;border-radius:2px;background:#7fe0ff;opacity:.55;transition:height .08s linear";
+      bars.appendChild(b);
+    }
+    hud.querySelector("#auraConvoStop").onclick = function(){ stop(); };
+    hud.querySelector("#auraConvoNotes").onclick = function(){ minutes(); };
+    return hud;
+  }
+  function paint(msg, tone){
+    buildHud();
+    hud.style.display = "inline-flex";
+    var t = el("auraConvoText");
+    if (msg && t) t.textContent = msg;
+    if (t) t.style.color = tone === "bad" ? "#ffb4a8" : tone === "ok" ? "#b8f5d0" : "#dff4ff";
+    var list = bars ? bars.children : [];
+    var n = Math.max(0, Math.min(5, Math.round(C.level * 16)));
+    for (var i = 0; i < list.length; i++){
+      list[i].style.height = (i < n ? 4 + i * 2.2 : 4) + "px";
+      list[i].style.opacity = i < n ? "1" : ".45";
+    }
+    /* keep the voice sheet in step when it is the open surface */
+    if (sheetOpen()){
+      var live = el("auraSheetLive");
+      if (live && msg) live.textContent = msg;
+    }
+  }
+  function hideHud(delay){
+    if (!hud) return;
+    setTimeout(function(){ if (!C.on) hud.style.display = "none"; }, delay == null ? 1500 : delay);
+  }
+
+  /* ---------------- speaking ---------------- */
+  var queue = [];
+  function say(text){
+    CORE.sentences(text).forEach(function(p){ queue.push(p); });
+    pump();
+  }
+  function pump(){
+    if (C.speaking || !queue.length || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    var s = queue.shift();
+    if (!s) return;
+    var u = new SpeechSynthesisUtterance(String(s).replace(/[*_`#>]/g, " ").slice(0, 500));
+    u.lang = /[\u0900-\u097f]/.test(s) ? "hi-IN" : "en-IN";
+    u.rate = 0.98; u.pitch = 1.02; u.volume = 1;
+    C.speaking = true;
+    paint("Speaking — talk over me any time");
+    var done = function(){ C.speaking = false; if (queue.length) setTimeout(pump, 60); else if (C.on) paint("Listening — go ahead"); };
+    u.onend = done; u.onerror = done;
+    try{ speechSynthesis.speak(u); }catch(e){ C.speaking = false; }
+  }
+  function hush(){
+    queue.length = 0; C.speaking = false;
+    try{ if (window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+  }
+
+  /* ---------------- the socket ---------------- */
+  function connect(){
+    if (!C.on) return;
+    try{
+      var ws = new WebSocket(WSURL);
+      C.ws = ws;
+      var openedAt = 0;
+      ws.onopen = function(){ C.ready = true; C.retry = 0; openedAt = Date.now(); paint("Server ear connected — speak"); };
+      ws.onmessage = function(ev){
+        var m = null;
+        try{ m = JSON.parse(String(ev.data)); }catch(e){ return; }
+        if (!m || !m.type) return;
+        if (m.type === "ready" || m.type === "listening"){ C.ready = true; return; }
+        if (m.type === "transcript"){
+          var heard = String(m.text || "").trim();
+          C.waiting = false;
+          C.lastReply = "";
+          C.hadReply = false;
+          C.interrupted = false;
+          if (!heard){ paint("I did not catch words — say it again", "bad"); return; }
+          if (CORE.echoLike(heard, C.lastReply)){ paint("Listening — go ahead"); return; }
+          C.hadReply = false;
+          C.lang = CORE.nextLang(heard, C.lang);
+          C.lastHeard = heard;
+          C.turns.push({ role: "user", text: heard });
+          if (C.turns.length > 24) C.turns = C.turns.slice(-24);
+          paint("You: " + heard.slice(0, 64), "ok");
+          if (sheetOpen()){
+            var live = el("auraSheetLive");
+            if (live) live.textContent = heard;
+            var rep = el("auraSheetReply");
+            if (rep) rep.textContent = "";
+            var st = el("auraSheetStatus");
+            if (st) st.textContent = "THINKING";
+            var ov = el("auraSheetOv");
+            if (ov) ov.setAttribute("data-state", "thinking");
+          }
+          return;
+        }
+        if (m.type === "delta"){
+          var piece = String(m.text || "");
+          if (!piece) return;
+          if (!C.hadReply) C.lastReply = "";
+          C.lastReply += piece;
+          C.hadReply = true;
+          /* after an interruption the rest of the old answer is still shown on screen
+             (it is context) but must never start speaking again */
+          if (sheetOpen()){
+            var r = el("auraSheetReply");
+            if (r) r.textContent = C.lastReply;
+            var s2 = el("auraSheetStatus");
+            if (s2) s2.textContent = "SPEAKING";
+            var o2 = el("auraSheetOv");
+            if (o2) o2.setAttribute("data-state", "speaking");
+          }
+          if (!C.interrupted) say(piece);
+          return;
+        }
+        if (m.type === "error"){
+          C.waiting = false;
+          C.errors++;
+          paint(String(m.message || "speech failed").slice(0, 90), "bad");
+          if (C.errors >= 3) stop();
+          return;
+        }
+        if (m.type === "done"){
+          C.waiting = false; C.errors = 0; C.interrupted = false;
+          if (C.hadReply && C.lastReply){
+            C.turns.push({ role: "assistant", text: C.lastReply.slice(0, 1200) });
+            if (C.turns.length > 24) C.turns = C.turns.slice(-24);
+          }
+          if (!C.speaking) paint("Listening — go ahead");
+          if (sheetOpen()){
+            var o3 = el("auraSheetOv");
+            if (o3) o3.setAttribute("data-state", C.speaking ? "speaking" : "listening");
+            var s3 = el("auraSheetStatus");
+            if (s3) s3.textContent = C.speaking ? "SPEAKING" : "LISTENING";
+          }
+          return;
+        }
+      };
+      ws.onerror = function(){ C.ready = false; };
+      ws.onclose = function(){
+        C.ready = false; C.ws = null; C.sending = false;
+        if (!C.on) return;
+        if (!openedAt) return fallbackSpeech();
+        C.retry++;
+        paint("Server ear dropped — reconnecting", "bad");
+        setTimeout(function(){ if (C.on) connect(); }, CORE.backoff(C.retry));
+      };
+      setTimeout(function(){ if (C.on && !openedAt && !C.srMode){ fallbackSpeech(); } }, 4000);
+    }catch(e){ fallbackSpeech(); }
+  }
+
+  /* ---------------- last resort: the browser's own recogniser ---------------- */
+  function fallbackSpeech(){
+    if (C.srMode || !C.on || (C.ws && C.ready)) return;
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR){ paint("Server speech and browser speech are both unavailable — type instead", "bad"); return; }
+    C.srMode = true;
+    paint("Browser speech mode (server ear unreachable)");
+    var r = new SR();
+    C.sr = r;
+    r.lang = C.lang === "hi" ? "hi-IN" : "en-IN";
+    r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    var timer = null, heard = "";
+    r.onresult = function(ev){
+      var text = "";
+      for (var i = ev.resultIndex; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+      if (text.trim()) paint("You: " + text.trim().slice(0, 64));
+      clearTimeout(timer);
+      timer = setTimeout(function(){ if (text.trim()) askText(text.trim()); }, 1100);
+    };
+    r.onerror = function(e){
+      if (/not-allowed|service-not-allowed/.test((e && e.error) || "")){
+        paint("Microphone is blocked — allow it for AURA, then tap the mic", "bad");
+        stop();
+      }
+    };
+    r.onend = function(){ if (C.on && C.srMode){ try{ r.start(); }catch(e){} } };
+    try{ r.start(); }catch(e){ paint("Browser speech could not start", "bad"); }
+  }
+  function askText(text){
+    C.turns.push({ role: "user", text: text });
+    var inp = el("inp"), send = el("send");
+    if (!inp || !send){ paint("The chat box is not ready — reload AURA", "bad"); return; }
+    inp.value = text;
+    try{ inp.dispatchEvent(new Event("input", { bubbles: true })); }catch(e){}
+    send.click();
+  }
+
+  /* ---------------- audio in: continuous, turn-closing, interruptible ---------------- */
+  function pcm16(floats){
+    var out = new Int16Array(floats.length);
+    for (var i = 0; i < floats.length; i++){
+      var s = Math.max(-1, Math.min(1, floats[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return new Uint8Array(out.buffer);
+  }
+  function downsample(buf, from, to){
+    if (from === to) return buf;
+    var ratio = from / to, len = Math.round(buf.length / ratio), out = new Float32Array(len);
+    for (var i = 0; i < len; i++){
+      var at = Math.floor(i * ratio), end = Math.min(buf.length, Math.floor((i + 1) * ratio));
+      var sum = 0, n = 0;
+      for (var j = at; j < end; j++){ sum += buf[j]; n++; }
+      out[i] = n ? sum / n : 0;
+    }
+    return out;
+  }
+  function rms(buf){
+    var sum = 0;
+    for (var i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    return Math.sqrt(sum / Math.max(1, buf.length));
+  }
+  function beginTurn(now){
+    if (!C.ws || C.ws.readyState !== 1) return false;
+    try{ C.ws.send(JSON.stringify({ type: "start", lang: C.lang, rate: 16000 })); }catch(e){ return false; }
+    C.sending = true; C.bytes = 0; C.turnStart = now; C.speechSeen = false;
+    return true;
+  }
+
+  function onAudio(e){
+    if (!C.on) return;
+    var ch = e.inputBuffer.getChannelData(0);
+    var lv = rms(ch);
+    C.level = Math.min(1, lv * 9);
+    var now = Date.now();
+
+    /* barge-in: a real voice over the answer stops it and becomes the next turn */
+    if (C.speaking){
+      if (lv > CORE.bargeLevel){
+        hush();
+        C.interrupted = true;
+        paint("Go ahead — I stopped");
+      } else {
+        return; /* never send her own voice back as a question */
+      }
+    }
+
+    if (C.srMode || C.waiting) return;
+
+    /* a turn only opens on actual speech: sending silence made the server
+       transcribe an empty room and answer it */
+    if (!C.sending){
+      if (lv <= CORE.speechLevel) return;
+      if (!beginTurn(now)) return;
+    }
+
+    var pcm = pcm16(downsample(ch, C.ctx.sampleRate, 16000));
+    if (C.ws && C.ws.readyState === 1 && C.bytes < CORE.MAX_SEC * 16000 * 2){
+      try{ C.ws.send(pcm); C.bytes += pcm.length; }catch(err){}
+    }
+
+    if (lv > CORE.speechLevel){
+      if (!C.speechSeen) paint("Hearing you…");
+      C.speechSeen = true; C.spokeAt = now;
+    } else if (C.speechSeen && C.spokeAt && now - C.spokeAt > CORE.ENDPOINT_MS && now - C.turnStart > CORE.MIN_MS){
+      try{ if (C.ws && C.ws.readyState === 1) C.ws.send(JSON.stringify({ type: "stop" })); }catch(err){}
+      C.sending = false; C.speechSeen = false; C.waiting = true;
+      paint("Thinking…");
+    }
+    if (C.sending && C.bytes >= CORE.MAX_SEC * 16000 * 2){
+      try{ C.ws.send(JSON.stringify({ type: "stop" })); }catch(err){}
+      C.sending = false; C.waiting = true;
+    }
+  }
+
+  /* ---------------- on / off ---------------- */
+  function micFlag(on){
+    var m = el("mic");
+    if (!m) return;
+    m.classList.toggle("rec", !!on);
+    m.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  function start(){
+    if (C.on) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      paint("This browser cannot open a microphone", "bad");
+      return;
+    }
+    C.on = true; C.errors = 0; C.retry = 0; C.hadReply = false;
+    micFlag(true);
+    paint("Opening the microphone…");
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+    }).then(function(st){
+      if (!C.on){ st.getTracks().forEach(function(t){ t.stop(); }); return; }
+      C.stream = st;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      C.ctx = new AC();
+      C.src = C.ctx.createMediaStreamSource(st);
+      C.proc = C.ctx.createScriptProcessor(2048, 1, 1);
+      C.proc.onaudioprocess = onAudio;
+      C.src.connect(C.proc);
+      C.proc.connect(C.ctx.destination);
+      if (C.ctx.state === "suspended") C.ctx.resume().catch(function(){});
+      connect();
+      paint("Listening — speak, and keep talking");
+    }).catch(function(err){
+      var name = (err && err.name) || "blocked";
+      paint(name === "NotAllowedError"
+        ? "Microphone is blocked — allow it in the address bar, then tap the mic again"
+        : "Microphone could not open (" + name + ")", "bad");
+      C.on = false; micFlag(false);
+      hideHud(2600);
+    });
+  }
+
+  function stop(silent){
+    C.on = false;
+    micFlag(false);
+    C.waiting = false; C.sending = false;
+    hush();
+    try{ if (C.sr){ C.sr.onend = null; C.sr.abort(); } }catch(e){}
+    C.sr = null; C.srMode = false;
+    try{ if (C.proc) C.proc.disconnect(); }catch(e){}
+    try{ if (C.src) C.src.disconnect(); }catch(e){}
+    try{ if (C.ctx) C.ctx.close(); }catch(e){}
+    try{ if (C.stream) C.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+    try{ if (C.ws && C.ws.readyState === 1) C.ws.send(JSON.stringify({ type: "cancel" })); }catch(e){}
+    try{ if (C.ws) C.ws.close(); }catch(e){}
+    C.ws = null; C.ready = false; C.ctx = null; C.src = null; C.proc = null; C.stream = null;
+    C.level = 0; C.speaking = false; C.bytes = 0;
+    if (!silent) paint(C.turns.length ? "Conversation paused" : "Stopped");
+    hideHud(silent ? 400 : 1800);
+    if (sheetOpen()){
+      var o = el("auraSheetOv");
+      if (o) o.setAttribute("data-state", "idle");
+      var s = el("auraSheetStatus");
+      if (s) s.textContent = "AURA";
+    }
+  }
+
+  /* ---------------- minutes: the same conversation, written down ---------------- */
+  function minutes(){
+    var speech = C.turns.filter(function(t){ return t.role === "user"; }).map(function(t){ return t.text; }).join("\n");
+    if (!speech){ paint("Nothing to summarise yet", "bad"); return; }
+    try{
+      var list = JSON.parse(localStorage.getItem("aura_meetings_v1") || "[]");
+      if (!Array.isArray(list)) list = [];
+      list.push({ at: Date.now(), transcript: speech.slice(-12000) });
+      localStorage.setItem("aura_meetings_v1", JSON.stringify(list.slice(-10)));
+    }catch(e){}
+    var prompt = "Here is the transcript of a working conversation.\n\n" + speech.slice(-6000) +
+      "\n\nWrite short minutes: (1) decisions, (2) action items with an owner when one is named, (3) open questions. Plain sentences, no preamble.";
+    var inp = el("inp"), send = el("send");
+    if (!inp || !send){ paint("The chat box is not ready — reload AURA", "bad"); return; }
+    inp.value = prompt;
+    try{ inp.dispatchEvent(new Event("input", { bubbles: true })); }catch(e){}
+    send.click();
+    paint("Minutes requested — saved with this conversation", "ok");
+  }
+
+  /* ---------------- mount: mic button and the voice sheet ---------------- */
+  function mount(){
+    var m = el("mic");
+    if (m && !m.__auraConvo){
+      m.__auraConvo = true;
+      m.onclick = function(e){ if (e) e.preventDefault(); if (C.on) stop(); else start(); };
+    }
+    if (m){
+      var host = m.closest(".card") || m.parentElement;
+      if (host && !host.__auraConvoCap){
+        host.__auraConvoCap = true;
+        host.addEventListener("click", function(e){
+          if (!e.target || !e.target.closest || !e.target.closest("#mic")) return;
+          e.preventDefault(); e.stopPropagation();
+          if (C.on) stop(); else start();
+        }, true);
+      }
+    }
+    var talk = el("auraSheetTalk");
+    if (talk && !talk.__auraConvo){
+      talk.__auraConvo = true;
+      talk.onclick = function(){ if (C.on) stop(); else start(); };
+    }
+    var close = el("auraSheetClose");
+    if (close && !close.__auraConvo){
+      close.__auraConvo = true;
+      var prev = close.onclick;
+      close.onclick = function(e){ stop(true); if (prev) prev.call(this, e); };
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
+  else mount();
+  try{ new MutationObserver(mount).observe(document.body, { childList: true, subtree: true }); }catch(e){}
+
+  window.AuraConvo = {
+    start: start,
+    stop: function(){ stop(true); },
+    toggle: function(){ if (C.on) stop(); else start(); },
+    minutes: minutes,
+    core: CORE,
+    state: function(){
+      return { on: C.on, ready: C.ready, speaking: C.speaking, waiting: C.waiting,
+        lang: C.lang, turns: C.turns.length, lastHeard: C.lastHeard,
+        lastReply: C.lastReply.slice(-300), socket: !!C.ws, fallback: C.srMode };
+    }
   };
 })();
 </script>
