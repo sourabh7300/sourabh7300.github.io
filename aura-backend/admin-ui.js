@@ -28,60 +28,81 @@ function page(opts) {
 <title>AURA Control Room</title>
 <style nonce="${nonce}">
   :root{
-    --bg:#0b0f19; --panel:#121828; --panel2:#0e1422; --line:#1f2a41;
-    --ink:#e8eefc; --muted:#8fa0bf; --accent:#7c9cff; --good:#3ddc97;
-    --warn:#ffc857; --bad:#ff6b81; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --bg:#070b14; --panel:#101728; --panel2:#0c1220; --line:#1e2a44;
+    --ink:#e9effc; --muted:#8b9cbd; --accent:#7c9cff; --accent2:#5eead4;
+    --good:#3ddc97; --warn:#ffc857; --bad:#ff6b81;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%}
-  body{background:radial-gradient(1200px 600px at 15% -10%,#15203a 0%,var(--bg) 55%) no-repeat,var(--bg);
-    color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  html,body{margin:0;min-height:100%}
+  body{background:
+      radial-gradient(900px 520px at 8% -12%,#172444 0%,transparent 62%),
+      radial-gradient(760px 420px at 96% -6%,#0f3040 0%,transparent 58%),
+      var(--bg);
+    color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
   a{color:var(--accent)}
-  .wrap{max-width:1120px;margin:0 auto;padding:22px 18px 60px}
-  header.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 0 20px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.2px}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--good);box-shadow:0 0 14px var(--good)}
-  .dot.bad{background:var(--bad);box-shadow:0 0 14px var(--bad)}
+  .wrap{max-width:1160px;margin:0 auto;padding:24px 20px 64px}
+  header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0 22px}
+  .brand{display:flex;align-items:center;gap:11px;font-weight:650;letter-spacing:.2px}
+  .mark{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:14px;
+    color:#08111f;background:linear-gradient(145deg,var(--accent2),var(--accent));box-shadow:0 6px 18px rgba(124,156,255,.28)}
+  .brand small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 0 4px rgba(61,220,151,.14)}
+  .dot.bad{background:var(--bad);box-shadow:0 0 0 4px rgba(255,107,129,.14)}
   .chip{font:12px/1 var(--mono);color:var(--muted);border:1px solid var(--line);
-    background:var(--panel2);padding:6px 9px;border-radius:999px}
+    background:rgba(12,18,32,.7);padding:7px 10px;border-radius:999px}
   .spacer{flex:1}
-  button{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);
-    border-radius:10px;padding:9px 14px;cursor:pointer}
-  button:hover{border-color:#2c3b5c}
+  button{font:inherit;color:var(--ink);background:rgba(15,22,38,.9);border:1px solid var(--line);
+    border-radius:10px;padding:9px 14px;cursor:pointer;transition:border-color .15s,background .15s,transform .05s}
+  button:hover{border-color:#33456b;background:#131c30}
+  button:active{transform:translateY(1px)}
   button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  button.primary{background:linear-gradient(180deg,#4364d6,#3550b8);border-color:#4160cc;font-weight:600}
+  button.primary{background:linear-gradient(180deg,#4a6ae0,#3450b6);border-color:#4765cf;font-weight:600;
+    box-shadow:0 6px 18px rgba(74,106,224,.24)}
+  button.primary:hover{filter:brightness(1.06)}
   button.ghost{background:transparent}
-  button:disabled{opacity:.55;cursor:not-allowed}
-  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
-    border-radius:16px;padding:18px}
+  button.tiny{padding:6px 11px;font-size:13px;border-radius:8px}
+  button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+  .card{background:linear-gradient(180deg,rgba(18,26,44,.92),rgba(11,17,29,.94));
+    border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 14px 34px rgba(3,7,16,.35)}
   .grid{display:grid;gap:14px}
-  .stats{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
-  .stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
-  .stat .v{font-size:24px;font-weight:650;margin-top:6px;font-variant-numeric:tabular-nums}
-  .stat .n{color:var(--muted);font-size:12px;margin-top:4px}
-  h2{font-size:15px;margin:0 0 12px;letter-spacing:.02em;color:var(--muted);text-transform:uppercase}
-  nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 16px}
-  nav.tabs button{border-radius:999px;padding:8px 14px;font-size:14px}
-  nav.tabs button[aria-selected="true"]{background:#1b2640;border-color:#33507f;color:#fff}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
+  .stat{position:relative;overflow:hidden;padding-top:20px}
+  .stat::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));opacity:.55}
+  .stat .k{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.09em}
+  .stat .v{font-size:25px;font-weight:650;margin-top:7px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .stat .n{color:var(--muted);font-size:12px;margin-top:5px;line-height:1.4}
+  h2{font-size:12px;margin:0;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;font-weight:650}
+  .cardhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .cardhead .acts{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+  nav.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 18px;padding:5px;
+    border:1px solid var(--line);border-radius:14px;background:rgba(9,14,25,.6);width:fit-content;max-width:100%}
+  nav.tabs button{border:0;background:transparent;border-radius:10px;padding:8px 14px;font-size:13.5px;color:var(--muted)}
+  nav.tabs button:hover{color:var(--ink);background:rgba(124,156,255,.08)}
+  nav.tabs button[aria-selected="true"]{background:linear-gradient(180deg,#1d2a4a,#17223c);color:#fff;
+    box-shadow:inset 0 0 0 1px #2f4370}
   table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em}
   tr:last-child td{border-bottom:none}
   .mono{font-family:var(--mono);font-size:12.5px}
-  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;
-    border:1px solid transparent;white-space:nowrap}
-  .pill.ok{color:#0c2118;background:var(--good)}
-  .pill.warn{color:#2a2005;background:var(--warn)}
-  .pill.off{color:#2a1015;background:var(--bad)}
-  .pill.info{color:#9fb4ff;background:#18233c;border-color:#2a3a60}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:650;
+    border:1px solid transparent;white-space:nowrap;letter-spacing:.02em}
+  .pill.ok{color:#062a1c;background:var(--good)}
+  .pill.warn{color:#2c2103;background:var(--warn)}
+  .pill.off{color:#2c0a12;background:var(--bad)}
+  .pill.info{color:#a6b8ff;background:#182341;border-color:#2b3b63}
   .muted{color:var(--muted)}
-  .list{display:flex;flex-direction:column;gap:8px}
-  .row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);
-    border-radius:12px;background:var(--panel2)}
+  .list{display:flex;flex-direction:column;gap:9px}
+  .row{display:flex;gap:11px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line);
+    border-radius:12px;background:rgba(10,16,28,.72)}
   .row .t{flex:1;min-width:0}
   .row strong{font-weight:600}
+  .row .muted{font-size:13px;line-height:1.5}
   label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
-  input{width:100%;font:inherit;color:var(--ink);background:#0b111d;border:1px solid var(--line);
+  input{width:100%;font:inherit;color:var(--ink);background:#080e1a;border:1px solid var(--line);
     border-radius:10px;padding:11px 12px}
   input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:#33507f}
   .field{margin-bottom:14px}
@@ -90,29 +111,67 @@ function page(opts) {
   .steps li{margin:3px 0}
   #setupView .acts{margin:16px 0 0}
   a.primary{display:inline-block;padding:9px 18px;border-radius:9px;color:#fff;text-decoration:none;font-weight:600;
-    background:linear-gradient(180deg,#4364d6,#3550b8);border:1px solid #4160cc}
+    background:linear-gradient(180deg,#4a6ae0,#3450b6);border:1px solid #4765cf}
   a.primary:hover{filter:brightness(1.07)}
   .banner{border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14px;border:1px solid}
   .banner.bad{background:#2a1015;border-color:#5b2230;color:#ffd7dc}
   .banner.good{background:#0f231b;border-color:#1f5540;color:#c9ffe6}
   .banner.warn{background:#2a230f;border-color:#5f4a17;color:#ffe9b8}
-  code{font-family:var(--mono);background:#0b111d;border:1px solid var(--line);
+  code{font-family:var(--mono);background:#080e1a;border:1px solid var(--line);
     padding:2px 6px;border-radius:6px;font-size:12.5px}
-  pre{font-family:var(--mono);font-size:12.5px;background:#0b111d;border:1px solid var(--line);
+  pre{font-family:var(--mono);font-size:12.5px;background:#080e1a;border:1px solid var(--line);
     border-radius:10px;padding:12px;overflow:auto;margin:10px 0 0}
-  .hidden{display:none!important}
-  .foot{color:var(--muted);font-size:12px;margin-top:26px;display:flex;gap:10px;flex-wrap:wrap}
+  .hidden{display:none}
+  .foot{color:var(--muted);font-size:12px;margin-top:28px;display:flex;gap:10px;flex-wrap:wrap}
   .full{width:100%}
-  .fine{font-size:12.5px;margin:12px 0 0}
+  .fine{font-size:12.5px;margin:12px 0 0;line-height:1.55}
   .mt14{margin-top:14px}
-  .two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
   .pre{margin:6px 0 0}
   .top0{margin-top:0}
+
+  /* ---- bot desk ---- */
+  .bot{display:flex;flex-direction:column;gap:10px}
+  .bothead{display:flex;align-items:center;gap:10px}
+  .avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:14px;
+    background:linear-gradient(145deg,#233258,#17213a);border:1px solid #2c3d63;color:#c4d3ff}
+  .bothead strong{display:block;font-size:14px;letter-spacing:.04em}
+  .bothead .muted{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em}
+  .botline{font-size:13.5px;color:#cfdbf5}
+  .sev-high{border-color:#5a2634;background:linear-gradient(180deg,rgba(44,15,23,.55),rgba(10,16,28,.72))}
+  .sev-med{border-color:#4d3d18}
+  .fixline{display:flex;gap:7px;margin-top:7px;font-size:12.5px;color:#b9c8e6}
+  .tag{font:10.5px/1.6 var(--mono);letter-spacing:.08em;color:var(--accent2);border:1px solid #244a48;
+    background:#0d2222;border-radius:5px;padding:0 5px;align-self:flex-start}
+  .timeline{display:flex;flex-direction:column;gap:0;padding-left:4px}
+  .tl{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid rgba(30,42,68,.6)}
+  .tl:last-child{border-bottom:0}
+  .tl .bullet{width:8px;height:8px;border-radius:50%;margin-top:7px;flex:none;
+    background:var(--good);box-shadow:0 0 0 3px rgba(61,220,151,.14)}
+  .tl .bullet.bot{background:var(--accent);box-shadow:0 0 0 3px rgba(124,156,255,.14)}
+  .bars{display:flex;gap:10px;align-items:flex-end;height:118px;margin-top:4px}
+  .barcol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px;height:100%}
+  .bar{width:100%;border-radius:7px;background:linear-gradient(180deg,var(--accent),#3a53ad);min-height:4px}
+  .bar[data-level="0"]{height:4px;opacity:.3}
+  .bar[data-level="1"]{height:22px}
+  .bar[data-level="2"]{height:40px}
+  .bar[data-level="3"]{height:58px}
+  .bar[data-level="4"]{height:76px}
+  .bar[data-level="5"]{height:96px}
+  .barcol span{font-size:11px;color:var(--muted);letter-spacing:.05em}
+  .logline{display:flex;gap:10px;align-items:baseline;font-size:13px;padding:6px 0;border-bottom:1px solid rgba(30,42,68,.5)}
+  .logline:last-child{border-bottom:0}
+  .logline .who{font:11px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--accent);
+    min-width:58px}
+  .logline .when{font-size:11.5px;color:var(--muted);min-width:62px;text-align:right}
+  .empty{padding:14px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13.5px}
   @media (max-width:640px){
     .wrap{padding:16px 12px 48px}
-    .stat .v{font-size:20px}
+    .stat .v{font-size:21px}
     th:nth-child(4),td:nth-child(4){display:none}
     header.top{gap:8px}
+    nav.tabs{width:100%}
+    nav.tabs button{flex:1;padding:8px 6px;font-size:12.5px}
   }
 </style>
 </head>
@@ -120,7 +179,8 @@ function page(opts) {
 <div class="wrap">
 
   <header class="top">
-    <div class="brand"><span id="dot" class="dot"></span> AURA Control Room</div>
+    <div class="brand"><span class="mark">A</span><span>AURA<br><small>Control Room</small></span></div>
+    <span id="dot" class="dot" aria-hidden="true"></span>
     <span class="chip" id="buildChip">build ${build || "—"}</span>
     <span class="chip" id="who"><span class="muted">signed out</span></span>
     <span class="spacer"></span>
@@ -178,6 +238,7 @@ function page(opts) {
   <section id="appView" class="hidden">
     <nav class="tabs" role="tablist" id="tabs">
       <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="bots" aria-selected="false">Bots</button>
       <button role="tab" data-tab="people" aria-selected="false">People</button>
       <button role="tab" data-tab="integrations" aria-selected="false">Integrations</button>
       <button role="tab" data-tab="diag" aria-selected="false">Diagnostics</button>
@@ -187,9 +248,60 @@ function page(opts) {
 
     <div id="tab-overview">
       <div class="grid stats" id="statGrid"></div>
+      <div class="grid two mt14">
+        <div class="card">
+          <h2>Needs attention</h2>
+          <div id="attention" class="list mt14"></div>
+        </div>
+        <div class="card">
+          <div class="cardhead">
+            <h2>Bot desk</h2>
+            <div class="acts"><button class="ghost tiny" id="toBots">Open bots</button></div>
+          </div>
+          <div id="botMini" class="list"><div class="empty">Loading the crew…</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-bots" class="hidden">
+      <div class="grid stats" id="botGrid"></div>
       <div class="card mt14">
-        <h2>Needs attention</h2>
-        <div id="attention" class="list"></div>
+        <div class="cardhead">
+          <h2>Bugs found</h2>
+          <div class="acts">
+            <button class="primary tiny" id="scanBtn">Run bug scan</button>
+            <button class="ghost tiny" id="fixBtn">Fix next bug</button>
+            <button class="ghost tiny hidden" id="pubBtn">Publish queue</button>
+          </div>
+        </div>
+        <div id="findOut" class="list"><div class="empty">Loading what the bots found…</div></div>
+      </div>
+      <div class="grid two mt14">
+        <div class="card">
+          <h2>Fixed today</h2>
+          <div id="fixOut" class="timeline mt14"></div>
+        </div>
+        <div class="card">
+          <h2>Publishes · last 7 days</h2>
+          <div id="bars" class="bars"></div>
+          <div class="muted fine" id="barsNote"></div>
+        </div>
+      </div>
+      <div class="card mt14">
+        <h2>Bot log</h2>
+        <div id="botLog" class="mt14"></div>
+      </div>
+      <div class="card mt14">
+        <div class="cardhead">
+          <h2>Autopilot</h2>
+          <div class="acts"><button class="ghost tiny" id="autoBtn">Pause</button></div>
+        </div>
+        <div class="botline" id="autoState">Loading…</div>
+        <p class="muted fine">
+          The crew runs on the server clock even when nobody has AURA open. Every cycle: ERLANG sweeps the real
+          lanes, ARTHUR builds one verified fix, PHOENIX stamps knowledge and KRATOS signs the report. Paid model
+          calls stay inside the daily budget; a spent budget still runs free maintenance.
+        </p>
       </div>
     </div>
 
@@ -226,11 +338,11 @@ function page(opts) {
       <div class="grid two">
         <div class="card">
           <h2>This session</h2>
-          <div class="list" id="secOut"></div>
+          <div class="list mt14" id="secOut"></div>
         </div>
         <div class="card">
           <h2>How it is guarded</h2>
-          <div class="list">
+          <div class="list mt14">
             <div class="row"><div class="t"><strong>Password</strong><div class="muted">scrypt hash with a per-password salt, compared in constant time. Never in the repo, never in a response.</div></div></div>
             <div class="row"><div class="t"><strong>Session</strong><div class="muted">32 random bytes kept server-side, sent as <code>HttpOnly; SameSite=Strict</code>, so page scripts cannot read it.</div></div></div>
             <div class="row"><div class="t"><strong>Writes</strong><div class="muted">Every action needs this session's CSRF header and a same-origin <code>Origin</code>; anything else is refused.</div></div></div>
@@ -241,7 +353,7 @@ function page(opts) {
       </div>
       <div class="card mt14">
         <h2>Sites calling this backend</h2>
-        <div class="list" id="siteOut"><div class="muted">Loading…</div></div>
+        <div class="list mt14" id="siteOut"><div class="muted">Loading…</div></div>
       </div>
     </div>
 
@@ -253,7 +365,7 @@ function page(opts) {
       </div>
       <div class="card mt14">
         <h2>Server crashes</h2>
-        <div id="crashOut" class="list"></div>
+        <div id="crashOut" class="list mt14"></div>
       </div>
     </div>
 
@@ -270,7 +382,7 @@ function page(opts) {
 <script nonce="${nonce}">
 (function(){
   "use strict";
-  var S = { csrf: "", user: "", configured: false, tab: "overview" };
+  var S = { csrf: "", user: "", configured: false, tab: "overview", squad: null, busy: false };
   var $ = function(id){ return document.getElementById(id); };
 
   function show(el, on){ if(el) el.classList[on ? "remove" : "add"]("hidden"); }
@@ -317,7 +429,7 @@ function page(opts) {
     return m + "m";
   }
   function ago(iso){
-    var t = Date.parse(iso);
+    var t = typeof iso === "number" ? iso : Date.parse(iso);
     if(!t) return "—";
     var s = Math.max(0, Math.round((Date.now() - t) / 1000));
     if(s < 60) return s + "s ago";
@@ -327,6 +439,11 @@ function page(opts) {
   }
   function pill(kind, text){
     return '<span class="pill ' + kind + '">' + esc(text) + '</span>';
+  }
+  function statePill(state){
+    var map = { healthy: ["ok", "healthy"], working: ["info", "working"], blocked: ["off", "blocked"], waiting: ["info", "waiting"], off: ["warn", "off"] };
+    var m = map[state] || ["info", state || "unknown"];
+    return pill(m[0], m[1]);
   }
 
   /* ---------- views ---------- */
@@ -384,9 +501,12 @@ function page(opts) {
   function renderOverview(d){
     var ov = d.overview || {};
     var keys = ov.keys || {}, q = ov.quantum || {};
+    var board = d.squad || null;
+    var bugs = (board && board.counts) || { open: 0, high: 0, med: 0 };
     $("statGrid").innerHTML = [
       stat("Uptime", uptime(ov.uptime), ov.started ? "since " + ago(ov.started).replace(" ago", "") : ""),
       stat("Build", num(ov.build || d.build), ov.srcBuild ? "source " + ov.srcBuild : ""),
+      stat("Open bugs", String(bugs.open), bugs.high + " high · " + bugs.med + " med"),
       stat("AI key bank", (num(keys.live) || 0) + " / " + (num(keys.total) || 0), "live / total"),
       stat("Crashes", num(ov.crashes), ov.lastCrash ? "last " + ago(ov.lastCrash.at) : "none this boot"),
       stat("Memory", (ov.rssMB ? ov.rssMB + " MB" : "—"), ov.node || ""),
@@ -408,6 +528,8 @@ function page(opts) {
         }).join("")
       : '<div class="row"><span class="pill ok">clear</span><div class="t"><strong>Nothing is failing right now.</strong>' +
         '<div class="muted">Every configured lane reported a healthy state on the last refresh.</div></div></div>';
+    if(board){ S.squad = board; renderBotMini(board); }
+    else $("botMini").innerHTML = '<div class="empty">The bot desk is not wired on this service.</div>';
     var qnote = "";
     if(q && q.maxQubits) qnote = "quantum engine: " + q.maxQubits + " qubits · " + q.maxShots + " shots max";
     $("lastRefresh").textContent = "refreshed " + new Date().toLocaleTimeString() + (qnote ? " · " + qnote : "");
@@ -453,6 +575,141 @@ function page(opts) {
         '<td class="muted">' + (u.updated ? esc(ago(u.updated)) : "never") + (stale ? " · online" : "") + "</td>" +
         '<td class="mono">' + esc(String(u.msgs || 0)) + "</td></tr>";
     }).join("") : '<tr><td colspan="4" class="muted">No accounts yet.</td></tr>';
+  }
+
+  /* ---------- bot desk ---------- */
+  function renderBotMini(board){
+    var host = $("botMini");
+    if(!host) return;
+    var bots = board.bots || [];
+    host.innerHTML = bots.map(function(b){
+      return '<div class="row"><span class="pill ' + (b.state === "healthy" ? "ok" : (b.state === "blocked" ? "off" : "info")) + '">' +
+        esc(b.state) + '</span><div class="t"><strong>' + esc(b.name) + '</strong> <span class="muted">' + esc(b.role) + '</span>' +
+        '<div class="muted">' + esc(b.line) + '</div></div></div>';
+    }).join("") || '<div class="empty">No crew reported.</div>';
+  }
+
+  function botCard(b){
+    return '<div class="card bot">' +
+      '<div class="bothead"><span class="avatar">' + esc(b.glyph || b.name.slice(0, 1)) + '</span>' +
+      '<div><strong>' + esc(b.name) + '</strong><div class="muted">' + esc(b.role) + '</div></div>' +
+      '<span class="spacer"></span>' + statePill(b.state) + '</div>' +
+      '<div class="botline">' + esc(b.line) + '</div>' +
+      '<div class="muted fine">' + esc(b.lane || "") + '</div></div>';
+  }
+
+  function actionLabel(a){
+    return { scan: "Scan again", fix: "Fix now", publish: "Publish", enable: "Turn on", disable: "Turn off" }[a] || "Run";
+  }
+
+  function renderFindings(board){
+    var host = $("findOut");
+    var rows = board.findings || [];
+    if(!rows.length){
+      host.innerHTML = '<div class="row"><span class="pill ok">clear</span><div class="t"><strong>No open bugs.</strong>' +
+        '<div class="muted">Every lane the desk can see reported healthy on the last read.</div></div></div>';
+      return;
+    }
+    host.innerHTML = rows.map(function(f){
+      var kind = f.sev === "high" ? "off" : (f.sev === "med" ? "warn" : "info");
+      return '<div class="row sev-' + esc(f.sev) + '">' +
+        '<span class="pill ' + kind + '">' + esc(f.sev) + '</span>' +
+        '<div class="t"><strong>' + esc(f.title) + '</strong>' +
+        (f.detail ? '<div class="muted">' + esc(f.detail) + '</div>' : "") +
+        '<div class="fixline"><span class="tag">FIX</span><span>' + esc(f.fix) + '</span></div></div>' +
+        (f.action ? '<button class="ghost tiny" data-run="' + esc(f.action) + '">' + esc(actionLabel(f.action)) + '</button>' : "") +
+        '</div>';
+    }).join("");
+  }
+
+  function renderFixes(board){
+    var host = $("fixOut");
+    var rows = board.fixes || [];
+    host.innerHTML = rows.length ? rows.map(function(f){
+      return '<div class="tl"><span class="bullet' + (f.source === "bot" ? " bot" : "") + '"></span>' +
+        '<div class="t"><strong>' + esc(f.what) + '</strong>' +
+        '<div class="muted">' + esc(f.result) + ' · ' + esc(f.bot) + ' · ' + esc(ago(f.at)) + '</div></div></div>';
+    }).join("") : '<div class="empty">Nothing fixed yet today. A scan or a fix cycle will show up here.</div>';
+  }
+
+  function renderBars(board){
+    var bars = board.bars || [];
+    var max = 1;
+    bars.forEach(function(b){ if(b.count > max) max = b.count; });
+    $("bars").innerHTML = bars.map(function(b){
+      var level = b.count === 0 ? 0 : Math.min(5, 1 + Math.round((b.count / max) * 4));
+      return '<div class="barcol"><div class="bar" data-level="' + level + '" title="' + esc(b.day + " · " + b.count + " publish(es)") + '"></div>' +
+        '<span>' + esc(b.label) + '</span></div>';
+    }).join("");
+    var total = bars.reduce(function(n, b){ return n + b.count; }, 0);
+    $("barsNote").textContent = total ? (total + " publish(es) in the last 7 days") : "No publishes in the last 7 days.";
+  }
+
+  function renderBotLog(board){
+    var log = (board.log || []).slice(-12).reverse();
+    $("botLog").innerHTML = log.length ? log.map(function(l){
+      return '<div class="logline"><span class="who">' + esc(l.who || "bot") + '</span>' +
+        '<span class="t">' + esc(l.msg) + '</span>' +
+        '<span class="when">' + esc(ago(l.t)) + '</span></div>';
+    }).join("") : '<div class="empty">No bot activity recorded yet.</div>';
+  }
+
+  function renderAuto(board){
+    var on = !!board.enabled;
+    var label = on ? "Pause autopilot" : "Resume autopilot";
+    var btn = $("autoBtn");
+    btn.textContent = label;
+    btn.setAttribute("data-run", on ? "disable" : "enable");
+    $("autoState").innerHTML = on
+      ? '<span class="pill ok">on</span> cycle ' + esc(String(board.cyclesToday || 0)) + '/' + esc(String(board.budget || 0)) + ' today' +
+        (board.paused ? ' · paused: ' + esc(board.paused) : "") + (board.batch ? ' · building ' + esc(board.batch.mission || "a fix") : "")
+      : '<span class="pill warn">off</span> the crew only answers buttons until autopilot is on';
+  }
+
+  function renderSquad(board){
+    if(!board || board.available === false){
+      $("botGrid").innerHTML = '<div class="card"><div class="muted">The bot desk is not wired on this service yet.</div></div>';
+      $("findOut").innerHTML = '<div class="empty">' + esc((board && board.note) || "No bot data.") + '</div>';
+      return;
+    }
+    $("botGrid").innerHTML = (board.bots || []).map(botCard).join("");
+    renderFindings(board);
+    renderFixes(board);
+    renderBars(board);
+    renderBotLog(board);
+    renderAuto(board);
+    show($("pubBtn"), !!(board.queue > 0));
+  }
+
+  function loadSquad(){
+    return api("/api/admin/squad").then(function(d){
+      S.squad = d;
+      renderSquad(d);
+      if(d && d.bots) renderBotMini(d);
+      return d;
+    });
+  }
+
+  function runAction(action){
+    if(!action || S.busy) return;
+    S.busy = true;
+    var btns = ["scanBtn","fixBtn","pubBtn","autoBtn"];
+    btns.forEach(function(id){ var b = $(id); if(b) b.disabled = true; });
+    var labels = { scan: "Bug scan", fix: "Fix cycle", publish: "Publish queue", enable: "Autopilot on", disable: "Autopilot off" };
+    banner((labels[action] || "Run") + " started — this runs on the real lanes, give it a moment…", "warn");
+    api("/api/admin/squad/run", { method: "POST", csrf: true, body: { action: action } })
+      .then(function(d){
+        if(d.board) renderSquad(d.board);
+        else return loadSquad();
+        var done = (labels[action] || "Run") + " finished";
+        if(d.skipped) done += " — " + d.skipped;
+        banner(done, "good");
+      })
+      .catch(function(e){ banner(e.message || "That action failed.", "bad"); })
+      .then(function(){
+        S.busy = false;
+        btns.forEach(function(id){ var b = $(id); if(b) b.disabled = false; });
+      });
   }
 
   function renderIntegrations(rows){
@@ -538,6 +795,7 @@ function page(opts) {
     return loadOverview().then(function(d){
       renderPeople(d);
       renderSites(d);
+      if(S.tab === "bots") return loadSquad();
       if(S.tab === "integrations") return api("/api/admin/integrations").then(function(d){ renderIntegrations(d.rows); });
       if(S.tab === "logs") return api("/api/admin/logs").then(renderLogs);
       if(S.tab === "security") return api("/api/admin/session").then(renderSession);
@@ -547,7 +805,7 @@ function page(opts) {
 
   function setTab(name){
     S.tab = name;
-    ["overview","people","integrations","diag","security","logs"].forEach(function(t){
+    ["overview","bots","people","integrations","diag","security","logs"].forEach(function(t){
       show($("tab-" + t), t === name);
       var b = document.querySelector('[data-tab="' + t + '"]');
       if(b) b.setAttribute("aria-selected", t === name ? "true" : "false");
@@ -559,6 +817,13 @@ function page(opts) {
     var b = e.target.closest("button[data-tab]");
     if(b) setTab(b.getAttribute("data-tab"));
   });
+
+  /* one listener for every bot action button (rows, toolbar, autopilot toggle) */
+  document.getElementById("appView").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-run]");
+    if(b && !b.disabled) runAction(b.getAttribute("data-run"));
+  });
+  $("toBots").addEventListener("click", function(){ setTab("bots"); });
 
   $("loginForm").addEventListener("submit", function(e){
     e.preventDefault();
@@ -583,7 +848,7 @@ function page(opts) {
     api("/api/admin/logout", { method: "POST", csrf: true })
       .catch(function(){})
       .then(function(){
-        S.csrf = ""; S.user = "";
+        S.csrf = ""; S.user = ""; S.squad = null;
         signedIn(false);
         banner("Signed out.", "good");
       });
@@ -633,7 +898,7 @@ function page(opts) {
   });
 
   setInterval(function(){
-    if(S.csrf && document.visibilityState === "visible" && S.tab === "overview") refresh();
+    if(S.csrf && document.visibilityState === "visible" && (S.tab === "overview" || S.tab === "bots")) refresh();
   }, 15000);
 })();
 </script>

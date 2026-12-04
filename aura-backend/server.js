@@ -777,6 +777,7 @@ async function readPeople(force) {
 }
 
 const ADMIN = require("./admin");
+const BOTDESK = require("./botdesk");
 const ADMIN_ROOM = ADMIN.create({
   env: process.env,
   build: () => BUILD,
@@ -791,6 +792,56 @@ const ADMIN_ROOM = ADMIN.create({
     } catch (e) { return null; }
   },
   people: () => readPeople(false),
+  /* BOT DESK — the maintenance crew, read from the SAME autopilot state the timer
+     drives. No extra IO: the board is a pure function of that state + health. */
+  squad: async () => {
+    let snap = null;
+    try { snap = await autopilot.snapshot(); } catch (e) { snap = null; }
+    return BOTDESK.board({
+      now: Date.now(),
+      squad: snap,
+      health: {
+        keysTotal: KEY_POOL.length,
+        keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > Date.now())).length,
+        vision: !!GEMINI_API_KEY,
+        claude: CLAUDE.status(),
+        build: BUILD, srcBuild: SRC_BUILD,
+        bootStage: BOOT.stage, bootErr: BOOT.err,
+        crashes: bootCrashes,
+        accounts: !!fbAdmin
+      }
+    });
+  },
+  /* the four buttons on the Bots tab. Each one runs the real lane and journals
+     what actually happened — never a canned "all good". */
+  squadRun: async (action) => {
+    const a = String(action || "").toLowerCase();
+    if (a === "enable" || a === "disable") {
+      const out = await autopilot.setEnabled(a === "enable");
+      BOTDESK.record({ bot: "kratos", what: "autopilot " + a, result: out && out.enabled ? "enabled" : "disabled" });
+      return { ok: true, detail: "autopilot " + (a === "enable" ? "on" : "off") };
+    }
+    if (a === "publish") {
+      const out = await autopilot.publishQueued();
+      BOTDESK.record({ bot: "arthur", what: "publish queue", result: out.ok ? (out.published + " published") : String(out.error || "refused").slice(0, 120) });
+      return { ok: !!out.ok, detail: out.ok ? (out.published + " fix(es) published") : out.error };
+    }
+    if (a === "scan") {
+      const out = await autopilot.tick({ trigger: "admin-scan", noAI: true });
+      const sw = out && out.cycle && out.cycle.sweep;
+      const line = sw ? (sw.pass + "/" + (sw.pass + sw.fail) + " checks green") : String((out && out.skipped) || "no cycle");
+      BOTDESK.record({ bot: "erlang", what: "bug scan", result: line });
+      return { ok: !!(out && out.ok), skipped: out && out.skipped, sweep: sw || null, detail: line };
+    }
+    if (a === "fix") {
+      const out = await autopilot.tick({ trigger: "admin-fix", force: true });
+      const c = (out && out.cycle) || null;
+      const line = c && c.mission ? String(c.mission) : String((out && out.skipped) || "no change this cycle");
+      BOTDESK.record({ bot: "arthur", what: "fix cycle", result: line });
+      return { ok: !!(out && out.ok), skipped: out && out.skipped, cycle: c, detail: line };
+    }
+    return { ok: false, error: "unknown action" };
+  },
   overview: () => {
     const now = Date.now();
     let q = {};

@@ -25,7 +25,14 @@ function buildApp(env, overrides) {
     integrations: () => [{ id: "x", name: "X", status: "ok", needs: "N", note: "" }],
     attention: () => [],
     selfcheck: async () => [{ id: "a", name: "A", ok: true, detail: "fine" }],
-    crashes: () => [{ at: new Date().toISOString(), kind: "test", msg: "boom" }]
+    crashes: () => [{ at: new Date().toISOString(), kind: "test", msg: "boom" }],
+    squad: async () => ({
+      available: true, at: Date.now(), enabled: true, cyclesToday: 2, budget: 30,
+      bots: [{ id: "erlang", name: "ERLANG", role: "Bug sweep", glyph: "E", state: "healthy", line: "9/9 checks green", lane: "sweep" }],
+      findings: [{ id: "queue", sev: "med", area: "release", title: "1 verified fix waiting", detail: "chat-search", fix: "publish", bot: "arthur", action: "publish" }],
+      counts: { open: 1, high: 0, med: 1, low: 0 }, fixes: [], bars: [], log: [], queue: 1, recommended: "publish"
+    }),
+    squadRun: async (action) => ({ ok: true, action: action, detail: "ran " + action })
   }, overrides || {}));
   app.use(ctl.router);
   return { app, ctl };
@@ -121,6 +128,11 @@ function cookieFrom(res) {
     /Sites calling this backend/.test(page.text) && /id="siteOut"/.test(page.text));
   ok("the sites list renders own, Anna and foreign counts",
     /own · /.test(page.text) && /foreign/.test(page.text) && /function renderSites/.test(page.text));
+  /* the bot desk must be part of the shell: a tab, a roster host and the action bar */
+  ok("the bots tab exists in the shell", /data-tab="bots"/.test(page.text) && /id="tab-bots"/.test(page.text));
+  ok("the bots tab has a roster, findings and action buttons",
+    /id="botGrid"/.test(page.text) && /id="findOut"/.test(page.text) && /id="scanBtn"/.test(page.text) && /id="fixBtn"/.test(page.text));
+  ok("the page keeps bot actions on a same-origin button route", /\/api\/admin\/squad\/run/.test(page.text));
 
   const status = await request(port, "/api/admin/config-status");
   ok("config-status says it is configured, without a hash", status.json && status.json.configured === true && !/scrypt\$/.test(status.text), status.text.slice(0, 80));
@@ -181,6 +193,27 @@ function cookieFrom(res) {
 
   const checkNoAuth = await request(port, "/api/admin/selfcheck", { method: "POST", headers: { "X-Aura-CSRF": good.json.csrf } });
   ok("the CSRF token alone is not a session", checkNoAuth.status === 401);
+
+  console.log("\ncontrol room: the bot desk");
+
+  const board = await request(port, "/api/admin/squad", { cookie });
+  ok("the bot board loads with the session", board.status === 200 && board.json.available === true && board.json.bots.length === 1);
+  ok("the board carries real findings", board.json.findings.length === 1 && board.json.findings[0].action === "publish");
+  ok("the overview includes the crew board", ov.json.squad && ov.json.squad.counts.open === 1);
+
+  const squadNoCsrf = await request(port, "/api/admin/squad/run", { method: "POST", body: { action: "scan" }, cookie });
+  ok("a bot action without CSRF is refused", squadNoCsrf.status === 403);
+
+  const squadForeign = await request(port, "/api/admin/squad/run", { method: "POST", body: { action: "scan" }, cookie, headers: { "X-Aura-CSRF": good.json.csrf, Origin: "https://evil.example" } });
+  ok("a bot action from a foreign origin is refused", squadForeign.status === 403);
+
+  const squadBad = await request(port, "/api/admin/squad/run", { method: "POST", body: { action: "drop-tables" }, cookie, headers: { "X-Aura-CSRF": good.json.csrf } });
+  ok("an unknown bot action is refused", squadBad.status === 400);
+
+  const squadRun = await request(port, "/api/admin/squad/run", { method: "POST", body: { action: "scan" }, cookie, headers: { "X-Aura-CSRF": good.json.csrf } });
+  ok("a real bot action runs and answers with the fresh board", squadRun.status === 200 && squadRun.json.ok === true && squadRun.json.board && squadRun.json.board.available === true);
+  const botLogs = await request(port, "/api/admin/logs", { cookie });
+  ok("the bot action is in the audit trail", (botLogs.json.audit || []).some(a => a.action === "squad-scan" && a.outcome === "ok"));
 
   console.log("\ncontrol room: sign-out and lockout");
 

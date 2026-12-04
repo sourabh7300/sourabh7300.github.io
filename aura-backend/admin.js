@@ -180,6 +180,11 @@ function create(opts) {
   const selfcheck = typeof o.selfcheck === "function" ? o.selfcheck : async () => [];
   const crashes = typeof o.crashes === "function" ? o.crashes : () => [];
   const people = typeof o.people === "function" ? o.people : null;
+  /* BOT DESK — the maintenance crew board. `squad` returns the board, `squadRun`
+     performs one button action (scan / fix / publish / enable / disable). Both are
+     optional so the room still works on a service with no autopilot wired. */
+  const squad = typeof o.squad === "function" ? o.squad : null;
+  const squadRun = typeof o.squadRun === "function" ? o.squadRun : null;
   /* the owner's own Firebase id token — the same one AURA stores after Google sign-in.
      This is the reason the room no longer needs ADMIN_PASSWORD_HASH at all. */
   const verifyToken = typeof o.verifyToken === "function" ? o.verifyToken : null;
@@ -341,12 +346,17 @@ function create(opts) {
        failure must not take the whole overview down, so it degrades to "unavailable" */
     let ppl = { available: false, users: [], note: "no registry callback" };
     if (people) { try { ppl = await people(); } catch (e) { ppl = { available: false, users: [], note: String((e && e.message) || e).slice(0, 120) }; } }
+    /* the crew summary rides the same read as the dashboard, so the Overview tab
+       can show open bugs without a second round trip */
+    let board = null;
+    if (squad) { try { board = await squad(); } catch (e) { board = null; } }
     res.json({
       ok: true,
       at: new Date().toISOString(),
       build: safe(build, ""),
       overview: ov,
       people: ppl,
+      squad: board,
       attention: safe(attention, []),
       sessions: sessions.size()
     });
@@ -359,6 +369,38 @@ function create(opts) {
       res.json(Object.assign({ ok: true, at: new Date().toISOString() }, p));
     } catch (e) {
       res.json({ ok: true, available: false, users: [], note: String((e && e.message) || e).slice(0, 120) });
+    }
+  });
+
+  /* ---- bot desk: what the crew sees, and the buttons that make it work ---- */
+  const SQUAD_ACTIONS = ["scan", "fix", "publish", "enable", "disable"];
+
+  router.get("/api/admin/squad", guards(), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!squad) return res.json({ ok: true, available: false, note: "the autopilot is not wired on this service" });
+    try { res.json(Object.assign({ ok: true, available: true }, await squad())); }
+    catch (e) { res.status(502).json({ ok: false, error: String((e && e.message) || e).slice(0, 160) }); }
+  });
+
+  router.post("/api/admin/squad/run", guards({ mutating: true }), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const action = String((req.body || {}).action || "").toLowerCase();
+    if (SQUAD_ACTIONS.indexOf(action) === -1) {
+      audit(req, "squad", "bad-action", action.slice(0, 40));
+      return res.status(400).json({ ok: false, error: "Unknown action." });
+    }
+    if (!squadRun) return res.status(503).json({ ok: false, error: "The autopilot is not wired on this service." });
+    try {
+      const out = (await squadRun(action)) || {};
+      audit(req, "squad-" + action, out.ok === false ? "problems" : "ok", String(out.detail || out.skipped || out.error || "").slice(0, 100));
+      /* answer with the board the action just produced, so the page never re-renders
+         from a state older than the work it is reporting */
+      let board = null;
+      if (squad) { try { board = await squad(); } catch (e) { board = null; } }
+      res.json(Object.assign({ at: new Date().toISOString(), ok: true }, out, { board: board }));
+    } catch (e) {
+      audit(req, "squad-" + action, "failed", String((e && e.message) || e).slice(0, 100));
+      res.status(502).json({ ok: false, error: String((e && e.message) || e).slice(0, 160) });
     }
   });
 
