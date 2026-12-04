@@ -87,7 +87,9 @@ function officialVersion(url, body) {
     const m = b.match(/Download Python\s+(\d{1,2}\.\d{1,2}\.\d{1,2})/);
     if (m) return { raw: m[1], excerpt: "Python.org lists Python " + m[1] + " for download as the latest stable release." };
   }
-  if (/nodejs\.org/.test(u) && /\.json/.test(u)) {
+  if (/\.json(\?|$)/.test(u)) {
+    /* a JSON source is read as JSON or not at all: falling back to "highest number in
+       the raw body" read 15.6.75 out of npm metadata and called it the LTS release */
     try {
       const arr = JSON.parse(b);
       const lts = (Array.isArray(arr) ? arr : []).filter(x => x && x.lts).sort((x, y) => {
@@ -100,6 +102,7 @@ function officialVersion(url, body) {
         return { raw: ver, excerpt: "Node.js " + ver + " ('" + lts.lts + "') is the Active LTS release, published " + (lts.date || "recently") + "." };
       }
     } catch (e) {}
+    return null;
   }
   const text = b.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
   const v = bestVersion(text);
@@ -298,7 +301,72 @@ function staleClaim(ask, answer, evidence) {
   return false;
 }
 
+/* ---------- deterministic answers for a slot the official source just filled ----------
+   Even with 3.15.2 as the first source, the lighter models answered 3.13 or 26.13 from
+   somewhere else in the evidence. A version or a holder that the official page states
+   exactly does not need a model to re-word it: the answer is that line, in the user's
+   script, with the source named. */
+const PRODUCTS = [
+  [/\bpython\b/i, "Python"],
+  [/\bnode(\.?js)?\b/i, "Node.js"],
+  [/\breact\b/i, "React"],
+  [/\bnext(\.?js)?\b/i, "Next.js"],
+  [/\btypescript\b/i, "TypeScript"],
+  [/\bphp\b/i, "PHP"],
+  [/\bubuntu\b/i, "Ubuntu"],
+  [/\bchrome\b/i, "Chrome"],
+  [/\bandroid\b/i, "Android"],
+];
+function productName(ask) {
+  const s = String(ask || "");
+  for (const [re, name] of PRODUCTS) if (re.test(s)) return name;
+  return "";
+}
+function quickVersion(ask, hits) {
+  if (!isVersionAsk(ask) || !Array.isArray(hits)) return null;
+  const h = hits.find(x => x && /official/i.test(String(x.title || "")) && bestVersion(hitText(x)));
+  if (!h) return null;
+  const v = bestVersion(hitText(h));
+  if (!v) return null;
+  return {
+    value: v.raw,
+    product: productName(ask) || "it",
+    lts: /\blts\b/i.test(String(ask || "")) || /lts/i.test(hitText(h)),
+    source: String(h.title || "").replace(/^Official release page\s*—\s*/i, "").slice(0, 90),
+    url: String(h.url || ""),
+  };
+}
+function entityOf(ask) {
+  const m = String(ask || "").match(/(?:of|for|at|ka)\s+([A-Z][\w.&-]*(?:\s+[A-Z][\w.&-]*)*)/);
+  return m ? m[1].trim() : "";
+}
+function roleOf(ask) {
+  const m = String(ask || "").match(/\b(ceo|chief executive|c\.e\.o|president|prime minister|coach|captain|chairman)\b/i);
+  return m ? m[1] : "";
+}
+function quickPerson(ask, hits) {
+  if (!isIdentityAsk(ask) || !Array.isArray(hits)) return null;
+  const entity = entityOf(ask);
+  const role = roleOf(ask);
+  for (const h of hits) {
+    if (!h || placeholder(h)) continue;
+    const text = hitText(h);
+    if (entity && !new RegExp(entity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(text)) continue;
+    for (const line of text.split(/[.\n]/)) {
+      /* a former holder is not the current one */
+      if (/\b(former|ex-|resigned|stepped down|removed as|no longer)\b/i.test(line)) continue;
+      if (!role || !new RegExp("\\b" + role.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(line)) {
+        if (!personIn(line)) continue;
+      }
+      const p = line.match(/\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b/);
+      if (p) return { name: p[0], role: role || "CEO", entity: entity || "the company", source: String(h.title || "").slice(0, 90), url: String(h.url || "") };
+    }
+  }
+  return null;
+}
+
 module.exports = {
+  quickVersion, quickPerson, productName,
   isFresh, isVersionAsk, isIdentityAsk, claimsNewest,
   officialDomains, officialPages, officialVersion, releaseExcerpt, variants, rank, supports, staleClaim,
   bestVersion, versionList, ltsMajor, hitDate, placeholder, higher,

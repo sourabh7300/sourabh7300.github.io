@@ -3227,6 +3227,47 @@ function staleFact(askText, answer, evidenceText) {
   const nE = Math.max(CUR_YEAR, newestYear(ev));
   return nA <= nE - 2; /* an answer two years behind today is not "current" */
 }
+/* A SLOT THE OFFICIAL SOURCE JUST FILLED NEEDS NO REWRITE (4 Dec 2026): with 3.15.2
+   as the first source the lighter models still answered 3.13, 26.13 or a truncated
+   "let me know if…". When the evidence names the exact version (or the holder of the
+   role), that line becomes the answer, in the user's script, with its source. */
+function freshQuick(ask, ev) {
+  if (!FR) return "";
+  const text = String(ev || "");
+  if (FR.isVersionAsk(ask)) {
+    /* the official chunk first: any other chunk can name a component version
+       ("15.6.75") that has nothing to do with the release line */
+    const chunks = text.split(/\[SOURCE \d+:/).slice(1);
+    const ordered = chunks.filter(c => /official release page/i.test(c))
+      .concat(chunks.filter(c => !/official release page/i.test(c)));
+    let chunk = "";
+    for (const c of ordered) {
+      if (!/official|latest|stable|active lts|download/i.test(c)) continue;
+      if (FR.bestVersion(c)) { chunk = c.slice(0, 900); break; }
+    }
+    if (!chunk) return "";
+    const v = FR.bestVersion(chunk);
+    if (!v) return "";
+    const prod = FR.productName(ask) || "it";
+    const lts = /\blts\b/i.test(String(ask || "")) || /\bactive lts\b/i.test(chunk);
+    const src = (chunk.match(/https?:\/\/([^/\s\]]+)/) || [])[1] || "";
+    const tail = src ? (ROMAN_HINGLISH.test(ask) || DEVANAGARI.test(ask) ? " (" + src + ")" : " — " + src) : "";
+    if (DEVANAGARI.test(ask)) return prod + " का सबसे नया स्थिर वर्ज़न " + v.raw + " है" + (lts ? " (Active LTS)" : "") + tail + "।";
+    if (ROMAN_HINGLISH.test(ask)) return prod + " ka latest stable version " + v.raw + " hai" + (lts ? " (Active LTS)" : "") + tail + ".";
+    return "The latest stable " + prod + " is " + v.raw + (lts ? " (Active LTS)" : "") + tail + ".";
+  }
+  if (FR.isIdentityAsk(ask)) {
+    const p = FR.quickPerson(ask, [{ title: "evidence", snippet: text.slice(0, 4000) }]);
+    if (!p) return "";
+    let src = (text.match(/https?:\/\/([^/\s\]]+)/) || [])[1] || "";
+    if (/news\.google\.com|google\.com\/rss/i.test(src)) src = "";
+    const tail = src ? " (" + src + ")" : "";
+    if (DEVANAGARI.test(ask)) return p.entity + " के " + p.role + " " + p.name + " हैं" + tail + "।";
+    if (ROMAN_HINGLISH.test(ask)) return p.entity + " ke " + p.role + " " + p.name + " hain" + tail + ".";
+    return p.name + " is the " + p.role + " of " + p.entity + tail + ".";
+  }
+  return "";
+}
 /* the honest stand-in for a "latest" claim that no current source backs */
 function unverifiedLine(q) {
   const s = String(q || "");
@@ -3827,9 +3868,12 @@ async function groundChat(messages) {
       if (FR && FR.isVersionAsk(ask) && hits) {
         for (const u of FR.officialPages(ask).slice(0, 1)) {
           try {
+            /* direct, not through the text proxy: the Node index is JSON and the proxy
+               rewrote it into prose the parser could not read (4 Dec 2026) */
             const page = await Promise.race([
-              toolFetch(u, 3000).catch(() => ""),
-              new Promise(r => setTimeout(() => r(""), 3400))
+              fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; AURA/1.0)" }, signal: AbortSignal.timeout(4000) })
+                .then(r => (r.ok ? r.text() : "")).catch(() => ""),
+              new Promise(r => setTimeout(() => r(""), 4200))
             ]);
             /* the raw body matters for the JSON index, so it is read before cleanRead */
             const v = page ? FR.officialVersion(u, page) : null;
@@ -4449,6 +4493,19 @@ app.post("/v1/chat/completions", async (req, res) => {
     const _ev = (messages || []).filter(m => m && m.role === "system" && /LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|CURRENT FACT \(/.test(String(m.content || ""))).map(m => String(m.content)).join("\n");
     const _n = __live && __live.hits ? __live.hits.length : (_ev.match(/\[SOURCE \d+:/g) || []).length;
     res.setHeader("X-Aura-Live", String(_n));
+  } catch (e) {}
+  /* same deterministic slot answer as the stream lane (version / role holder) */
+  try {
+    const __evq = lastUserMsg(messages);
+    const __ev = (messages || []).filter(m => m && m.role === "system" && /LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|CURRENT FACT \(/.test(String(m.content || ""))).map(m => String(m.content)).join("\n");
+    if (FR && FR.isFresh(__evq) && FR.supports(__evq, __ev)) {
+      const __line = freshQuick(__evq, __ev);
+      if (__line) {
+        res.setHeader("X-Aura-Live", String((__ev.match(/\[SOURCE \d+:/g) || []).length));
+        if (!makerHere) countAnswer(req);
+        return res.json({ choices: [{ message: { content: __line } }], model: "live evidence" });
+      }
+    }
   } catch (e) {}
   /* the fact rules apply even to already-grounded / cached / small-talk requests */
   try {
@@ -5383,6 +5440,13 @@ app.post("/v1/chat/stream", async (req, res) => {
       __ev = (messages || []).filter(m => m && m.role === "system" && /LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|CURRENT FACT \(/.test(String(m.content || ""))).map(m => String(m.content)).join("\n");
     } catch (e) {}
     try { res.setHeader("X-Aura-Live", String((__ev.match(/\[SOURCE \d+:/g) || []).length)); } catch (e) {}
+    /* the exact slot the official source filled is answered from that line, not re-worded */
+    try {
+      if (FR && FR.isFresh(__fq) && FR.supports(__fq, __ev || systemText(messages))) {
+        const __quick = freshQuick(__fq, __ev || systemText(messages));
+        if (__quick) { send({ model: "live evidence" }); send({ delta: __quick }); finish(); return; }
+      }
+    } catch (e) {}
     if (FR && FR.isFresh(__fq) && !FR.supports(__fq, __ev || systemText(messages))) {
       send({ model: "freshness guard" });
       send({ delta: unverifiedLine(__fq) });
