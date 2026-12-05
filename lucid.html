@@ -1087,9 +1087,11 @@ const AI=(function(){
       let r=null;
       /* a hang is worse than a clean failure: without this the spinner sat forever on a
          request the server had already given up on */
-      try{r=await fetch(proxy,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(26000)})}
+      /* 32s: longer than the server's own 28s budget, so its calm "busy" line arrives
+         first and this only fires when the connection itself is gone */
+      try{r=await fetch(proxy,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(32000)})}
       catch(e){
-        last=(e&&e.name==='TimeoutError')?'AI ne 26 second me jawab nahi diya — ek baar phir try karo.':(e&&e.name==='AbortError')?'AI ne 26 second me jawab nahi diya — ek baar phir try karo.':'AI server tak nahi pahunch paya — internet check karke phir try karo.';
+        last=(e&&(e.name==='TimeoutError'||e.name==='AbortError'))?'AI ne 32 second me jawab nahi diya — ek baar phir try karo.':'AI server tak nahi pahunch paya — internet check karke phir try karo.';
         await wait(900);continue
       }
       if(r.ok){
