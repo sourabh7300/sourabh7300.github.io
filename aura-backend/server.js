@@ -2898,7 +2898,7 @@ app.post("/v1/lucid/edit", async (req, res) => {
   let lastStatus = 502, lastMsg = "vision call failed";
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const startedAt = Date.now();
-  const deadline = startedAt + 24_000;
+  const deadline = startedAt + 26_000;
   const inflight = [];
   const abortAll = () => { for (const ac of inflight) { try { ac.abort(); } catch (e) {} } inflight.length = 0; };
   const retryable = s => s === 503 || s === 429 || s >= 500;
@@ -2923,7 +2923,10 @@ app.post("/v1/lucid/edit", async (req, res) => {
           /* 404 = retired for this key, 400 = the request itself is bad: neither improves
              on a retry, and the visitor's prompt is what has to shrink */
           if (!retryable(r.status)) throw Object.assign(new Error(lastMsg), { status: r.status, fatal: true });
-          if (attempt === 0) { await sleep(200 + Math.random() * 200); continue; }
+          /* 429 here is the model's per-minute quota, not a dead model: a short pause is
+             exactly what Google asks for, and a retry inside the same budget usually wins.
+             A 5xx ("high demand") is a different animal and only gets a short jitter. */
+          if (attempt === 0) { await sleep(r.status === 429 ? 2600 + Math.random() * 600 : 200 + Math.random() * 200); continue; }
           throw Object.assign(new Error(lastMsg), { status: r.status });
         }
         return { j, model: vmodel };
@@ -2936,7 +2939,10 @@ app.post("/v1/lucid/edit", async (req, res) => {
   }
   const lead = chain.slice(0, 2), rest = chain.slice(2);
   let win = null, fatal = 0;
-  try { win = await Promise.any(lead.map(m => tryModel(m))); }
+  /* the second racer leaves a small gap: two identical calls in the same instant are the
+     fastest way to trip a per-minute quota that then fails both */
+  const racers = lead.map((m, i) => i ? sleep(600).then(() => tryModel(m)) : tryModel(m));
+  try { win = await Promise.any(racers); }
   catch (e) {
     if (e && e.errors && e.errors.some(x => x && x.fatal && x.status === 400)) fatal = 400;
     /* both leads are out: spend what budget is left on the tail, still in parallel */
@@ -2955,11 +2961,13 @@ app.post("/v1/lucid/edit", async (req, res) => {
   if (fatal === 400) return res.status(400).json({ error: { code: 400, message: "AI ne request samajh nahi payi — thoda chhota sawaal try karo." } });
   console.log("[lucid] every model busy · " + chain.join(",") + " · last " + lastStatus + " " + String(lastMsg).slice(0, 140));
   /* every lane busy: one calm line, never Google's raw 503 text */
-  return res.status(lastStatus === 429 ? 429 : 503).json({
+  /* an upstream 429 is a minute-window limit, not the visitor's daily allowance: say so,
+     and keep the studio's own daily cap (lucidOverCap) as the only "kal phir try karo" */
+  return res.status(503).json({
     error: {
-      code: lastStatus === 429 ? 429 : 503,
+      code: 503,
       message: lastStatus === 429
-        ? "Aaj ki AI limit poori ho gayi — kal phir try karo."
+        ? "AI par abhi bahut load hai — 30–60 second baad ek baar phir try karo."
         : "AI abhi thoda busy hai. 10–15 second baad ek baar phir try karo — aapko koi key nahi chahiye."
     }
   });
