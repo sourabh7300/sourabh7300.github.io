@@ -26,6 +26,10 @@ try { GATE = require("./evidence-gate"); } catch (e) { GATE = null; }
    searched, whether the results carry the slot, and when "latest" is not allowed. */
 let FR = null;
 try { FR = require("./freshness"); } catch (e) { FR = null; }
+/* verified business numbers (costs, success rates, scheme limits) are data, not an
+   opinion — they are answered from the dataset before any model call */
+let KB = null;
+try { KB = require("./knowledge"); } catch (e) { KB = null; }
 const app = express();
 app.use(require("./security").headers);
 const SECURITY = require("./security");
@@ -4502,6 +4506,17 @@ app.post("/v1/chat/completions", async (req, res) => {
     const _n = __live && __live.hits ? __live.hits.length : (_ev.match(/\[SOURCE \d+:/g) || []).length;
     res.setHeader("X-Aura-Live", String(_n));
   } catch (e) {}
+  /* same verified-dataset lane as the stream lane: the app uses both routes, and a cost
+     or scheme limit must not depend on which one a request happened to take */
+  try {
+    const __kbq = lastUserMsg(messages);
+    const __kb = KB ? KB.answer(__kbq) : null;
+    if (__kb) {
+      res.setHeader("X-Aura-Source", "verified-dataset");
+      if (!makerHere) countAnswer(req);
+      return res.json({ choices: [{ message: { content: __kb.text } }], model: "verified dataset" });
+    }
+  } catch (e) {}
   /* same deterministic slot answer as the stream lane (version / role holder) */
   try {
     const __evq = lastUserMsg(messages);
@@ -5448,6 +5463,12 @@ app.post("/v1/chat/stream", async (req, res) => {
       __ev = (messages || []).filter(m => m && m.role === "system" && /LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|CURRENT FACT \(/.test(String(m.content || ""))).map(m => String(m.content)).join("\n");
     } catch (e) {}
     try { res.setHeader("X-Aura-Live", String((__ev.match(/\[SOURCE \d+:/g) || []).length)); } catch (e) {}
+    /* the dataset lane: a cost, a success rate or a scheme limit comes from the verified
+       file, so the same question cannot answer ₹2–6 L today and ₹4 L tomorrow */
+    try {
+      const __kb = KB ? KB.answer(__fq) : null;
+      if (__kb) { try { res.setHeader("X-Aura-Source", "verified-dataset"); } catch (e) {} send({ model: "verified dataset" }); send({ delta: __kb.text }); finish(); return; }
+    } catch (e) {}
     /* the exact slot the official source filled is answered from that line, not re-worded */
     try {
       if (FR && FR.isFresh(__fq) && FR.supports(__fq, __ev || systemText(messages))) {
