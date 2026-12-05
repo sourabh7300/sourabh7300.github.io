@@ -2894,11 +2894,12 @@ app.post("/v1/lucid/edit", async (req, res) => {
   /* ONE hard wall-clock budget for the whole walk. A model that hangs is a model
      that is down; the visitor gets the calm line in under half a minute, never a
      spinner that runs for minutes. */
-  /* 18s, and no single attempt may eat more than 9s of it: measured live, a hung model
-     used to hold the visitor for a minute because each attempt could take 15s and the
-     walk had six models. Failing fast to the next model is what keeps an edit snappy. */
+  /* 28s for the whole walk, 15s per attempt. A tighter 18s/9s budget was tried and it
+     was WORSE: a normal photo answer on this key takes 10-12s, so the cap aborted good
+     models and every request ended in 503. The client waits 32s, so the server's own
+     calm "busy" line always arrives first — a hang shows a message, never a spinner. */
   const startedAt = Date.now();
-  const deadline = startedAt + 18_000;
+  const deadline = startedAt + 28_000;
   for (const vmodel of chain) {
     if (Date.now() >= deadline - 1200) break;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -2909,7 +2910,7 @@ app.post("/v1/lucid/edit", async (req, res) => {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: lbody,
-          signal: AbortSignal.timeout(Math.min(9_000, left))
+          signal: AbortSignal.timeout(Math.min(15_000, left))
         });
         const j = await r.json().catch(() => null);
         if (!r.ok) {
