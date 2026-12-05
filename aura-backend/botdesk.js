@@ -48,8 +48,10 @@ function short(s, n) {
 
 /* every entry is written by a route that really ran something */
 function record(entry) {
+  /* a caller may stamp the entry (tests, replays); the routes never pass one */
+  const at = entry && Number(entry.at) > 0 ? Number(entry.at) : Date.now();
   const e = {
-    at: Date.now(),
+    at,
     bot: String((entry && entry.bot) || "kratos").slice(0, 20),
     what: short(entry && entry.what, 120) || "maintenance",
     result: short(entry && entry.result, 160) || "ok"

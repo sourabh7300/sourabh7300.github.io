@@ -88,7 +88,7 @@ const ships = [
   { mission: "export-center", sha: "def5678", when: "2026-12-03T20:00:00Z" }
 ];
 B.resetJournal();
-B.record({ bot: "erlang", what: "bug scan", result: "9/9 green" });
+B.record({ at: NOW, bot: "erlang", what: "bug scan", result: "9/9 green" });
 const fixed = B.board(healthy({ squad: Object.assign(healthy().squad, { ships: ships }) }));
 ok("only today's publishes count as today's fixes", fixed.fixes.filter(f => f.source === "publish").length === 1);
 ok("a bot run today lands in today's fixes", fixed.fixes.some(f => f.source === "bot" && /bug scan/.test(f.what)));
