@@ -2878,8 +2878,12 @@ app.post("/v1/lucid/edit", async (req, res) => {
      request and then never answered — with it in front, a visitor's edit sat for
      minutes before the walk timed out. Never let a model that is merely listed
      cost more than one capped attempt. */
-  const discovered = await geminiModels().catch(() => []);
-  const chain = [...new Set([VISION_MODEL, ...VISION_MODELS, ...discovered])].slice(0, 6);
+  /* the model list is a nice-to-have, not a prerequisite: awaiting discovery put a
+     15s network call in front of a request that already knows its first model. Use the
+     cached list, warm it in the background, and let the request start now. */
+  const discovered = visionModelCache.names;
+  if (!discovered.length) geminiModels().catch(() => {});
+  const chain = [...new Set([VISION_MODEL, ...VISION_MODELS, ...discovered])].slice(0, 5);
   /* A demand spike (503 “high demand”) is TEMPORARY, so a single miss must not reach
      the visitor. Every model is tried twice with a short backoff, and the whole
      walk is a few seconds at worst. The raw Google sentence (“This model is
@@ -2890,7 +2894,11 @@ app.post("/v1/lucid/edit", async (req, res) => {
   /* ONE hard wall-clock budget for the whole walk. A model that hangs is a model
      that is down; the visitor gets the calm line in under half a minute, never a
      spinner that runs for minutes. */
-  const deadline = Date.now() + 28_000;
+  /* 18s, and no single attempt may eat more than 9s of it: measured live, a hung model
+     used to hold the visitor for a minute because each attempt could take 15s and the
+     walk had six models. Failing fast to the next model is what keeps an edit snappy. */
+  const startedAt = Date.now();
+  const deadline = startedAt + 18_000;
   for (const vmodel of chain) {
     if (Date.now() >= deadline - 1200) break;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -2901,7 +2909,7 @@ app.post("/v1/lucid/edit", async (req, res) => {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: lbody,
-          signal: AbortSignal.timeout(Math.min(15_000, left))
+          signal: AbortSignal.timeout(Math.min(9_000, left))
         });
         const j = await r.json().catch(() => null);
         if (!r.ok) {
@@ -2918,6 +2926,7 @@ app.post("/v1/lucid/edit", async (req, res) => {
         }
         lucidCount(req);
         recordUse(req, "vision", (j && j.usageMetadata && j.usageMetadata.totalTokenCount) || 0);
+        try { res.setHeader("X-Lucid-Model", vmodel); res.setHeader("X-Lucid-Ms", String(Date.now() - startedAt)); } catch (e) {}
         return res.json(j); /* Gemini shape → Lucid reads candidates[0].content.parts */
       } catch (e) {
         lastStatus = 502;
