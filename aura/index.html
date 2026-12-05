@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="1be2b07f644e"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="ad9b44dfec1c"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4583,13 +4583,14 @@ function makeQR(text) {
     function copRecord(opts){
       opts = opts || {};
       var cancelled = false, finished = false, stop = null;
-      var rate = 16000, maxMs = opts.maxMs || 15000, silenceMs = opts.silenceMs || 1200;
+      var rate = 16000, maxMs = opts.maxMs || 15000, silenceMs = opts.silenceMs || 750;
+      var bargeIn = opts.bargeIn !== false;
       var promise = new Promise(function(resolve, reject){
         var AC = window.AudioContext || window.webkitAudioContext;
         var fail = function(code){ if(finished) return; finished = true; if(stop) stop(); reject({ code: code }); };
         if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AC) return fail('unsupported');
         var ctx = null, src = null, proc = null, stream = null, chunks = [], total = 0;
-        var heard = false, lastVoice = 0, timer = null;
+        var heard = false, lastVoice = 0, firstVoice = 0, timer = null;
         /* a small state mirror: when a mic looks dead, the diagnostics can say which
            step never happened (no blocks / quiet / no context) instead of guessing */
         var dbg = window.__auraHearDbg = { blocks: 0, rms: 0, peak: 0, total: 0, ctx: '', heard: false, done: '', code: '' };
@@ -4640,8 +4641,18 @@ function makeQR(text) {
             dbg.blocks++; dbg.rms = Math.round(rms * 10000) / 10000; dbg.peak = Math.round(peak * 1000) / 1000;
             dbg.total = total; dbg.ctx = ctx ? ctx.state : '';
             if(opts.onLevel) try{ opts.onLevel(Math.min(1, rms * 8)); }catch(e){}
-            if(rms > 0.006 || peak > 0.05){ heard = true; lastVoice = Date.now(); dbg.heard = true; }
-            if(heard && Date.now() - lastVoice > silenceMs) finish();
+            if(rms > 0.006 || peak > 0.05){
+              /* barge-in: talking over AURA stops AURA, so the turn changes hands at once */
+              if(!heard && bargeIn){ try{ if(window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel(); }catch(e){} }
+              heard = true; lastVoice = Date.now(); dbg.heard = true;
+              if(!firstVoice) firstVoice = Date.now();
+            }
+            if(heard){
+              /* a short "haan…" at the start is not the whole question, so the first pause
+                 after it gets extra room instead of cutting the sentence in half */
+              var grace = (Date.now() - firstVoice < 1200) ? 500 : 0;
+              if(Date.now() - lastVoice > silenceMs + grace) finish();
+            }
             else if(total > rate * 10) finish();
           };
           src.connect(proc);
@@ -4774,6 +4785,13 @@ function makeQR(text) {
         tell('Answer copied');
       }catch(e){ tell('Copy blocked \u2014 select the text instead'); }
     }
+    function copHandsOn(){ try{ return localStorage.getItem('aura_cop_hands') === '1'; }catch(e){ return false; } }
+    function copSetHands(on){ try{ localStorage.setItem('aura_cop_hands', on ? '1' : '0'); }catch(e){} }
+    var copListenFn = null;
+    function copAfterSpeak(){
+      if(!copHandsOn() || !copListenFn) return;
+      setTimeout(function(){ if(copHandsOn() && copListenFn) copListenFn(); }, 350);
+    }
     function copSpeak(text){
       try{
         if(auraMuted() || !window.speechSynthesis) return false;
@@ -4781,6 +4799,9 @@ function makeQR(text) {
         if(!s) return false;
         var u = new SpeechSynthesisUtterance(s.slice(0, 400));
         u.rate = 1.02; u.pitch = 1;
+        /* hands-free: the moment the answer stops being spoken, the mic opens again, so a
+           conversation is a conversation and not tap-answer-tap */
+        u.onend = copAfterSpeak; u.onerror = copAfterSpeak;
         u.lang = /[\u0900-\u097F]/.test(s) ? 'hi-IN' : (/\b(kya|hai|nahi|karu|kaise)\b/i.test(s) ? 'hi-IN' : 'en-US');
         window.auraSpeakWithIntent(function(){ speechSynthesis.cancel(); speechSynthesis.speak(u); });
         return true;
@@ -5034,6 +5055,9 @@ function makeQR(text) {
         '<div id="auraCopMeta" style="padding:0 12px 8px;font:10.6px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#6f8194"></div>' +
         '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 9px;font:11px Inter,system-ui,sans-serif;color:#8ea1b2">' +
           '<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="auraCopVoice"> Speak answers</label>' +
+          /* hands-free listens again as soon as the answer is spoken, so a conversation does
+             not need a tap per turn */
+          '<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="auraCopHands"> Hands-free</label>' +
           '<button id="auraCopShut" type="button" style="background:none;border:0;color:#8ea1b2;font:11px Inter,system-ui,sans-serif;cursor:pointer;padding:0">Stop voice</button>' +
         '</div>' +
         '<details style="padding:0 12px 10px">' +
@@ -5155,14 +5179,17 @@ function makeQR(text) {
       var micBtn = p.querySelector('#auraCopMic');
       var micJob = null;
       function micIdle(){ micJob = null; if(micBtn) micBtn.textContent = '\uD83C\uDFA4'; }
-      if(micBtn) micBtn.onclick = function(){
-        if(micJob){ try{ micJob.cancel(); }catch(e){} micIdle(); copProgress(''); return; }
+      /* one take, wherever it is started from: the mic button or hands-free after an
+         answer. The pause that ends a turn is short (750ms) so a reply comes quickly;
+         a clipped first word gets 500ms extra instead of losing the question. */
+      function copListen(){
+        if(micJob || asking) return;
         micBtn.textContent = '\u25A0';
         copAnswer('');
         copProgress('Listening \u2014 speak now\u2026');
         var job = copRecord({
           maxMs: 15000,
-          silenceMs: 1200,
+          silenceMs: 750,
           onLevel: function(l){
             var bars = '\u2581\u2582\u2583\u2584\u2585\u2586\u2587';
             var n = Math.max(1, Math.min(7, Math.round(l * 7)));
@@ -5191,7 +5218,14 @@ function makeQR(text) {
                      code === 'unsupported' ? 'This browser cannot record audio \u2014 type the question.' :
                      'I could not hear that \u2014 tap the mic and try again.');
         });
+      }
+      copListenFn = copListen;
+      if(micBtn) micBtn.onclick = function(){
+        if(micJob){ try{ micJob.cancel(); }catch(e){} micIdle(); copProgress(''); return; }
+        copListen();
       };
+      var handsCb = p.querySelector('#auraCopHands');
+      if(handsCb){ handsCb.checked = copHandsOn(); handsCb.onchange = function(){ copSetHands(handsCb.checked); if(handsCb.checked && !copVoiceOn()){ var v = p.querySelector('#auraCopVoice'); if(v){ v.checked = true; copSetVoice(true); } } }; }
       var photoBtn = p.querySelector('#auraCopPhoto');
       if(photoBtn) photoBtn.onclick = function(){ copPickPhoto(); };
       p.querySelector('#auraCopAsk').onclick = function(){ ask(); };
