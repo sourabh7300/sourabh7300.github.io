@@ -2885,62 +2885,76 @@ app.post("/v1/lucid/edit", async (req, res) => {
   if (!discovered.length) geminiModels().catch(() => {});
   const chain = [...new Set([VISION_MODEL, ...VISION_MODELS, ...discovered])].slice(0, 5);
   /* A demand spike (503 “high demand”) is TEMPORARY, so a single miss must not reach
-     the visitor. Every model is tried twice with a short backoff, and the whole
-     walk is a few seconds at worst. The raw Google sentence (“This model is
-     currently experiencing high demand…”) never leaves this server — the studio
-     gets a short, human line it can show without looking broken. */
+     the visitor: each racer retries once with a short backoff. The raw Google sentence
+     (“This model is currently experiencing high demand…”) never leaves this server — the
+     studio gets a short, human line it can show without looking broken. */
+  /* ============ LUCID AI: RACE THE MODELS, DO NOT WALK THEM ==================
+   5 Dec 2026, measured on the published studio: a sequential walk let one dead model cost
+   the visitor 24s (two 12s attempts) before the next model was even asked, and 2 of 4
+   calls ended in 503 while healthy models sat idle. These flash models are independent,
+   so the two leading ones RACE and the first good answer wins; the losers are aborted at
+   once so no tokens are spent on a reply nobody reads. One wall-clock budget still bounds
+   the whole thing, so a hang ends in a calm line instead of an endless spinner. */
   let lastStatus = 502, lastMsg = "vision call failed";
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  /* ONE hard wall-clock budget for the whole walk. A model that hangs is a model
-     that is down; the visitor gets the calm line in under half a minute, never a
-     spinner that runs for minutes. */
-  /* 28s for the whole walk, 15s per attempt. A tighter 18s/9s budget was tried and it
-     was WORSE: a normal photo answer on this key takes 10-12s, so the cap aborted good
-     models and every request ended in 503. The client waits 32s, so the server's own
-     calm "busy" line always arrives first — a hang shows a message, never a spinner. */
   const startedAt = Date.now();
-  const deadline = startedAt + 28_000;
-  for (const vmodel of chain) {
-    if (Date.now() >= deadline - 1200) break;
+  const deadline = startedAt + 24_000;
+  const inflight = [];
+  const abortAll = () => { for (const ac of inflight) { try { ac.abort(); } catch (e) {} } inflight.length = 0; };
+  const retryable = s => s === 503 || s === 429 || s >= 500;
+  async function tryModel(vmodel) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const left = deadline - Date.now();
-      if (left < 1200) break;
+      if (left < 1500) throw Object.assign(new Error("budget spent"), { status: 504 });
+      const ac = new AbortController();
+      inflight.push(ac);
+      const timer = setTimeout(() => { try { ac.abort(); } catch (e) {} }, Math.min(12_000, left));
       try {
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + vmodel + ":generateContent?key=" + encodeURIComponent(GEMINI_API_KEY), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: lbody,
-          signal: AbortSignal.timeout(Math.min(15_000, left))
+          signal: ac.signal
         });
         const j = await r.json().catch(() => null);
         if (!r.ok) {
           lastStatus = r.status;
           lastMsg = (j && j.error && j.error.message) || ("vision upstream HTTP " + r.status + " (" + vmodel + ")");
-          /* 404 = this model was RETIRED for this key (“no longer available to new
-             users”) → silently move on; a fresh model may still answer. */
-          if (r.status === 404) break;
-          if (r.status === 503 || r.status === 429 || r.status >= 500) {
-            if (attempt === 0) { await sleep(250 + Math.random() * 250); continue; }
-            break; /* this model is genuinely busy → next one */
-          }
-          return res.status(r.status === 400 ? 400 : 502).json({ error: { code: r.status, message: "AI ne request samajh nahi payi — thoda chhota sawaal try karo." } });
+          /* 404 = retired for this key, 400 = the request itself is bad: neither improves
+             on a retry, and the visitor's prompt is what has to shrink */
+          if (!retryable(r.status)) throw Object.assign(new Error(lastMsg), { status: r.status, fatal: true });
+          if (attempt === 0) { await sleep(200 + Math.random() * 200); continue; }
+          throw Object.assign(new Error(lastMsg), { status: r.status });
         }
-        lucidCount(req);
-        recordUse(req, "vision", (j && j.usageMetadata && j.usageMetadata.totalTokenCount) || 0);
-        try { res.setHeader("X-Lucid-Model", vmodel); res.setHeader("X-Lucid-Ms", String(Date.now() - startedAt)); } catch (e) {}
-        return res.json(j); /* Gemini shape → Lucid reads candidates[0].content.parts */
+        return { j, model: vmodel };
       } catch (e) {
-        lastStatus = 502;
-        lastMsg = e.message || "vision call failed";
-        /* a timeout is not a blip to re-wait on: that model is not answering,
-           so move on and spend the remaining budget on a different one */
-        const dead = e && (e.name === "TimeoutError" || e.name === "AbortError");
-        if (dead) break;
-        if (attempt === 0) await sleep(300);
-      }
+        if (e && e.name === "AbortError") { lastStatus = 504; lastMsg = "attempt aborted (" + vmodel + ")"; throw Object.assign(new Error(lastMsg), { status: 504 }); }
+        throw e;
+      } finally { clearTimeout(timer); }
+    }
+    throw Object.assign(new Error("busy"), { status: 503 });
+  }
+  const lead = chain.slice(0, 2), rest = chain.slice(2);
+  let win = null, fatal = 0;
+  try { win = await Promise.any(lead.map(m => tryModel(m))); }
+  catch (e) {
+    if (e && e.errors && e.errors.some(x => x && x.fatal && x.status === 400)) fatal = 400;
+    /* both leads are out: spend what budget is left on the tail, still in parallel */
+    if (!fatal && rest.length && Date.now() < deadline - 2500) {
+      try { win = await Promise.any(rest.map(m => tryModel(m))); }
+      catch (e2) { if (e2 && e2.errors && e2.errors.some(x => x && x.fatal && x.status === 400)) fatal = 400; }
     }
   }
-  /* every lane busy: say it in one calm line, never Google's raw 503 text */
+  abortAll();
+  if (win) {
+    lucidCount(req);
+    recordUse(req, "vision", (win.j && win.j.usageMetadata && win.j.usageMetadata.totalTokenCount) || 0);
+    try { res.setHeader("X-Lucid-Model", win.model); res.setHeader("X-Lucid-Ms", String(Date.now() - startedAt)); } catch (e) {}
+    return res.json(win.j); /* Gemini shape → Lucid reads candidates[0].content.parts */
+  }
+  if (fatal === 400) return res.status(400).json({ error: { code: 400, message: "AI ne request samajh nahi payi — thoda chhota sawaal try karo." } });
+  console.log("[lucid] every model busy · " + chain.join(",") + " · last " + lastStatus + " " + String(lastMsg).slice(0, 140));
+  /* every lane busy: one calm line, never Google's raw 503 text */
   return res.status(lastStatus === 429 ? 429 : 503).json({
     error: {
       code: lastStatus === 429 ? 429 : 503,
