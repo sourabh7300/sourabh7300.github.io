@@ -1065,14 +1065,16 @@ const AI=(function(){
   function bub(kind,tag,text){const w=document.createElement('div');w.className='aiw '+kind;w.innerHTML=(tag?'<b class="t">'+esc(tag)+'</b>':'')+esc(text||'');logEl().append(w);logEl().scrollTop=logEl().scrollHeight;return w}
   function bars(w,items){items.forEach(it=>{const row=document.createElement('div');row.className='aibar';row.innerHTML='<span style="width:74px">'+esc(it.name||'')+'</span><i><s style="width:'+Math.max(0,Math.min(10,+it.v||0))*10+'%"></s></i><span>'+(it.v!=null?it.v:'')+'/10</span>';w.append(row)})}
   /* ---- attachments: images straight in, videos by sampled frames ---- */
+  /* 1000px is plenty for a grade or a rating, and every extra 100px was upload time on
+     a phone before the model even started thinking */
   function toCv(img,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=mc(Math.max(2,Math.round(w*s)),Math.max(2,Math.round(h*s)));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
-  function imgCv(f){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(toCv(im,im.naturalWidth,im.naturalHeight,1100));im.onerror=rej;im.src=URL.createObjectURL(f)})}
+  function imgCv(f){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(toCv(im,im.naturalWidth,im.naturalHeight,1000));im.onerror=rej;im.src=URL.createObjectURL(f)})}
   function vidFrames(f,n){return new Promise((res,rej)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.onerror=()=>rej(new Error('video read failed'));v.onloadeddata=async()=>{try{const d=v.duration||1,cuts=[.08,.5,.85].slice(0,n),out=[];for(const t of cuts){v.currentTime=Math.max(.02,Math.min(d-.05,d*t));await new Promise(r=>{v.onseeked=r;setTimeout(r,900)});out.push({cv:toCv(v,v.videoWidth,v.videoHeight,1000)})}res(out)}catch(e){rej(e)}finally{v.src=''}};v.src=URL.createObjectURL(f)})}
   async function addFiles(files){for(const f of files){if(att.length>=4){toast('Max 4 attachments — extra skip kar diye');break}try{if(/^image\//.test(f.type)){const cv=await imgCv(f);att.push({name:f.name,kind:'image',frames:[{cv}]})}else if(/^video\//.test(f.type)){const fr=await vidFrames(f,3);att.push({name:f.name,kind:'video',frames:fr});toast('Video · '+fr.length+' frames ready')}else{toast('Sirf photo/video chalega')}}catch(e){toast('Could not read '+f.name)}}thumbUI()}
   function thumbUI(){const host=el('aithumbs');host.innerHTML='';att.forEach((a,ai)=>{a.frames.forEach((fr,fi)=>{const fig=document.createElement('figure');fig.title='Canvas par bhejo';const c=mc(66,50);c.getContext('2d').drawImage(fr.cv,0,0,66,50);fig.append(c);const b=document.createElement('b');b.textContent=(a.kind==='video'?'🎬 ':'')+a.name.slice(0,10)+(a.frames.length>1?' ·'+(fi+1):'');fig.append(b);const x=document.createElement('button');x.textContent='✕';x.title='Remove';x.onclick=ev=>{ev.stopPropagation();att.splice(ai,1);thumbUI()};fig.append(x);fig.onclick=()=>{setSrc(fr.cv,a.name+(a.frames.length>1?' · frame '+(fi+1):''));$('#tabs [data-t=t1]').click();toast('Canvas par load ho gaya')};host.append(fig)})});const s=el('aistat');if(s)s.textContent=att.length?(att.map(a=>a.name.split('.')[0]+' ×'+a.frames.length).join(', ')+' · AI ko '+Math.min(4,att.reduce((p,a)=>p+a.frames.length,0))+' image jayengi'):'AI studio apne server se chalta hai — koi key nahi chahiye, aur photo kahin save nahi hoti.'}
   /* ---- the call ---- */
   async function callAI(prompt){
-    const imgs=[];for(const a of att)for(const fr of a.frames){if(imgs.length<4)imgs.push(fr.cv.toDataURL('image/jpeg',.85).split(',')[1])}
+    const imgs=[];for(const a of att)for(const fr of a.frames){if(imgs.length<4)imgs.push(fr.cv.toDataURL('image/jpeg',.8).split(',')[1])}
     const parts=[{text:SYS+'\n\nUSER REQUEST: '+(prompt||'(no text — look at the attached media, decide the best edit and do it)')}].concat(imgs.map(b=>({inline_data:{mime_type:'image/jpeg',data:b}})));
     const body={contents:[{role:'user',parts}],generationConfig:{temperature:.45,maxOutputTokens:1800,responseMimeType:'application/json'}};
     const proxy=(typeof window!=='undefined'&&window.LUCID_AI_PROXY)||'';
@@ -1083,8 +1085,13 @@ const AI=(function(){
        final — retrying would just burn the visitor's time. */
     for(let attempt=0;attempt<2;attempt++){
       let r=null;
-      try{r=await fetch(proxy,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
-      catch(e){last='AI server tak nahi pahunch paya — internet check karke phir try karo.';await wait(900);continue}
+      /* a hang is worse than a clean failure: without this the spinner sat forever on a
+         request the server had already given up on */
+      try{r=await fetch(proxy,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(26000)})}
+      catch(e){
+        last=(e&&e.name==='TimeoutError')?'AI ne 26 second me jawab nahi diya — ek baar phir try karo.':(e&&e.name==='AbortError')?'AI ne 26 second me jawab nahi diya — ek baar phir try karo.':'AI server tak nahi pahunch paya — internet check karke phir try karo.';
+        await wait(900);continue
+      }
       if(r.ok){
         const j=await r.json().catch(()=>null);
         const t=((j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('');
@@ -1145,8 +1152,11 @@ const AI=(function(){
     bub('u','You',p+(names?'\n📎 '+names:''));
     box.value='';
     const think=bub('a','AI','soch raha hoon…');think.classList.add('aithink');
-    try{const d=await callAI(p);think.remove();render(d)}
+    /* a live second counter: a slow photo call looked like a dead studio */
+    const tick0=Date.now();const tick=setInterval(()=>{if(!think.isConnected)return clearInterval(tick);think.textContent='soch raha hoon… '+Math.round((Date.now()-tick0)/1000)+'s'},1000);
+    try{const d=await callAI(p);clearInterval(tick);think.remove();render(d)}
     catch(e){
+      clearInterval(tick);
       think.remove();
       const raw=String(e.message||e);
       const clean=/no longer available|not found|\b404\b/i.test(raw)?'AI model update ho raha hai server par — 1 minute baad phir try karo.' : raw;
