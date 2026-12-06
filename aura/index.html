@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="4d926d9fd755"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e4222c1046fd"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4742,12 +4742,31 @@ function makeQR(text) {
         btn('data-act', 'retry', 'Ask again') +
         btn('data-follow', 'Explain that in one simple line.', 'Simpler') +
         btn('data-follow', 'What is the exact next step? Be specific.', 'Next step');
-      /* five one-tap actions do not fit across a 320px window: measured row width was
-         ~380px against ~294px of room, so the last button sat outside the panel. Wrap it. */
+      /* FIVE ACTIONS ON A PHONE (measured 6 Dec): natural widths total ~323px in ~290px
+         of room, so the row wrapped 4+1 and the lone "Next step" read as a broken row. A
+         horizontally scrolling strip was the alternative and is worse here — the fifth
+         action sits off-screen with no visible affordance on a touch device. So the row is
+         MEASURED: if the five fit one line they stay a plain row, and if they do not, they
+         become two equal rows (3+2) with equal-width buttons. A fixed width breakpoint was
+         tried first and was wrong at 360px, where the row still wrapped 4+1. */
       box.style.display = 'flex';
+      box.style.gridTemplateColumns = '';
       box.style.flexWrap = 'wrap';
       box.style.gap = '6px';
       box.style.padding = '0 12px 8px';
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){
+        b.style.width = '';
+        b.style.whiteSpace = 'nowrap';
+        b.style.textAlign = 'center';
+        b.style.overflow = 'hidden';
+        b.style.textOverflow = 'ellipsis';
+      });
+      var fb = box.querySelectorAll('button');
+      if(fb.length > 2 && Math.round(fb[0].getBoundingClientRect().top) !== Math.round(fb[fb.length - 1].getBoundingClientRect().top)){
+        box.style.display = 'grid';
+        box.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+        Array.prototype.forEach.call(fb, function(b){ b.style.width = '100%'; });
+      }
     }
     /* a small floating pill while sharing: the panel can be closed and the co-pilot is
        still running, so there has to be something to tap */
@@ -5095,8 +5114,9 @@ function makeQR(text) {
         '</details>';
             document.body.appendChild(p);
       /* rotating a phone or resizing the window must re-fit the panel, not leave the
-         meta line hanging below the new bottom edge */
-      window.addEventListener('resize', function(){ if(p.style.display !== 'none') copClamp(p); });
+         meta line hanging below the new bottom edge — and the action row has to be
+         re-measured, or a bar laid out one-per-row at 320 stays that way at 390 */
+      window.addEventListener('resize', function(){ if(p.style.display !== 'none'){ try{ copActions(co.lastA); }catch(e){} copClamp(p); } });
 
       panelEl = p;
       try{ copFileInput(); }catch(e){}
