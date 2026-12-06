@@ -1080,14 +1080,15 @@ const AI=(function(){
     const proxy=(typeof window!=='undefined'&&window.LUCID_AI_PROXY)||'';
     if(!proxy)throw new Error('AI studio abhi offline hai — thodi der baad try karo.');
     let last='';
-    /* the backend already walks five Gemini models twice; one extra client retry
-       covers a cold Render instance / a dropped connection. A 429 (daily cap) is
-       final — retrying would just burn the visitor's time. */
+    /* the backend already races models with its own retries; one extra client retry
+       covers a cold Render instance / a dropped connection. A 429 (daily cap) and a 503
+       ("models busy") are the server's verdict — retrying 1s later would only burn the
+       visitor's quota and time, so both stop here and offer Try again. */
     for(let attempt=0;attempt<2;attempt++){
       let r=null;
       /* a hang is worse than a clean failure: without this the spinner sat forever on a
          request the server had already given up on */
-      /* 32s: longer than the server's own 28s budget, so its calm "busy" line arrives
+      /* 32s: longer than the server's own 26s budget, so its calm "busy" line arrives
          first and this only fires when the connection itself is gone */
       try{r=await fetch(proxy,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(32000)})}
       catch(e){
@@ -1104,6 +1105,7 @@ const AI=(function(){
       let msg='';try{msg=((JSON.parse(raw).error)||{}).message||''}catch(e){}
       last=msg||('AI server busy ('+r.status+')');
       if(r.status===429){const e=new Error(last);e.cap=true;throw e}
+      if(r.status===503){const e=new Error(last||'AI abhi busy hai');e.busy=true;throw e}
       if(r.status>=500){await wait(1200);continue}
       throw new Error(last||'AI ne request reject kar di');
     }
