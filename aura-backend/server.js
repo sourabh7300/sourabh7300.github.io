@@ -30,6 +30,11 @@ try { FR = require("./freshness"); } catch (e) { FR = null; }
    opinion — they are answered from the dataset before any model call */
 let KB = null;
 try { KB = require("./knowledge"); } catch (e) { KB = null; }
+/* social lane (social.js) — YouTube / Reddit / X / Instagram / TikTok / Facebook /
+   LinkedIn: search inside the platform and read a link's own details instead of
+   answering about a video from memory. */
+let SOCIAL = null;
+try { SOCIAL = require("./social"); } catch (e) { SOCIAL = null; }
 const app = express();
 app.use(require("./security").headers);
 const SECURITY = require("./security");
@@ -3892,7 +3897,10 @@ async function groundChat(messages) {
     /* FRESHNESS GATE — only questions that can actually have changed recently pay
        for a search. "Explain quantum entanglement" used to wait for a search and two
        page reads it never needed; a stable answer now starts in milliseconds. */
-    if (!esp && !FRESH_RE.test(ask) && !FRESH_RE.test(q0)) {
+    /* a social ask always searches: "youtube pe is video ki details" carries neither a
+       freshness word nor a platform-independent fact, so it used to skip retrieval and
+       answer about a video from memory (6 Dec 2026) */
+    if (!esp && !(SOCIAL && SOCIAL.isSocialAsk(ask)) && !FRESH_RE.test(ask) && !FRESH_RE.test(q0)) {
       return messages.concat([{ role: "system", content:
         "CURRENT DATE & TIME: " + now + " (anchor 'today/now/latest' to THIS moment).\n" + AURA_FACT_RULES }]);
     }
@@ -3910,8 +3918,15 @@ async function groundChat(messages) {
          dated page about another company or tournament, and the model then answers
          from it or hedges because of it. Drop every page that never mentions the
          subject the user asked about; fail-open when the ask has no subject. */
-      const gated = GATE ? GATE.gateHits(ask, raw) : { hits: raw || [], offTopic: false };
-      let hits = gated.hits;
+      /* PLATFORM-NATIVE HITS KEEP THEIR PLACE (6 Dec 2026, measured): the relevance gate
+         read a video URL as "off topic" for the ask that pasted it, so the YouTube
+         details hit was dropped and the evidence became a Facebook post ABOUT the
+         video. A hit that lives on the platform the user named is never off topic. */
+      const askSocial = !!(SOCIAL && SOCIAL.isSocialAsk(ask));
+      const nativeHits = askSocial ? (raw || []).filter(h => h && SOCIAL.platformOfUrl(h.url)) : [];
+      const restRaw = nativeHits.length ? (raw || []).filter(h => !SOCIAL.platformOfUrl(h.url)) : raw;
+      const gated = GATE ? GATE.gateHits(ask, restRaw) : { hits: restRaw || [], offTopic: false };
+      let hits = nativeHits.concat(gated.hits || []);
       offTopic = !!gated.offTopic;
       /* ONE QUERY IS NOT A RETRIEVAL (4 Dec 2026): "latest python version" came back
          as two undated SEO pages naming 3.11 and 3.13, and "CEO of OpenAI" as lawsuit
@@ -5103,6 +5118,33 @@ async function toolSearch(q) {
      Fail-open: if the focused search finds nothing useful we fall through to the old
      lanes exactly as before. */
   let focused = false; /* one focused search per question — the rest only adds */
+  /* SOCIAL LANE FIRST (6 Dec 2026): a YouTube/Reddit/Instagram question and a pasted
+     social link are answered from the platform itself — the video's title, channel,
+     duration, views, publish date and description, or the post's score and top comments
+     — not from a news headline that merely mentions it. Budgeted: a slow platform must
+     not hold the answer, so the lane races a 6.5s timer and the old lanes still run. */
+  let socialAsk = false;
+  if (SOCIAL) {
+    try { socialAsk = SOCIAL.isSocialAsk(q); } catch (e) { socialAsk = false; }
+    if (socialAsk) {
+      try {
+        const soc = await Promise.race([
+          SOCIAL.search(q, {
+            youtubeKey: process.env.YOUTUBE_API_KEY || process.env.YT_API_KEY || "",
+            search: (s, n, fresh, extra) => realSearch(s, n || 5, !!fresh, extra),
+            text: u => readText(u, 6000),
+            json: (u, opts) => readJson(u, opts)
+          }),
+          new Promise(r => setTimeout(() => r(null), 8000))
+        ]);
+        if (soc && soc.hits && soc.hits.length) {
+          for (const h of soc.hits) if (!out.some(x => x.url === h.url)) out.push(h);
+          if (process.env.AURA_DEBUG) console.log("[social] " + soc.platforms.join(",") + " hits=" + out.length + " details=" + !!(soc.details));
+          if (out.length >= 3) return out.slice(0, 5);
+        }
+      } catch (e) {}
+    }
+  }
   try {
     if (FOCUS && FOCUS.isResultAsk(q)) {
       const fq = FOCUS.sharpenQuery(q);
@@ -5169,7 +5211,17 @@ async function toolSearch(q) {
   if (!focused && searchProvider() !== "free") {
     try {
       const hits = await realSearch(q, 6, FRESH_RE.test(q));
-      if (hits && hits.length) return hits.slice(0, 5);
+      if (hits && hits.length) {
+        /* MEASURED 6 Dec 2026: this early return replaced the platform hits gathered
+           above, so a pasted video link reached the answer as five generic pages and
+           none of the video's own numbers. A social hit is kept and the generic set is
+           appended behind it. */
+        if (out.length) {
+          for (const h of hits) if (!out.some(x => x.url === h.url)) out.push(h);
+          return out.slice(0, 5);
+        }
+        return hits.slice(0, 5);
+      }
     } catch (e) { /* fall through to the free lanes */ }
   }
   try {
@@ -5252,6 +5304,32 @@ async function toolSearch(q) {
   }
   return out;
 }
+/* raw transports for the social lane (social.js receives them as deps). Deliberately
+   plain fetch, not the jina text proxy: oEmbed returns JSON, and the YouTube page's own
+   "lengthSeconds"/"viewCount" fields only survive an unmodified body. */
+async function readText(url, ms) {
+  try {
+    const r = await fetch(url, {
+      headers: { "User-Agent": (SOCIAL && SOCIAL.UA) || "Mozilla/5.0 (compatible; AURA/1.0)" },
+      signal: AbortSignal.timeout(ms || 5000)
+    });
+    if (!r.ok) return "";
+    /* a YouTube watch page is ~1.55MB and its player fields sat at offset ~910k when
+       measured (6 Dec 2026), so the slice has to be generous or details come back empty */
+    return (await r.text()).slice(0, 1800000);
+  } catch (e) { return ""; }
+}
+async function readJson(url, opts) {
+  try {
+    const o = opts || {};
+    const r = await fetch(url, {
+      headers: Object.assign({ "User-Agent": (SOCIAL && SOCIAL.UA) || "Mozilla/5.0 (compatible; AURA/1.0)", Accept: "application/json" }, o.headers || {}),
+      signal: AbortSignal.timeout(o.ms || 5000)
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; }
+}
 async function toolFetch(url, ms) {
   try {
     const r = await fetch("https://r.jina.ai/" + url, { signal: AbortSignal.timeout(ms || 20_000) });
@@ -5288,15 +5366,21 @@ app.post("/v1/websearch", async (req, res) => {
   try {
     const hits = await searchWeb(q, 8000);
     /* the page feeds this answer from these results, so keep only on-subject pages
-       here too — otherwise the browser's own evidence block carries the junk */
-    const gated = GATE ? GATE.gateHits(q, hits) : { hits, offTopic: false };
-    if (!gated.hits.length) return res.json({ results: [], offTopic: !!gated.offTopic, took: Date.now() - started });
+       here too — otherwise the browser's own evidence block carries the junk.
+       EXCEPT the platform the user named: a pasted youtu.be link IS the subject, and
+       the gate used to drop its details hit (6 Dec 2026, measured). */
+    const socialQ = !!(SOCIAL && SOCIAL.isSocialAsk(q));
+    const nativeHits = socialQ ? (hits || []).filter(h => h && SOCIAL.platformOfUrl(h.url)) : [];
+    const rest = nativeHits.length ? (hits || []).filter(h => !SOCIAL.platformOfUrl(h.url)) : hits;
+    const gated = GATE ? GATE.gateHits(q, rest) : { hits: rest, offTopic: false };
+    const kept = nativeHits.concat(gated.hits || []);
+    if (!kept.length) return res.json({ results: [], offTopic: !!gated.offTopic, took: Date.now() - started });
     /* SPEED: the search API already returns the page text, so this lane does NOT
        re-read pages through the text proxy (the old two uncapped reads were the
        10-20s that made the whole app feel stuck). Headlines + snippets answer
        "latest …" questions and cost one request. */
-    const results = gated.hits.slice(0, 5).map(h => ({
-      k: "web",
+    const results = kept.slice(0, 5).map(h => ({
+      k: SOCIAL && SOCIAL.platformOfUrl(h.url) ? SOCIAL.platformOfUrl(h.url).id : "web",
       title: h.title,
       url: h.url,
       extract: String(h.snippet || h.extract || h.title || "").slice(0, 1400)
@@ -5304,6 +5388,65 @@ app.post("/v1/websearch", async (req, res) => {
     res.json({ results, took: Date.now() - started });
   } catch (e) {
     res.status(502).json({ error: "websearch_failed", message: e.message });
+  }
+});
+
+/* ============ SOCIAL SEARCH + DETAILS (6 Dec 2026) ============
+   POST /v1/social/search  {q}    → which platforms the ask names, results from inside
+                                    them, and the details of the top match
+   POST /v1/social/details {url}  → one link's own details (YouTube: title, channel,
+                                    duration, views, published, description; Reddit:
+                                    score, comments, top comments; TikTok/X: oEmbed)
+   The chat path already uses the same lane; these two routes exist so a link can be
+   read on its own without a question around it. */
+function socialDeps() {
+  return {
+    youtubeKey: process.env.YOUTUBE_API_KEY || process.env.YT_API_KEY || "",
+    search: (s, n, fresh, extra) => realSearch(s, n || 5, !!fresh, extra),
+    text: u => readText(u, 6000),
+    json: (u, opts) => readJson(u, opts)
+  };
+}
+app.post("/v1/social/search", async (req, res) => {
+  if (!SOCIAL) return res.status(503).json({ error: "social lane not loaded" });
+  const body = req.body || {};
+  const q = String(body.q || body.question || "").trim().slice(0, 300);
+  if (!q) return res.status(400).json({ error: "q required" });
+  const started = Date.now();
+  try {
+    const soc = await Promise.race([
+      SOCIAL.search(q, socialDeps()),
+      new Promise(r => setTimeout(() => r(null), 12000))
+    ]);
+    res.json({
+      q: q,
+      platforms: (soc && soc.platforms) || [],
+      results: ((soc && soc.hits) || []).slice(0, 8),
+      details: (soc && soc.details) || null,
+      facts: (soc && soc.facts) || "",
+      youtubeApi: !!(process.env.YOUTUBE_API_KEY || process.env.YT_API_KEY),
+      took: Date.now() - started
+    });
+  } catch (e) {
+    res.status(502).json({ error: "social_search_failed", message: e.message });
+  }
+});
+app.post("/v1/social/details", async (req, res) => {
+  if (!SOCIAL) return res.status(503).json({ error: "social lane not loaded" });
+  const url = String((req.body || {}).url || "").trim();
+  if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: "url required" });
+  const p = SOCIAL.platformOfUrl(url);
+  if (!p) return res.status(400).json({ error: "unsupported_platform", message: "known: " + SOCIAL.PLATFORMS.map(x => x.id).join(", ") });
+  const started = Date.now();
+  try {
+    const d = await Promise.race([
+      SOCIAL.details(url, socialDeps()),
+      new Promise(r => setTimeout(() => r(null), 9000))
+    ]);
+    if (!d) return res.status(502).json({ error: "no_details", platform: p.id, took: Date.now() - started });
+    res.json({ platform: p.id, details: d, facts: SOCIAL.formatDetails(d), took: Date.now() - started });
+  } catch (e) {
+    res.status(502).json({ error: "social_details_failed", message: e.message });
   }
 });
 
