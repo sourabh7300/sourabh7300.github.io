@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="42568d1053de"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="4d926d9fd755"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -5104,7 +5104,9 @@ function makeQR(text) {
       answerEl = p.querySelector('#auraCopAnswer');
       advEl = p.querySelector('#auraCopAdv');
 
-      p.querySelector('#auraCopClose').onclick = function(){ p.style.display = 'none'; };
+      /* close through copPanel: hiding the box directly skipped the launcher restore, so
+         the round entry point never came back after the first close */
+      p.querySelector('#auraCopClose').onclick = function(){ copPanel(false); };
       p.querySelector('#auraCopMin').onclick = function(){ copMinimise(); };
       p.querySelector('#auraCopPip').onclick = function(){ copFloat(); };
       copDrag(p.querySelector('#auraCopHead'), p, 'aura_cop_pos');
