@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="e4222c1046fd"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="3f2fd06e20cc"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -1795,11 +1795,17 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
     /* an attachment IS the context — searching the web for "file mein kaunsa number"
        only added seconds before the obvious answer */
     var hasFile = !!(pack && (pack.text || (pack.images && pack.images.length)));
-    var wantsWeb = !trivial && !hasFile && (FRESHISH.test(plain) || LIVE_EVENT.test(plain) || /\b(search|google|dhundo|khoj|browse|internet)\b/i.test(plain));
-    var liveQuestion = !trivial && (FRESHISH.test(plain) || LIVE_EVENT.test(plain));
+    /* A SOCIAL ASK IS A LOOKUP, NOT A HEADLINE (6 Dec 2026): "youtube pe is video ki
+       details" and a pasted reel/tweet had no freshness word, so they skipped the web
+       lane and got an answer about a video that AURA never read. They always search, and
+       they never take the year anchor below — a year glued onto a video URL searches
+       for nothing. The backend's social lane reads the platform itself. */
+    var socialAsk = /(youtube|youtu\.be|reddit|subreddit|twitter|x\.com|instagram|insta\b|tiktok|facebook|linkedin|threads\.net|\/shorts\/|reels?\b)/i.test(plain);
+    var wantsWeb = !trivial && !hasFile && (socialAsk || FRESHISH.test(plain) || LIVE_EVENT.test(plain) || /\b(search|google|dhundo|khoj|browse|internet)\b/i.test(plain));
+    var liveQuestion = !trivial && (FRESHISH.test(plain) || LIVE_EVENT.test(plain) || socialAsk);
     /* a bare film question can surface an old article; the year pulls the current
        storyline (this year's release, this year's numbers) to the top */
-    var webQuery = liveQuestion ? (plain + " " + new Date().getFullYear()) : plain;
+    var webQuery = (liveQuestion && !socialAsk) ? (plain + " " + new Date().getFullYear()) : plain;
     if(wantsWeb){
       try{
         hits = await Promise.race([
