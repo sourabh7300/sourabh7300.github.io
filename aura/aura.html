@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="ad9b44dfec1c"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="109c910fec4d"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4742,7 +4742,12 @@ function makeQR(text) {
         btn('data-act', 'retry', 'Ask again') +
         btn('data-follow', 'Explain that in one simple line.', 'Simpler') +
         btn('data-follow', 'What is the exact next step? Be specific.', 'Next step');
+      /* five one-tap actions do not fit across a 320px window: measured row width was
+         ~380px against ~294px of room, so the last button sat outside the panel. Wrap it. */
       box.style.display = 'flex';
+      box.style.flexWrap = 'wrap';
+      box.style.gap = '6px';
+      box.style.padding = '0 12px 8px';
     }
     /* a small floating pill while sharing: the panel can be closed and the co-pilot is
        still running, so there has to be something to tap */
@@ -4830,17 +4835,40 @@ function makeQR(text) {
     /* keeps the whole panel on screen: the answer, the action bar and the meta line are
        only useful if they are visible, so the panel is capped to the viewport and
        scrolls inside instead of running off the bottom edge */
+    /* Measured on a 390x844 phone frame (6 Dec): innerHeight alone is the wrong box once
+       the on-screen keyboard opens. Android shrinks innerHeight, iOS keeps it and shrinks
+       visualViewport instead, so a panel clamped to innerHeight stays behind the keyboard
+       on an iPhone and its bottom controls become unreachable. The visible box is the
+       visual viewport when the browser has one, and its offsetTop/offsetLeft are where
+       that box really sits inside the fixed-position coordinate space. */
+    function copView(){
+      var vv = window.visualViewport;
+      if(vv && vv.height) return { w: vv.width, h: vv.height, x: vv.offsetLeft || 0, y: vv.offsetTop || 0 };
+      return { w: innerWidth, h: innerHeight, x: 0, y: 0 };
+    }
     function copClamp(el){
       try{
-        var vh = Math.max(220, innerHeight - 12);
-        el.style.maxHeight = vh + 'px';
+        var v = copView();
+        var maxH = Math.max(180, v.h - 12);
+        el.style.maxHeight = maxH + 'px';
         el.style.overflowY = 'auto';
         var r = el.getBoundingClientRect();
-        var h = Math.min(r.height, vh);
-        var l = Math.min(Math.max(6, r.left), Math.max(6, innerWidth - Math.min(r.width, innerWidth) - 6));
-        var t = Math.min(Math.max(6, r.top), Math.max(6, innerHeight - h - 6));
+        var w = Math.min(el.offsetWidth || r.width, v.w - 12);
+        var h = Math.min(r.height || el.offsetHeight, maxH);
+        var l = Math.min(Math.max(v.x + 6, r.left), Math.max(v.x + 6, v.x + v.w - w - 6));
+        var t = Math.min(Math.max(v.y + 6, r.top), Math.max(v.y + 6, v.y + v.h - h - 6));
         el.style.left = l + 'px'; el.style.top = t + 'px';
         el.style.right = 'auto'; el.style.bottom = 'auto';
+      }catch(e){}
+    }
+    /* the visual viewport moves for reasons window resize never hears about (keyboard
+       slide-in, browser chrome, a pinch-out), so watch it directly */
+    function copKeepVisible(el){
+      try{
+        if(!window.visualViewport) return;
+        ['resize','scroll'].forEach(function(n){
+          window.visualViewport.addEventListener(n, function(){ if(el && el.style.display !== 'none') copClamp(el); });
+        });
       }catch(e){}
     }
     function copDrag(handle, el, key){
@@ -4869,6 +4897,7 @@ function makeQR(text) {
       handle.addEventListener('pointerup', end);
       handle.addEventListener('pointercancel', end);
       window.addEventListener('resize', function(){ if(el.style.display !== 'none') copClamp(el); });
+      copKeepVisible(el);
     }
 
     /* On a phone the composer card spans the full width, so the launcher's default
@@ -5052,7 +5081,7 @@ function makeQR(text) {
         /* an answer is only useful if you can act on it: copy it, hear it, ask again,
            or take the next step without typing */
         '<div id="auraCopActs" style="display:none;gap:6px;flex-wrap:wrap;padding:0 12px 6px"></div>' +
-        '<div id="auraCopMeta" style="padding:0 12px 8px;font:10.6px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#6f8194"></div>' +
+        '<div id="auraCopMeta" style="padding:0 12px 8px;font:10.6px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#6f8194;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>' +
         '<div style="display:flex;gap:12px;align-items:center;padding:0 12px 9px;font:11px Inter,system-ui,sans-serif;color:#8ea1b2">' +
           '<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="auraCopVoice"> Speak answers</label>' +
           /* hands-free listens again as soon as the answer is spoken, so a conversation does
@@ -5383,6 +5412,10 @@ function makeQR(text) {
       var want = (show === undefined) ? (p.style.display === 'none') : !!show;
       if(pipWin){ try{ if(want) pipWin.focus(); }catch(e){} return; }
       p.style.display = want ? 'block' : 'none';
+      /* the round launcher sat on top of the panel's own Ask button on every phone frame
+         measured (390x844, 390x420, 844x390): while the window is open it is out of the way */
+      var eye = document.getElementById('auraCopLauncher');
+      if(eye) eye.style.display = want ? 'none' : '';
       if(!want) return;
       var pos = copPosGet('aura_cop_pos');
       if(pos){ p.style.left = pos.l + 'px'; p.style.top = pos.t + 'px'; p.style.right = 'auto'; p.style.bottom = 'auto'; }
@@ -5395,6 +5428,7 @@ function makeQR(text) {
         p.style.right = '14px'; p.style.bottom = b + 'px'; p.style.left = 'auto'; p.style.top = 'auto';
       }
       copClamp(p);
+      copKeepVisible(p);
       copSyncMini();
       copStatus();
       if(!co.on){ try{ p.querySelector('#auraCopQ').focus(); }catch(e){} }
