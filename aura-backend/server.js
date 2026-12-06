@@ -2937,12 +2937,34 @@ app.post("/v1/lucid/edit", async (req, res) => {
     }
     throw Object.assign(new Error("busy"), { status: 503 });
   }
+  /* ---- the second brain ---------------------------------------------------------
+     5 Dec 2026: Gemini's free window ran dry mid-testing and every edit answered "busy"
+     while the Llama vision lane (Groq/NVIDIA, keys already in this backend) sat idle.
+     Gemini's request shape is not Groq's, so the parts are reshaped here and the answer
+     is wrapped back into the Gemini shape the studio parses — a visitor never learns
+     which brain answered. It joins after 5s: a healthy Gemini reply usually beats it. */
+  const groqBody = () => {
+    const msg = [];
+    for (const p of parts) {
+      if (p.text) msg.push({ type: "text", text: p.text });
+      else if (p.inlineData) msg.push({ type: "image_url", image_url: { url: "data:" + p.inlineData.mimeType + ";base64," + p.inlineData.data } });
+    }
+    return msg;
+  };
+  let settled = false;
+  async function groqLane() {
+    await sleep(5000);
+    if (settled) throw new Error("gemini already answered"); /* do not spend the other lane */
+    const t = await Promise.race([groqVision([{ role: "user", content: groqBody() }], 1500, req), sleep(14_000).then(() => null)]);
+    if (!t) throw new Error("groq lane empty");
+    return { text: String(t) };
+  }
   const lead = chain.slice(0, 2), rest = chain.slice(2);
   let win = null, fatal = 0;
   /* the second racer leaves a small gap: two identical calls in the same instant are the
      fastest way to trip a per-minute quota that then fails both */
   const racers = lead.map((m, i) => i ? sleep(600).then(() => tryModel(m)) : tryModel(m));
-  try { win = await Promise.any(racers); }
+  try { win = await Promise.any([...racers, groqLane()]); }
   catch (e) {
     if (e && e.errors && e.errors.some(x => x && x.fatal && x.status === 400)) fatal = 400;
     /* both leads are out: spend what budget is left on the tail, still in parallel */
@@ -2951,12 +2973,18 @@ app.post("/v1/lucid/edit", async (req, res) => {
       catch (e2) { if (e2 && e2.errors && e2.errors.some(x => x && x.fatal && x.status === 400)) fatal = 400; }
     }
   }
+  settled = true;
   abortAll();
-  if (win) {
+  if (win && win.j) {
     lucidCount(req);
     recordUse(req, "vision", (win.j && win.j.usageMetadata && win.j.usageMetadata.totalTokenCount) || 0);
     try { res.setHeader("X-Lucid-Model", win.model); res.setHeader("X-Lucid-Ms", String(Date.now() - startedAt)); } catch (e) {}
     return res.json(win.j); /* Gemini shape → Lucid reads candidates[0].content.parts */
+  }
+  if (win && win.text) {
+    lucidCount(req);
+    try { res.setHeader("X-Lucid-Model", "groq-vision"); res.setHeader("X-Lucid-Ms", String(Date.now() - startedAt)); } catch (e) {}
+    return res.json({ candidates: [{ content: { parts: [{ text: win.text }] } }] });
   }
   if (fatal === 400) return res.status(400).json({ error: { code: 400, message: "AI ne request samajh nahi payi — thoda chhota sawaal try karo." } });
   console.log("[lucid] every model busy · " + chain.join(",") + " · last " + lastStatus + " " + String(lastMsg).slice(0, 140));
