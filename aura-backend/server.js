@@ -2499,21 +2499,28 @@ app.post("/v1/mesh/command", async (req, res) => {
   const { code, nodeId, targets, cmd, arg, from } = req.body || {};
   const devs = meshDevices.get(String(code));
   if (!devs) return res.status(404).json({ error: "No mesh found for that code." });
-  /* HOST ONLY — the device that registered the code is the only one that may order
-     others around; a joined phone gets a clear 403 instead of silent control. */
+  /* ANY MEMBER MAY ORDER (6 Dec 2026, owner report): a command typed on the JOINED PHONE
+     was refused with 403 "only the host device can send orders" — the phone could take
+     orders but never give one, which read as "mesh me kuch kaam nahi karta". Joining
+     with the code is the consent, so a device that is in this mesh (or the host that
+     minted the code) may send. A node that never joined still gets a 403. */
   const hostId = meshHosts.get(String(code));
-  if (hostId && from && String(from) !== hostId) {
-    return res.status(403).json({ error: "only the host device can send orders" });
+  const sender = from ? String(from) : "";
+  if (sender && sender !== hostId && !devs.has(sender)) {
+    return res.status(403).json({ error: "this device is not in this mesh — join the code first" });
   }
   meshTouchCode(code);
   let list;
   if (Array.isArray(targets) && targets.length) list = targets.map(String);
   else if (nodeId && nodeId !== "all") list = [String(nodeId)];
   else list = [...devs.keys()];
-  /* NEVER queue an order onto the sender's own device: the host asks the joined device
-     to open something, and a broadcast used to come straight back to the host (it saw
-     YouTube open on ITSELF). An explicit self-target is the only way to act locally. */
-  if (from) list = list.filter(t => String(t) !== String(from));
+  /* NEVER queue an order onto the sender's own device unless it asked for itself: the host
+     asks the joined device to open something, and a broadcast used to come straight back
+     to the host (it saw YouTube open on ITSELF). "call me" / a picker row naming this
+     device is an explicit self-target and must survive that filter. */
+  if (sender && !(Array.isArray(targets) && targets.some(t => String(t) === sender))) {
+    list = list.filter(t => String(t) !== sender);
+  }
   if (Array.isArray(targets) && targets.length === 0) list = [];
   if (!list.length) return res.json({ ok: true, queued: 0, targets: 0, note: "no nodes joined yet" });
   const name = String(cmd || "").slice(0, 24);
