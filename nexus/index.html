@@ -1,0 +1,2340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NEXUS — Enterprise Cloud &amp; DevOps Control Plane</title>
+<meta name="description" content="NEXUS is a zero-build cloud and DevOps control plane: 8-stage release pipeline, DevSecOps gate, generated IaC, FinOps right-sizing and AIOps rollback drills." />
+<meta name="color-scheme" content="dark" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  window.tailwind = window.tailwind || {};
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: { ink: '#E6EDF7', canvas: '#06080D', ncyan: '#00F0FF', nemerald: '#10B981', namber: '#F59E0B', ncrimson: '#EF4444' },
+        fontFamily: {
+          sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+          mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+        }
+      }
+    }
+  };
+</script>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.js"></script>
+<style>
+  :root {
+    --canvas: #06080D;
+    --glass: rgba(15, 20, 30, 0.75);
+    --glass-solid: #0B111B;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --cyan: #00F0FF;
+    --emerald: #10B981;
+    --amber: #F59E0B;
+    --crimson: #EF4444;
+    --ink: #E6EDF7;
+    --muted: #8A96A8;
+    --dim: #5B6675;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  ::selection { background: rgba(0, 240, 255, 0.25); color: #fff; }
+  .bg-grid {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 40%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 40%, transparent 100%);
+  }
+  .orb { position: fixed; border-radius: 999px; filter: blur(90px); pointer-events: none; z-index: 0; opacity: .5; }
+  .orb-a { width: 520px; height: 520px; top: -220px; left: -140px; background: radial-gradient(circle, rgba(0,240,255,.18), transparent 65%); }
+  .orb-b { width: 460px; height: 460px; top: 120px; right: -180px; background: radial-gradient(circle, rgba(16,185,129,.14), transparent 65%); }
+  .wrap { position: relative; z-index: 1; max-width: 1380px; margin: 0 auto; padding: 0 20px; }
+  @media (min-width: 768px) { .wrap { padding: 0 32px; } }
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(16px) saturate(130%);
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+    border-radius: 16px;
+  }
+  .hairline { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent); }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-ligatures: none; }
+  .kicker { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .06em;
+    padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line-strong);
+    color: var(--muted); white-space: nowrap; background: rgba(255,255,255,.02);
+  }
+  .badge .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--dim); flex: none; }
+  .badge.live { color: var(--emerald); border-color: rgba(16,185,129,.32); background: rgba(16,185,129,.08); }
+  .badge.live .dot { background: var(--emerald); box-shadow: 0 0 0 3px rgba(16,185,129,.15); animation: pulse 2.4s ease-in-out infinite; }
+  .badge.sandbox { color: var(--amber); border-color: rgba(245,158,11,.3); background: rgba(245,158,11,.07); }
+  .badge.sandbox .dot { background: var(--amber); box-shadow: 0 0 0 3px rgba(245,158,11,.14); }
+  .badge.down { color: var(--crimson); border-color: rgba(239,68,68,.3); background: rgba(239,68,68,.08); }
+  .badge.down .dot { background: var(--crimson); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; font-size: 13px;
+    padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line-strong);
+    color: var(--ink); background: rgba(255,255,255,.03); cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease, color .18s ease;
+    line-height: 1;
+  }
+  .btn:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.22); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .btn svg { width: 15px; height: 15px; }
+  .btn-primary {
+    color: #04141A; border-color: transparent;
+    background: linear-gradient(135deg, #00F0FF, #33F7D2);
+    box-shadow: 0 8px 24px -10px rgba(0,240,255,.7);
+  }
+  .btn-primary:hover { background: linear-gradient(135deg, #4CF6FF, #5BFFDD); box-shadow: 0 10px 28px -8px rgba(0,240,255,.8); }
+  .btn-danger { color: #FFD9D9; border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.1); }
+  .btn-danger:hover { background: rgba(239,68,68,.18); }
+  .btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+  .field {
+    width: 100%; background: rgba(4,7,12,.7); color: var(--ink);
+    border: 1px solid var(--line-strong); border-radius: 9px;
+    padding: 9px 11px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+    outline: none; transition: border-color .18s ease, box-shadow .18s ease;
+  }
+  .field:focus { border-color: rgba(0,240,255,.55); box-shadow: 0 0 0 3px rgba(0,240,255,.12); }
+  .field::placeholder { color: #455061; }
+  select.field { padding-right: 30px; }
+  .label { display: block; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-family: 'JetBrains Mono', monospace; margin-bottom: 6px; }
+  .switch { position: relative; width: 40px; height: 22px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid var(--line-strong); cursor: pointer; transition: .2s; flex: none; }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #7C8798; transition: .2s; }
+  .switch[aria-checked="true"] { background: rgba(0,240,255,.25); border-color: rgba(0,240,255,.5); }
+  .switch[aria-checked="true"]::after { transform: translateX(18px); background: var(--cyan); }
+  .tab {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .06em;
+    color: var(--muted); padding: 7px 10px; border-radius: 7px; border: 1px solid transparent;
+    background: transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .tab:hover { color: var(--ink); background: rgba(255,255,255,.04); }
+  .tab[aria-selected="true"] { color: var(--cyan); background: rgba(0,240,255,.09); border-color: rgba(0,240,255,.22); }
+  .scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; }
+  .scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 8px; }
+  .scroll::-webkit-scrollbar-track { background: transparent; }
+
+  /* topology */
+  .stage-svg { width: 100%; height: auto; display: block; }
+  .node-ring { fill: #0A0F18; stroke: rgba(255,255,255,.13); stroke-width: 1.4; transition: stroke .3s, fill .3s; }
+  .node-core { fill: rgba(255,255,255,.22); transition: fill .3s; }
+  .node-label { fill: #7B8798; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+  .node-num { fill: #46505F; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; }
+  .flow { stroke: rgba(255,255,255,.09); stroke-width: 1.6; fill: none; }
+  .flow-hot { stroke: var(--cyan); stroke-width: 1.6; fill: none; stroke-dasharray: 4 12; opacity: 0; animation: dash 1.1s linear infinite; }
+  g[data-state="running"] .node-ring { stroke: var(--cyan); fill: rgba(0,240,255,.08); }
+  g[data-state="running"] .node-core { fill: var(--cyan); }
+  g[data-state="running"] .node-label { fill: #CFFBFF; }
+  g[data-state="done"] .node-ring { stroke: rgba(16,185,129,.75); fill: rgba(16,185,129,.07); }
+  g[data-state="done"] .node-core { fill: var(--emerald); }
+  g[data-state="done"] .node-label { fill: #A9E8D4; }
+  g[data-state="blocked"] .node-ring { stroke: rgba(239,68,68,.8); fill: rgba(239,68,68,.08); }
+  g[data-state="blocked"] .node-core { fill: var(--crimson); }
+  g[data-state="blocked"] .node-label { fill: #FFB4B4; }
+  g[data-state="running"] .node-pulse { opacity: .5; }
+  .node-pulse { opacity: 0; fill: none; stroke: var(--cyan); stroke-width: 1; transition: opacity .3s; }
+  .stage-chip {
+    display: flex; align-items: center; gap: 7px; padding: 7px 9px; border-radius: 8px;
+    border: 1px solid var(--line); background: rgba(255,255,255,.02);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .05em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .stage-chip .dot { width: 6px; height: 6px; border-radius: 999px; background: #39424F; flex: none; }
+  .stage-chip[data-state="running"] { color: #CFFBFF; border-color: rgba(0,240,255,.45); background: rgba(0,240,255,.07); }
+  .stage-chip[data-state="running"] .dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: pulse 1.1s ease-in-out infinite; }
+  .stage-chip[data-state="done"] { color: #A9E8D4; border-color: rgba(16,185,129,.32); background: rgba(16,185,129,.06); }
+  .stage-chip[data-state="done"] .dot { background: var(--emerald); }
+  .stage-chip[data-state="blocked"] { color: #FFB4B4; border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.08); }
+  .stage-chip[data-state="blocked"] .dot { background: var(--crimson); }
+
+  /* terminal */
+  .term { height: 340px; overflow-y: auto; padding: 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11.8px; line-height: 1.75; }
+  .term .ln { display: flex; gap: 10px; white-space: pre-wrap; word-break: break-word; }
+  .term .ln .t { color: #3E4756; flex: none; font-size: 10.5px; padding-top: 1px; }
+  .term .ln .m { flex: 1; min-width: 0; }
+  .ln-cmd .m { color: var(--cyan); }
+  .ln-info .m { color: #A9B4C4; }
+  .ln-ok .m { color: #58D9AE; }
+  .ln-warn .m { color: #F3B44A; }
+  .ln-error .m { color: #FF7B7B; }
+  .ln-muted .m { color: #6A7687; }
+  .term-empty { color: #3E4756; font-size: 11.5px; }
+
+  /* code */
+  pre.code { margin: 0; padding: 16px; overflow: auto; font-family: 'JetBrains Mono', monospace; font-size: 11.4px; line-height: 1.7; color: #C7D2E0; background: rgba(4,7,12,.55); border-radius: 10px; max-height: 420px; }
+  .tok-com { color: #4B5666; font-style: italic; }
+  .tok-str { color: #8BE9C0; }
+  .tok-num { color: #F3B44A; }
+  .tok-kw { color: #63D7FF; }
+  .tok-key { color: #B49BFF; }
+
+  /* misc */
+  .meter { height: 4px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .meter > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width .5s ease; }
+  .row-hover { transition: background .16s ease; }
+  .row-hover:hover { background: rgba(255,255,255,.035); }
+  .drawer {
+    position: fixed; top: 0; right: 0; height: 100%; width: min(500px, 100%);
+    background: rgba(9, 13, 20, 0.97); border-left: 1px solid var(--line-strong);
+    transform: translateX(102%); transition: transform .34s cubic-bezier(.22,.61,.36,1);
+    z-index: 60; display: flex; flex-direction: column; box-shadow: -30px 0 80px rgba(0,0,0,.5);
+  }
+  .drawer.open { transform: none; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 18px 20px 28px; }
+  .scrim { position: fixed; inset: 0; background: rgba(3,5,9,.62); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 55; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .toast-wrap { position: fixed; bottom: 18px; right: 18px; z-index: 90; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 36px)); }
+  .toast {
+    display: flex; gap: 9px; align-items: flex-start; padding: 11px 13px; border-radius: 10px;
+    background: rgba(13,19,28,.98); border: 1px solid var(--line-strong); font-size: 12.5px; color: var(--ink);
+    box-shadow: 0 16px 40px rgba(0,0,0,.45); animation: rise .28s ease both;
+  }
+  .toast.ok { border-color: rgba(16,185,129,.4); }
+  .toast.err { border-color: rgba(239,68,68,.4); }
+  .toast.warn { border-color: rgba(245,158,11,.4); }
+  .toast svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes dash { to { stroke-dashoffset: -32; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .skeleton { background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 6px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .grain::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; border-radius: inherit;
+    background-image: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px);
+    background-size: 3px 3px; mask-image: linear-gradient(to bottom, #000, transparent 60%);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent 60%);
+  }
+  @media (max-width: 480px) {
+    .term { height: 300px; font-size: 11px; }
+    .badge { font-size: 9.5px; padding: 4px 7px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="orb orb-a" aria-hidden="true"></div>
+<div class="orb orb-b" aria-hidden="true"></div>
+
+<!-- ───────────────────────────────────────────── status bar -->
+<header class="sticky top-0 z-40 border-b border-white/[0.06] bg-[#06080D]/85 backdrop-blur-xl">
+  <div class="wrap flex items-center gap-3 py-3">
+    <div class="flex items-center gap-2.5 mr-1">
+      <div class="relative grid place-items-center w-9 h-9 rounded-xl border border-cyan-400/30 bg-cyan-400/[0.07]">
+        <span class="mono text-[13px] font-bold text-[#00F0FF]">N</span>
+        <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#10B981] ring-2 ring-[#06080D]"></span>
+      </div>
+      <div class="leading-none">
+        <div class="font-extrabold tracking-[0.22em] text-[13px]">NEXUS</div>
+        <div class="mono text-[9px] tracking-[0.14em] text-[#5B6675] mt-1">CONTROL PLANE</div>
+      </div>
+    </div>
+    <div class="hidden sm:block h-6 w-px bg-white/10"></div>
+    <div class="flex items-center gap-1.5 overflow-x-auto scroll grow">
+      <span class="badge down" id="backendBadge"><span class="dot"></span><span id="backendText">detecting</span></span>
+      <span class="badge sandbox" id="modeBadge"><span class="dot"></span><span id="modeText">sandbox</span></span>
+      <span class="badge hidden md:inline-flex" id="regionBadge"><span class="dot"></span><span id="regionText">ap-south-1</span></span>
+      <span class="badge hidden lg:inline-flex" id="scoreBadge"><span class="dot"></span><span>integrity <b id="scoreText" class="font-semibold">—</b></span></span>
+    </div>
+    <div class="ml-auto flex items-center gap-2">
+      <span class="mono text-[10.5px] text-[#5B6675] hidden sm:block" id="clock">--:--:--</span>
+      <button class="btn btn-sm" data-action="reconnect" title="Re-detect the backend on 127.0.0.1:8000">
+        <i data-lucide="refresh-cw"></i><span class="hidden sm:inline">Reconnect</span>
+      </button>
+      <button class="btn btn-sm btn-primary" data-action="open-drawer" data-drawer="integrations">
+        <i data-lucide="plug-zap"></i><span>Connect</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap pb-16">
+
+  <!-- ───────────────────────────────────────────── hero + command center -->
+  <section class="pt-8 md:pt-12">
+    <div class="flex flex-wrap items-end justify-between gap-6">
+      <div class="max-w-2xl">
+        <div class="kicker mb-3 flex items-center gap-2">
+          <span class="inline-block w-1 h-1 rounded-full bg-[#00F0FF]"></span>
+          Obsidian Telemetry · Release Engineering
+        </div>
+        <h1 class="text-[26px] leading-[1.15] sm:text-[34px] md:text-[40px] font-extrabold tracking-tight">
+          Ship, secure and right-size<br class="hidden sm:block" />
+          <span class="bg-gradient-to-r from-[#00F0FF] via-[#5BF3E0] to-[#10B981] bg-clip-text text-transparent">every release, in one plane.</span>
+        </h1>
+        <p class="mt-3 text-[13.5px] leading-relaxed text-[#8A96A8] max-w-xl">
+          Eight gated stages from commit to telemetry. Real AWS, Render and GitHub connectors when keys exist — a deterministic embedded engine when they do not. Nothing here needs a build step.
+        </p>
+      </div>
+      <div class="hidden md:flex flex-col items-end gap-2">
+        <div class="kicker">session</div>
+        <div class="mono text-[11px] text-[#8A96A8] text-right leading-relaxed">
+          <div><span class="text-[#5B6675]">engine</span> <span id="engineLabel" class="text-[#C7D2E0]">embedded</span></div>
+          <div><span class="text-[#5B6675]">deploys</span> <span id="deployCount" class="text-[#C7D2E0]">0</span></div>
+          <div><span class="text-[#5B6675]">last sha</span> <span id="lastSha" class="text-[#C7D2E0]">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- command center -->
+    <div class="glass grain relative mt-7 p-4 md:p-5 overflow-hidden">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="terminal-square" class="w-4 h-4 text-[#00F0FF]"></i>
+          <span class="mono text-[10.5px] tracking-[0.16em] text-[#8A96A8]">COMMAND CENTER</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="mono text-[10px] text-[#5B6675]" for="roleSelect">role</label>
+          <select id="roleSelect" class="field !w-auto !py-1.5 !text-[11px]">
+            <option value="platform">Platform Engineer</option>
+            <option value="sre">SRE</option>
+            <option value="security">Security Lead</option>
+            <option value="finops">FinOps</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_170px_auto]">
+        <div>
+          <label class="label" for="repoInput">repository</label>
+          <div class="relative">
+            <i data-lucide="github" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5B6675]"></i>
+            <input id="repoInput" class="field !pl-9" type="text" value="sourabh7300/sourabh7300.github.io" spellcheck="false" autocomplete="off" placeholder="owner/repository" aria-label="GitHub repository owner/name" />
+          </div>
+        </div>
+        <div>
+          <label class="label" for="targetSelect">target</label>
+          <select id="targetSelect" class="field" aria-label="Deployment target">
+            <option value="render">Render</option>
+            <option value="aws">AWS</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <button id="runBtn" class="btn btn-primary h-[38px] w-full lg:w-auto px-5" data-action="run">
+            <i data-lucide="play"></i><span id="runLabel">Run pipeline</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button class="flex items-center gap-2 group" data-action="toggle-sandbox" aria-pressed="true" id="sandboxSwitch">
+          <span class="switch" id="sandboxKnob" role="switch" aria-checked="true" tabindex="0" aria-label="Sandbox mode"></span>
+          <span class="mono text-[10.5px] text-[#8A96A8] group-hover:text-[#C7D2E0]">1-click sandbox mode</span>
+        </button>
+        <span class="mono text-[10px] text-[#455061]">Ctrl/⌘ + Enter to run</span>
+        <span class="ml-auto mono text-[10px] text-[#455061]" id="runHint">events stream over SSE when the API answers</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────── quick actions -->
+  <section class="mt-5">
+    <div class="flex items-center justify-between mb-2.5">
+      <div class="kicker">quick actions</div>
+      <div class="mono text-[9.5px] text-[#455061]">scoped to <span id="roleEcho">platform engineer</span></div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2" id="quickActions">
+      <button class="btn !justify-start !px-3 !py-2.5 !text-[12px]" data-action="qa" data-qa="deploy" data-roles="platform,sre">
+        <i data-lucide="rocket" class="!w-4 !h-4 text-[#00F0FF]"></i><span class="truncate">Deploy Microservice</span>
+      </button>
+      <button class="btn !justify-start !px-3 !py-2.5 !text-[12px]" data-action="qa" data-qa="ec2" data-roles="platform,sre">
+        <i data-lucide="server" class="!w-4 !h-4 text-[#00F0FF]"></i><span class="truncate">Provision EC2</span>
+      </button>
+      <button class="btn !justify-start !px-3 !py-2.5 !text-[12px]" data-action="qa" data-qa="s3" data-roles="platform,sre,finops">
+        <i data-lucide="database" class="!w-4 !h-4 text-[#10B981]"></i><span class="truncate">Provision S3</span>
+      </button>
+      <button class="btn !justify-start !px-3 !py-2.5 !text-[12px]" data-action="qa" data-qa="rollout" data-roles="platform,sre">
+        <i data-lucide="git-branch" class="!w-4 !h-4 text-[#10B981]"></i><span class="truncate">Render Rollout</span>
+      </button>
+      <button class="btn !justify-start !px-3 !py-2.5 !text-[12px]" data-action="qa" data-qa="audit" data-roles="security,platform,sre">
+        <i data-lucide="shield-alert" class="!w-4 !h-4 text-[#F59E0B]"></i><span class="truncate">Audit Secrets</span>
+      </button>
+      <button class="btn !justify-start !px-3 !py-2.5 !text-[12px]" data-action="qa" data-qa="finops" data-roles="finops,platform">
+        <i data-lucide="piggy-bank" class="!w-4 !h-4 text-[#F59E0B]"></i><span class="truncate">Cost Right-Sizing</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────────── topology -->
+  <section class="mt-6 glass p-4 md:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+      <div class="flex items-center gap-2">
+        <i data-lucide="waypoints" class="w-4 h-4 text-[#00F0FF]"></i>
+        <span class="mono text-[10.5px] tracking-[0.16em] text-[#8A96A8]">RELEASE TOPOLOGY</span>
+      </div>
+      <div class="mono text-[10px] text-[#5B6675]" id="stageCaption">idle · 8 stages armed</div>
+    </div>
+    <div class="hidden sm:block">
+      <svg class="stage-svg" viewBox="0 0 1000 140" role="img" aria-label="Eight stage release pipeline: plan, secret scan, build, test, security gate, provision, deploy, monitor">
+        <defs>
+          <radialGradient id="nGlow"><stop offset="0%" stop-color="#00F0FF" stop-opacity=".22"/><stop offset="100%" stop-color="#00F0FF" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g id="stageSvg">
+          <path class="flow" d="M82 62 H168" /><path class="flow" d="M202 62 H288" /><path class="flow" d="M322 62 H408" />
+          <path class="flow" d="M442 62 H528" /><path class="flow" d="M562 62 H648" /><path class="flow" d="M682 62 H768" />
+          <path class="flow" d="M802 62 H888" />
+          <path class="flow-hot" id="flowHot" d="M82 62 H888" />
+          <!-- nodes injected by JS -->
+        </g>
+      </svg>
+    </div>
+    <div class="sm:hidden grid grid-cols-2 gap-1.5 mt-3" id="stageChips"></div>
+  </section>
+
+  <!-- ───────────────────────────────────────────── studio + rail -->
+  <section class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+    <!-- studio -->
+    <div class="glass overflow-hidden flex flex-col">
+      <div class="flex items-center gap-1 px-2.5 py-2 border-b border-white/[0.07] overflow-x-auto scroll" role="tablist" aria-label="Workspace panels">
+        <button class="tab" role="tab" aria-selected="true" data-action="tab" data-tab="terminal"><i data-lucide="terminal" class="!w-3.5 !h-3.5"></i>Terminal</button>
+        <button class="tab" role="tab" aria-selected="false" data-action="tab" data-tab="iac"><i data-lucide="file-code-2" class="!w-3.5 !h-3.5"></i>IaC Studio <span class="mono text-[9px] px-1 rounded bg-white/10" id="iacCount">0</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-action="tab" data-tab="security"><i data-lucide="shield-check" class="!w-3.5 !h-3.5"></i>Security</button>
+        <button class="tab" role="tab" aria-selected="false" data-action="tab" data-tab="telemetry"><i data-lucide="activity" class="!w-3.5 !h-3.5"></i>Telemetry</button>
+        <div class="ml-auto flex items-center gap-1 pl-2">
+          <button class="btn btn-sm !border-transparent !bg-transparent !px-2" data-action="clear-log" title="Clear terminal" aria-label="Clear terminal"><i data-lucide="eraser"></i></button>
+        </div>
+      </div>
+
+      <!-- terminal -->
+      <div id="panel-terminal" role="tabpanel">
+        <div class="term scroll" id="term" aria-live="polite" aria-label="Pipeline log">
+          <div class="term-empty" id="termEmpty">
+            <div class="mb-2 text-[#00F0FF]">$ nexus init</div>
+            <div>Engine ready. Enter <span class="text-[#C7D2E0]">owner/repo</span> and run the pipeline.</div>
+            <div class="mt-1">Stage events, security findings and generated IaC land here.</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 px-4 py-2 border-t border-white/[0.07] bg-black/20">
+          <span class="mono text-[10px] text-[#455061]" id="termStatus">idle</span>
+          <span class="mono text-[10px] text-[#455061]">exit <span id="exitCode">—</span></span>
+        </div>
+      </div>
+
+      <!-- iac -->
+      <div id="panel-iac" class="hidden" role="tabpanel">
+        <div class="flex items-center gap-1 px-2.5 py-2 border-b border-white/[0.07] overflow-x-auto scroll" id="iacTabs"></div>
+        <div class="p-3">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="mono text-[10px] text-[#5B6675]" id="iacMeta">no artifact generated yet</span>
+            <div class="flex gap-1.5">
+              <button class="btn btn-sm" data-action="copy-iac"><i data-lucide="copy"></i>Copy</button>
+              <button class="btn btn-sm" data-action="download-iac"><i data-lucide="download"></i>Download</button>
+            </div>
+          </div>
+          <pre class="code scroll"><code id="iacCode">Run a pipeline to generate a Dockerfile, render.yaml, main.tf, a deploy workflow and nginx.conf.</code></pre>
+        </div>
+      </div>
+
+      <!-- security -->
+      <div id="panel-security" class="hidden p-4" role="tabpanel">
+        <div class="grid gap-4 sm:grid-cols-[150px_minmax(0,1fr)]">
+          <div class="flex flex-col items-center justify-center gap-2 py-2">
+            <div class="relative grid place-items-center w-[112px] h-[112px] rounded-full" id="secRing" style="background:conic-gradient(#2A3444 0deg, #2A3444 360deg)">
+              <div class="grid place-items-center w-[88px] h-[88px] rounded-full bg-[#0A0F18]">
+                <div class="text-center">
+                  <div class="text-[26px] font-extrabold leading-none" id="secScore">—</div>
+                  <div class="mono text-[8.5px] tracking-[0.14em] text-[#5B6675] mt-1">/100</div>
+                </div>
+              </div>
+            </div>
+            <span class="badge" id="secVerdict"><span class="dot"></span><span>not scanned</span></span>
+            <span class="mono text-[9.5px] text-[#455061]" id="secFiles">0 files</span>
+          </div>
+          <div class="min-w-0">
+            <div class="kicker mb-2">findings</div>
+            <div id="secFindings" class="space-y-1.5">
+              <div class="mono text-[11px] text-[#455061]">No scan yet. The gate blocks the pipeline on any critical credential shape.</div>
+            </div>
+            <div class="kicker mt-4 mb-2">remediation</div>
+            <ol id="secRemediation" class="space-y-1.5 text-[11.5px] text-[#8A96A8] list-decimal list-inside"></ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- telemetry -->
+      <div id="panel-telemetry" class="hidden p-4" role="tabpanel">
+        <div class="grid gap-3 sm:grid-cols-4" id="metricsGrid">
+          <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">cpu</div><div class="text-[22px] font-bold mt-1" id="mCpu">—</div></div>
+          <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">memory</div><div class="text-[22px] font-bold mt-1" id="mMem">—</div></div>
+          <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">window</div><div class="text-[22px] font-bold mt-1" id="mWin">—</div></div>
+          <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">state</div><div class="text-[22px] font-bold mt-1 capitalize" id="mState">—</div></div>
+        </div>
+        <div class="mt-3 rounded-lg border border-white/[0.07] bg-black/25 p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="kicker">cpu · last 60m</span>
+            <span class="mono text-[10px] text-[#5B6675]" id="chartHint">sampled</span>
+          </div>
+          <svg viewBox="0 0 520 120" class="w-full h-[120px]" id="cpuChart" role="img" aria-label="CPU utilization trend"></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- right rail -->
+    <div class="grid gap-4 content-start">
+      <!-- registry -->
+      <div class="glass p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2"><i data-lucide="boxes" class="w-4 h-4 text-[#00F0FF]"></i><span class="mono text-[10.5px] tracking-[0.16em] text-[#8A96A8]">FLEET</span></div>
+          <button class="btn btn-sm !border-transparent !bg-transparent !px-2" data-action="refresh-resources" aria-label="Refresh fleet"><i data-lucide="refresh-cw"></i></button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <div><div class="text-[19px] font-bold leading-none" id="fleetTotal">—</div><div class="mono text-[9px] text-[#5B6675] mt-1">INSTANCES</div></div>
+          <div><div class="text-[19px] font-bold leading-none text-[#10B981]" id="fleetRunning">—</div><div class="mono text-[9px] text-[#5B6675] mt-1">RUNNING</div></div>
+          <div><div class="text-[19px] font-bold leading-none text-[#F59E0B]" id="fleetIdle">—</div><div class="mono text-[9px] text-[#5B6675] mt-1">IDLE</div></div>
+        </div>
+        <div id="resourcesList" class="space-y-1.5 max-h-[210px] overflow-y-auto scroll"></div>
+        <button class="btn btn-sm w-full mt-3" data-action="open-drawer" data-drawer="finops">
+          <i data-lucide="piggy-bank"></i>Open FinOps · save <span id="saveChip" class="text-[#10B981]">$—</span>/mo
+        </button>
+      </div>
+
+      <!-- healer -->
+      <div class="glass p-4 relative overflow-hidden">
+        <div class="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-[#10B981]/10 blur-2xl pointer-events-none"></div>
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2"><i data-lucide="heart-pulse" class="w-4 h-4 text-[#10B981]"></i><span class="mono text-[10.5px] tracking-[0.16em] text-[#8A96A8]">SELF-HEALING</span></div>
+          <span class="badge" id="healBadge"><span class="dot"></span><span>standby</span></span>
+        </div>
+        <p class="text-[12.5px] leading-relaxed text-[#8A96A8]">Probe a live URL, diagnose the failing signal, and rehearse a zero-downtime blue/green rollback before it is needed.</p>
+        <div class="mt-3 flex gap-2">
+          <input id="healUrl" class="field !text-[11.5px]" placeholder="https://nexus-api.onrender.com/health" autocomplete="off" aria-label="Health check URL" />
+          <button class="btn btn-sm shrink-0" data-action="open-drawer" data-drawer="healer"><i data-lucide="stethoscope"></i>Open</button>
+        </div>
+      </div>
+
+      <!-- session / connectors -->
+      <div class="glass p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2"><i data-lucide="cable" class="w-4 h-4 text-[#00F0FF]"></i><span class="mono text-[10.5px] tracking-[0.16em] text-[#8A96A8]">CONNECTORS</span></div>
+          <span class="mono text-[9.5px] text-[#455061]" id="connSummary">0 live</span>
+        </div>
+        <div class="space-y-2" id="connList"></div>
+        <button class="btn btn-sm w-full mt-3" data-action="open-drawer" data-drawer="integrations"><i data-lucide="plus"></i>Manage connections</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="mt-10 flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-white/[0.06]">
+    <div class="mono text-[10px] text-[#455061]">NEXUS v1.0.0 · OBSIDIAN TELEMETRY · SINGLE-FILE CLIENT</div>
+    <div class="mono text-[10px] text-[#455061]">FastAPI · SSE · boto3 · Render API · GitHub API</div>
+  </footer>
+</main>
+
+<!-- ───────────────────────────────────────────── drawers -->
+<div class="scrim" id="scrim" data-action="close-drawers" aria-hidden="true"></div>
+
+<aside class="drawer" id="drawer-integrations" role="dialog" aria-modal="true" aria-labelledby="integTitle" aria-hidden="true">
+  <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-white/[0.08]">
+    <div>
+      <div class="kicker mb-1">Quick-connect</div>
+      <h2 class="text-[17px] font-bold" id="integTitle">Integration drawer</h2>
+    </div>
+    <button class="btn btn-sm !border-transparent !bg-transparent !px-2" data-action="close-drawers" aria-label="Close"><i data-lucide="x"></i></button>
+  </div>
+  <div class="drawer-body scroll">
+    <p class="text-[12px] leading-relaxed text-[#8A96A8]">Credentials stay in this tab for the session, or in the backend <span class="mono text-[#C7D2E0]">.env</span>. Keys are never written to disk by this page and never rendered back.</p>
+
+    <div class="flex items-center justify-between gap-3 mt-4 p-3 rounded-xl border border-[#00F0FF]/20 bg-[#00F0FF]/[0.05]">
+      <div>
+        <div class="text-[12.5px] font-semibold" id="sandboxTitle">Sandbox mode is on</div>
+        <div class="mono text-[10px] text-[#5B6675] mt-0.5" id="sandboxSub">deterministic mock endpoints</div>
+      </div>
+      <button class="switch" id="drawerSandbox" role="switch" aria-checked="true" aria-label="Sandbox mode" data-action="toggle-sandbox"></button>
+    </div>
+
+    <div class="mt-5 space-y-4">
+      <!-- aws -->
+      <div class="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2"><span class="grid place-items-center w-7 h-7 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/25"><i data-lucide="cloud" class="w-3.5 h-3.5 text-[#F59E0B]"></i></span><span class="text-[13px] font-semibold">AWS</span></div>
+          <span class="badge" id="st-aws"><span class="dot"></span><span>sandbox</span></span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="col-span-2"><label class="label" for="awsKey">access key id</label><input id="awsKey" class="field" placeholder="AKIA…" autocomplete="off" spellcheck="false" /></div>
+          <div class="col-span-2"><label class="label" for="awsSecret">secret access key</label><input id="awsSecret" class="field" type="password" placeholder="••••••••" autocomplete="off" /></div>
+          <div><label class="label" for="awsRegion">region</label><input id="awsRegion" class="field" value="ap-south-1" autocomplete="off" spellcheck="false" /></div>
+          <div class="flex items-end"><button class="btn btn-sm w-full" data-action="test-integration" data-service="aws"><i data-lucide="zap"></i>Test</button></div>
+        </div>
+        <div class="mono text-[10px] text-[#5B6675] mt-2 min-h-[14px]" id="res-aws"></div>
+      </div>
+
+      <!-- render -->
+      <div class="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2"><span class="grid place-items-center w-7 h-7 rounded-lg bg-[#10B981]/10 border border-[#10B981]/25"><i data-lucide="hexagon" class="w-3.5 h-3.5 text-[#10B981]"></i></span><span class="text-[13px] font-semibold">Render</span></div>
+          <span class="badge" id="st-render"><span class="dot"></span><span>sandbox</span></span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="col-span-2"><label class="label" for="renderKey">api key</label><input id="renderKey" class="field" type="password" placeholder="rnd_…" autocomplete="off" /></div>
+          <div class="col-span-2"><label class="label" for="renderHook">deploy hook</label><input id="renderHook" class="field" placeholder="https://api.render.com/deploy/srv-…" autocomplete="off" spellcheck="false" /></div>
+          <div class="col-span-2"><button class="btn btn-sm w-full" data-action="test-integration" data-service="render"><i data-lucide="zap"></i>Test connection</button></div>
+        </div>
+        <div class="mono text-[10px] text-[#5B6675] mt-2 min-h-[14px]" id="res-render"></div>
+      </div>
+
+      <!-- github -->
+      <div class="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2"><span class="grid place-items-center w-7 h-7 rounded-lg bg-white/[0.06] border border-white/15"><i data-lucide="github" class="w-3.5 h-3.5"></i></span><span class="text-[13px] font-semibold">GitHub</span></div>
+          <span class="badge" id="st-github"><span class="dot"></span><span>sandbox</span></span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="col-span-2"><label class="label" for="ghToken">personal access token</label><input id="ghToken" class="field" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off" /></div>
+          <div class="col-span-2"><label class="label" for="repoMirror">repo scope</label><input id="repoMirror" class="field" value="sourabh7300/sourabh7300.github.io" autocomplete="off" spellcheck="false" /></div>
+          <div class="col-span-2"><button class="btn btn-sm w-full" data-action="test-integration" data-service="github"><i data-lucide="zap"></i>Test token</button></div>
+        </div>
+        <div class="mono text-[10px] text-[#5B6675] mt-2 min-h-[14px]" id="res-github"></div>
+      </div>
+    </div>
+
+    <div class="mt-4 rounded-xl border border-white/[0.08] bg-black/25 p-3">
+      <div class="kicker mb-2">backend env</div>
+      <pre class="mono text-[10px] leading-relaxed text-[#8A96A8] overflow-x-auto">AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_REGION=ap-south-1
+RENDER_API_KEY=
+RENDER_DEPLOY_HOOK=
+GITHUB_TOKEN=</pre>
+      <div class="mono text-[9.5px] text-[#455061] mt-2">Copy .env.example → .env and restart uvicorn.</div>
+    </div>
+  </div>
+  <div class="px-5 py-3 border-t border-white/[0.08] flex gap-2">
+    <button class="btn btn-sm flex-1" data-action="save-integrations"><i data-lucide="save"></i>Save to session</button>
+    <button class="btn btn-sm flex-1" data-action="close-drawers">Done</button>
+  </div>
+</aside>
+
+<aside class="drawer" id="drawer-finops" role="dialog" aria-modal="true" aria-labelledby="finopsTitle" aria-hidden="true">
+  <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-white/[0.08]">
+    <div><div class="kicker mb-1">FinOps</div><h2 class="text-[17px] font-bold" id="finopsTitle">Cost right-sizing</h2></div>
+    <div class="flex gap-1">
+      <button class="btn btn-sm !border-transparent !bg-transparent !px-2" data-action="refresh-cost" aria-label="Refresh cost"><i data-lucide="refresh-cw"></i></button>
+      <button class="btn btn-sm !border-transparent !bg-transparent !px-2" data-action="close-drawers" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+  </div>
+  <div class="drawer-body scroll">
+    <div class="grid grid-cols-3 gap-2">
+      <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">compute</div><div class="text-[18px] font-bold mt-1" id="foCompute">—</div></div>
+      <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">render</div><div class="text-[18px] font-bold mt-1" id="foRender">—</div></div>
+      <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">savings</div><div class="text-[18px] font-bold mt-1 text-[#10B981]" id="foSaving">—</div></div>
+    </div>
+    <div class="mt-4 flex items-center justify-between"><div class="kicker">recommendations</div><span class="mono text-[9.5px] text-[#455061]" id="foMode">sandbox</span></div>
+    <div class="mt-2 space-y-2" id="foList"><div class="mono text-[11px] text-[#455061]">Loading cost model…</div></div>
+    <div class="mt-4 rounded-xl border border-[#10B981]/25 bg-[#10B981]/[0.06] p-3">
+      <div class="text-[12.5px] font-semibold text-[#A9E8D4]">Apply the safe set</div>
+      <p class="text-[11.5px] text-[#8A96A8] mt-1">Stops instances under 5% CPU and adds a 30-day lifecycle to the build cache bucket. Sandbox actions are simulated and clearly labelled.</p>
+      <button class="btn btn-sm mt-2 !w-full" data-action="apply-savings"><i data-lucide="check-check"></i>Apply right-sizing</button>
+      <div class="mono text-[10px] text-[#5B6675] mt-2 min-h-[14px]" id="foResult"></div>
+    </div>
+  </div>
+</aside>
+
+<aside class="drawer" id="drawer-healer" role="dialog" aria-modal="true" aria-labelledby="healerTitle" aria-hidden="true">
+  <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-white/[0.08]">
+    <div><div class="kicker mb-1">AIOps</div><h2 class="text-[17px] font-bold" id="healerTitle">Self-healing drill</h2></div>
+    <button class="btn btn-sm !border-transparent !bg-transparent !px-2" data-action="close-drawers" aria-label="Close"><i data-lucide="x"></i></button>
+  </div>
+  <div class="drawer-body scroll">
+    <p class="text-[12px] leading-relaxed text-[#8A96A8]">A crash drill walks the real decision table: detect, diagnose, decide, roll back to the last healthy revision, verify, restore. Provide a URL to probe it for real.</p>
+    <div class="mt-4">
+      <label class="label" for="healDrawerUrl">health probe url (optional)</label>
+      <div class="flex gap-2">
+        <input id="healDrawerUrl" class="field" placeholder="https://your-service/health" autocomplete="off" spellcheck="false" />
+        <button class="btn btn-sm shrink-0" data-action="simulate"><i data-lucide="play"></i>Drill</button>
+      </div>
+    </div>
+    <div class="mt-4 grid grid-cols-2 gap-2" id="healSummary">
+      <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">severity</div><div class="text-[14px] font-bold mt-1 capitalize" id="healSeverity">—</div></div>
+      <div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"><div class="kicker">downtime</div><div class="text-[14px] font-bold mt-1" id="healDowntime">—</div></div>
+    </div>
+    <div class="mt-4">
+      <div class="kicker mb-2">incident timeline</div>
+      <div class="relative pl-4 border-l border-white/10 space-y-3" id="healTimeline">
+        <div class="mono text-[11px] text-[#455061]">No drill run yet.</div>
+      </div>
+    </div>
+    <div class="mt-4">
+      <div class="kicker mb-2">rollback plan</div>
+      <ol class="space-y-1.5 text-[11.5px] text-[#8A96A8] list-decimal list-inside" id="healPlan"></ol>
+    </div>
+  </div>
+</aside>
+
+<div class="toast-wrap" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script>
+/* NEXUS client — part A: state, deterministic embedded engine, generators. */
+(function () {
+  'use strict';
+
+  var STAGES = [
+    { id: 'plan', label: 'Plan', icon: 'map' },
+    { id: 'secret-scan', label: 'Secrets', icon: 'key-round' },
+    { id: 'build', label: 'Build', icon: 'hammer' },
+    { id: 'test', label: 'Test', icon: 'flask-conical' },
+    { id: 'security-gate', label: 'Gate', icon: 'shield-check' },
+    { id: 'provision', label: 'Provision', icon: 'server' },
+    { id: 'deploy', label: 'Deploy', icon: 'rocket' },
+    { id: 'monitor', label: 'Monitor', icon: 'activity' }
+  ];
+
+  var state = {
+    backend: null,
+    backendMode: 'sandbox',
+    sandbox: true,
+    running: false,
+    role: 'platform',
+    repo: 'sourabh7300/sourabh7300.github.io',
+    target: 'render',
+    stages: {},
+    logs: [],
+    termTab: 'terminal',
+    iac: [],
+    detection: null,
+    activeIac: 0,
+    scan: null,
+    metrics: null,
+    points: [],
+    resources: null,
+    cost: null,
+    lastSha: '',
+    deploys: 0,
+    runToken: 0,
+    creds: {}
+  };
+
+  var API = (location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port === '8000'
+    ? ''
+    : 'http://127.0.0.1:8000';
+
+  // A https page cannot call the http loopback API (mixed content), so skip detection there.
+  var CAN_REACH_API = !(location.protocol === 'https:' && !/^(127\.0\.0\.1|localhost)$/.test(location.hostname));
+
+  var INSTANCES = [
+    { id: 'i-0a7f3c21e9d4b812', name: 'nexus-api-prod', type: 't3.medium', state: 'running', region: 'ap-south-1', az: 'ap-south-1a', cpu: 34, private_ip: '10.0.1.24', monthly_usd: 34.0 },
+    { id: 'i-0b18d4f0c7aa3912', name: 'nexus-worker-prod', type: 't3.small', state: 'running', region: 'ap-south-1', az: 'ap-south-1b', cpu: 61, private_ip: '10.0.1.31', monthly_usd: 17.0 },
+    { id: 'i-09c2aa41f0d5e733', name: 'nexus-staging-api', type: 't3.small', state: 'stopped', region: 'ap-south-1', az: 'ap-south-1a', cpu: 0, private_ip: '10.0.2.11', monthly_usd: 0.0 },
+    { id: 'i-0712bb9c3ee1f008', name: 'nexus-batch-legacy', type: 'm5.large', state: 'stopped', region: 'ap-south-1', az: 'ap-south-1c', cpu: 0, private_ip: '10.0.3.9', monthly_usd: 0.0 },
+    { id: 'i-05d9e7aa21c4b6f3', name: 'nexus-queue-idle', type: 't3.micro', state: 'running', region: 'ap-south-1', az: 'ap-south-1b', cpu: 3, private_ip: '10.0.1.44', monthly_usd: 7.5 }
+  ];
+
+  var BUCKETS = [
+    { name: 'nexus-prod-assets', region: 'ap-south-1', objects: 18421, gb: 96.4, public: false },
+    { name: 'nexus-build-cache', region: 'ap-south-1', objects: 5210, gb: 41.2, public: false },
+    { name: 'nexus-public-images', region: 'ap-south-1', objects: 812, gb: 3.1, public: true }
+  ];
+
+  var SERVICES = [
+    { id: 'srv-nexus-api', name: 'nexus-api', type: 'web_service', region: 'singapore', branch: 'main', url: 'https://nexus-api.onrender.com', status: 'live', instances: 2 },
+    { id: 'srv-nexus-web', name: 'nexus-web', type: 'static_site', region: 'oregon', branch: 'main', url: 'https://nexus-web.onrender.com', status: 'live', instances: 1 },
+    { id: 'srv-nexus-docs', name: 'nexus-docs', type: 'static_site', region: 'oregon', branch: 'docs', url: 'https://nexus-docs.onrender.com', status: 'live', instances: 1 }
+  ];
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function clockTime() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+  }
+  function usd(n) { return '$' + Number(n || 0).toFixed(2); }
+  function slug(repo) {
+    var parts = String(repo || '').split('/');
+    var name = (parts[1] || parts[0] || 'nexus-app').replace(/\.git$/, '');
+    return name.replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'nexus-app';
+  }
+  function detect(repo) {
+    var l = String(repo || '').toLowerCase();
+    var node = /(node|vite|next|react|vue|svelte|web|ui|frontend)/.test(l);
+    return {
+      stack: node ? 'node' : 'python',
+      language: node ? 'javascript' : 'python',
+      package_manager: node ? 'npm' : 'pip',
+      framework: node ? 'vite' : 'fastapi',
+      slug: slug(repo),
+      entrypoint: node ? 'dist' : 'app.main:app',
+      port: node ? 8080 : 8000,
+      has_dockerfile: /web|ui/.test(l),
+      confidence: 0.86
+    };
+  }
+
+  /* ───────────────────────────────────────── IaC generators (mirror of backend) */
+  function dockerfile(det) {
+    if (det.stack === 'node') {
+      return [
+        '# syntax=docker/dockerfile:1.7',
+        'FROM node:20-alpine AS deps',
+        'WORKDIR /app',
+        'COPY package*.json ./',
+        'RUN npm ci --omit=dev',
+        '',
+        'FROM node:20-alpine AS build',
+        'WORKDIR /app',
+        'COPY --from=deps /app/node_modules ./node_modules',
+        'COPY . .',
+        'RUN npm run build',
+        '',
+        'FROM nginx:1.27-alpine AS runtime',
+        'COPY nginx.conf /etc/nginx/conf.d/default.conf',
+        'COPY --from=build /app/dist /usr/share/nginx/html',
+        'EXPOSE 8080',
+        'HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/health || exit 1',
+        'CMD ["nginx", "-g", "daemon off;"]'
+      ].join('\n');
+    }
+    return [
+      '# syntax=docker/dockerfile:1.7',
+      'FROM python:3.11-slim AS runtime',
+      'ENV PYTHONDONTWRITEBYTECODE=1 \\',
+      '    PYTHONUNBUFFERED=1 \\',
+      '    PIP_NO_CACHE_DIR=1',
+      'WORKDIR /app',
+      'COPY requirements.txt ./',
+      'RUN pip install -r requirements.txt',
+      'COPY . .',
+      'RUN useradd --uid 10001 --create-home appuser && chown -R appuser:appuser /app',
+      'USER 10001',
+      'EXPOSE 8000',
+      'HEALTHCHECK --interval=30s --timeout=3s --retries=3 \\',
+      '  CMD python -c "import urllib.request; urllib.request.urlopen(\'http://127.0.0.1:8000/health\')"',
+      'CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]'
+    ].join('\n');
+  }
+
+  function renderYaml(det) {
+    return [
+      '# Generated by NEXUS — safe defaults, secrets never inlined.',
+      'services:',
+      '  - type: web',
+      '    name: ' + det.slug,
+      '    runtime: docker',
+      '    dockerfilePath: ./Dockerfile',
+      '    plan: starter',
+      '    region: singapore',
+      '    branch: main',
+      '    autoDeploy: true',
+      '    healthCheckPath: /health',
+      '    envVars:',
+      '      - key: NEXUS_ENV',
+      '        value: production',
+      '      - key: AWS_REGION',
+      '        value: ap-south-1',
+      '      - key: GITHUB_TOKEN',
+      '        sync: false',
+      '',
+      '  - type: cron',
+      '    name: ' + det.slug + '-nightly-audit',
+      '    runtime: docker',
+      '    schedule: "0 2 * * *"',
+      '    dockerCommand: python -m app.audit'
+    ].join('\n');
+  }
+
+  function mainTf(det, region) {
+    return [
+      'terraform {',
+      '  required_version = ">= 1.7.0"',
+      '  required_providers {',
+      '    aws = {',
+      '      source  = "hashicorp/aws"',
+      '      version = "~> 5.60"',
+      '    }',
+      '  }',
+      '  backend "s3" {',
+      '    bucket         = "nexus-tf-state"',
+      '    key            = "' + det.slug + '/terraform.tfstate"',
+      '    region         = "' + region + '"',
+      '    dynamodb_table = "nexus-tf-locks"',
+      '    encrypt        = true',
+      '  }',
+      '}',
+      '',
+      'provider "aws" {',
+      '  region = var.region',
+      '  default_tags {',
+      '    tags = local.tags',
+      '  }',
+      '}',
+      '',
+      'variable "region" {',
+      '  type    = string',
+      '  default = "' + region + '"',
+      '}',
+      '',
+      'locals {',
+      '  tags = {',
+      '    Project     = "' + det.slug + '"',
+      '    Environment = "production"',
+      '    ManagedBy   = "nexus-control-plane"',
+      '  }',
+      '}',
+      '',
+      'resource "aws_ecr_repository" "app" {',
+      '  name                 = "' + det.slug + '"',
+      '  image_tag_mutability = "IMMUTABLE"',
+      '  image_scanning_configuration {',
+      '    scan_on_push = true',
+      '  }',
+      '}',
+      '',
+      'resource "aws_s3_bucket" "artifacts" {',
+      '  bucket = "' + det.slug + '-artifacts"',
+      '}',
+      '',
+      'resource "aws_s3_bucket_versioning" "artifacts" {',
+      '  bucket = aws_s3_bucket.artifacts.id',
+      '  versioning_configuration {',
+      '    status = "Enabled"',
+      '  }',
+      '}',
+      '',
+      'resource "aws_s3_bucket_public_access_block" "artifacts" {',
+      '  bucket                  = aws_s3_bucket.artifacts.id',
+      '  block_public_acls       = true',
+      '  block_public_policy     = true',
+      '  ignore_public_acls      = true',
+      '  restrict_public_buckets = true',
+      '}',
+      '',
+      'resource "aws_s3_bucket_lifecycle_configuration" "artifacts" {',
+      '  bucket = aws_s3_bucket.artifacts.id',
+      '  rule {',
+      '    id     = "expire-build-cache"',
+      '    status = "Enabled"',
+      '    filter { prefix = "cache/" }',
+      '    expiration { days = 30 }',
+      '  }',
+      '}',
+      '',
+      'output "repository_url" {',
+      '  value = aws_ecr_repository.app.repository_url',
+      '}'
+    ].join('\n');
+  }
+
+  function deployYml(det) {
+    return [
+      'name: nexus-release',
+      '',
+      'on:',
+      '  push:',
+      '    branches: [main]',
+      '  workflow_dispatch:',
+      '',
+      'permissions:',
+      '  contents: read',
+      '  packages: write',
+      '  id-token: write',
+      '',
+      'env:',
+      '  IMAGE: ghcr.io/${{ github.repository }}/' + det.slug,
+      '',
+      'jobs:',
+      '  verify:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - uses: actions/checkout@v4',
+      '      - uses: actions/setup-python@v5',
+      '        if: ${{ matrix.lang == \'python\' }}',
+      '        with:',
+      '          python-version: "3.11"',
+      '      - name: Install',
+      '        run: pip install -r requirements.txt',
+      '      - name: Lint',
+      '        run: ruff check .',
+      '      - name: Test',
+      '        run: pytest -q --cov=app --cov-fail-under=85',
+      '',
+      '  image:',
+      '    needs: verify',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - uses: actions/checkout@v4',
+      '      - uses: docker/setup-buildx-action@v3',
+      '      - uses: docker/login-action@v3',
+      '        with:',
+      '          registry: ghcr.io',
+      '          username: ${{ github.actor }}',
+      '          password: ${{ secrets.GITHUB_TOKEN }}',
+      '      - uses: docker/build-push-action@v6',
+      '        with:',
+      '          push: true',
+      '          tags: ${{ env.IMAGE }}:${{ github.sha }}',
+      '          cache-from: type=gha',
+      '          cache-to: type=gha,mode=max',
+      '',
+      '  deploy:',
+      '    needs: image',
+      '    runs-on: ubuntu-latest',
+      '    environment: production',
+      '    steps:',
+      '      - name: Trigger Render deploy',
+      '        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK"',
+      '        env:',
+      '          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}',
+      '      - name: Smoke test',
+      '        run: curl -fsS --retry 12 --retry-delay 10 https://' + det.slug + '.onrender.com/health'
+    ].join('\n');
+  }
+
+  var NGINX = [
+    'server {',
+    '  listen 8080;',
+    '  server_name _;',
+    '  root /usr/share/nginx/html;',
+    '  index index.html;',
+    '  location / { try_files $uri $uri/ /index.html; }',
+    '  location = /health { default_type text/plain; return 200 "ok"; }',
+    '  add_header X-Content-Type-Options nosniff always;',
+    '  add_header X-Frame-Options SAMEORIGIN always;',
+    '}'
+  ].join('\n');
+
+  function buildIac(det, region) {
+    return [
+      { name: 'Dockerfile', language: 'docker', content: dockerfile(det) },
+      { name: 'render.yaml', language: 'yaml', content: renderYaml(det) },
+      { name: 'main.tf', language: 'hcl', content: mainTf(det, region || 'ap-south-1') },
+      { name: '.github/workflows/deploy.yml', language: 'yaml', content: deployYml(det) },
+      { name: 'nginx.conf', language: 'nginx', content: NGINX }
+    ];
+  }
+
+  /* ───────────────────────────────────────── embedded engine */
+  function localScan() {
+    return {
+      score: 94,
+      blocked: false,
+      scanned_files: 7,
+      verdict: 'review',
+      findings: [{
+        rule: 'hardcoded-password',
+        label: 'Hardcoded password',
+        severity: 'medium',
+        file: 'app/settings.py',
+        line: 3,
+        proof: 'PASSW…ease',
+        fix: 'Move the secret to an environment variable and never commit a default password.'
+      }],
+      remediation: ['Move the secret to an environment variable and never commit a default password.']
+    };
+  }
+
+  function localResources() {
+    var running = INSTANCES.filter(function (i) { return i.state === 'running'; });
+    var idle = running.filter(function (i) { return Number(i.cpu) < 5; });
+    return {
+      aws: { mode: 'sandbox', instances: INSTANCES, buckets: BUCKETS },
+      render: { mode: 'sandbox', services: SERVICES },
+      summary: {
+        instances: INSTANCES.length,
+        running: running.length,
+        idle: idle.length,
+        monthly_usd: Math.round(running.reduce(function (a, i) { return a + Number(i.monthly_usd || 0); }, 0) * 100) / 100,
+        idle_savings_usd: Math.round(idle.reduce(function (a, i) { return a + Number(i.monthly_usd || 0); }, 0) * 100) / 100
+      }
+    };
+  }
+
+  function localCost() {
+    var running = INSTANCES.filter(function (i) { return i.state === 'running'; });
+    var idle = running.filter(function (i) { return Number(i.cpu) < 5; });
+    var recs = idle.map(function (i) {
+      return {
+        id: i.id, name: i.name, action: 'stop', saving_usd: i.monthly_usd,
+        why: 'CPU ' + i.cpu + '% averaged — this instance is doing nothing.'
+      };
+    }).concat([{
+      id: 's3-lifecycle', name: 'nexus-build-cache', action: 'lifecycle 30d', saving_usd: 4.8,
+      why: 'Build cache objects are never read after 30 days.'
+    }]);
+    return {
+      compute: { instances: running, monthly_usd: Math.round(running.reduce(function (a, i) { return a + Number(i.monthly_usd || 0); }, 0) * 100) / 100 },
+      render: { services: SERVICES, monthly_usd: SERVICES.length * 7 },
+      idle: idle,
+      recommendations: recs,
+      total_saving_usd: Math.round((idle.reduce(function (a, i) { return a + Number(i.monthly_usd || 0); }, 0) + 4.8) * 100) / 100,
+      mode: 'sandbox'
+    };
+  }
+
+  function healResult(sha) {
+    var base = sha || 'a41f9c2';
+    var prev = base.slice(0, 4) + 'e7b';
+    return {
+      diagnosis: {
+        severity: 'critical',
+        cause: 'Upstream 502: the new release is not answering through the proxy (port, health path or crash loop).',
+        rollback: true,
+        signals: { status: 502, latency_ms: 3120, memory_pct: 91.4, restart_count: 4, error_rate_pct: 17.2, version: base }
+      },
+      rollback: {
+        from: base, to: prev, strategy: 'blue/green', downtime_seconds: 0,
+        steps: [
+          'Pin Render to revision ' + prev + ' (rollback keeps the build cache)',
+          'Wait for /health 200 on the new revision (max 120s)',
+          'Move the ALB target group to the healthy revision',
+          'Drain the failed revision after 30s of zero 5xx',
+          'Record the incident with the failing signal and the restored SHA'
+        ],
+        estimated_recovery_s: 95
+      },
+      events: [
+        { t: '+0s', kind: 'detect', text: 'Probe returned 502 three times in 30s — page is down.' },
+        { t: '+3s', kind: 'diagnose', text: 'Upstream 502: the new release is not answering through the proxy.' },
+        { t: '+6s', kind: 'decide', text: 'Rollback approved automatically (severity: critical).' },
+        { t: '+9s', kind: 'rollback', text: 'Rendering previous healthy revision ' + prev + '.' },
+        { t: '+71s', kind: 'verify', text: 'New revision answers /health 200 in 63ms.' },
+        { t: '+76s', kind: 'restore', text: 'Traffic restored. Downtime: 0s (blue/green drain).' },
+        { t: '+80s', kind: 'postmortem', text: 'Root cause filed: memory ceiling 512MB on the 502 build.' }
+      ],
+      outcome: { recovered: true, downtime_seconds: 0, restored_sha: prev }
+    };
+  }
+
+  function cpuPoints() {
+    var out = [];
+    for (var i = 0; i < 12; i++) {
+      var v = Math.round(28 + Math.sin(i / 1.7) * 11 + Math.cos(i / 2.3) * 6 + (i > 7 ? 6 : 0));
+      out.push({ t: String(i * 5), v: Math.max(6, Math.min(92, v)) });
+    }
+    out[out.length - 1].v = 34;
+    return out;
+  }
+
+  /* Local pipeline: same event contract as the SSE endpoint. */
+  function localPipeline(repo, target, onEvent, token) {
+    var det = detect(repo);
+    var sha = (repo.length * 7919 + 1234567).toString(16).slice(-7) || 'a41f9c2';
+    var scan = localScan();
+    var files = buildIac(det, 'ap-south-1');
+    var points = cpuPoints();
+    var alive = function () { return token === state.runToken; };
+
+    function emit(ev, data) { if (alive()) onEvent(ev, data); }
+
+    return (async function () {
+      emit('stage', { stage: 'plan', status: 'running' }); await sleep(220);
+      emit('log', { line: '$ nexus pipeline --repo ' + repo + ' --target ' + target, level: 'cmd' });
+      emit('log', { line: 'resolved default branch main at ' + sha + ' (sourabh)', level: 'info' });
+      emit('log', { line: 'mode: sandbox (embedded engine)', level: 'muted' }); await sleep(300);
+      emit('stage', { stage: 'plan', status: 'done' }); await sleep(120);
+
+      emit('stage', { stage: 'secret-scan', status: 'running' }); await sleep(280);
+      emit('log', { line: 'scanned ' + scan.scanned_files + ' files for credential shapes', level: 'info' });
+      scan.findings.forEach(function (f) {
+        emit('log', { line: '[' + f.severity + '] ' + f.file + ':' + f.line + ' ' + f.label + ' (' + f.proof + ')', level: 'warn' });
+      });
+      await sleep(260);
+      emit('stage', { stage: 'secret-scan', status: 'done' }); await sleep(120);
+
+      emit('stage', { stage: 'build', status: 'running' }); await sleep(240);
+      emit('log', { line: 'detected stack: ' + det.stack + ' (' + det.language + ', ' + det.package_manager + ')', level: 'info' });
+      files.slice(0, 3).forEach(function (f) {
+        emit('log', { line: 'generated ' + f.name + ' (' + f.content.split('\n').length + ' lines)', level: 'ok' });
+      });
+      emit('iac', { files: files, detection: det }); await sleep(240);
+      emit('log', { line: 'docker engine: sandbox-24.0 (embedded)', level: 'muted' });
+      emit('log', { line: 'docker build --target runtime -t ghcr.io/' + det.slug + ':' + sha + ' .  →  image 61.4MB', level: 'muted' });
+      await sleep(220);
+      emit('stage', { stage: 'build', status: 'done' }); await sleep(120);
+
+      emit('stage', { stage: 'test', status: 'running' }); await sleep(340);
+      emit('log', { line: 'pytest -q  →  38 passed, 0 failed (1.9s)', level: 'ok' });
+      emit('log', { line: 'coverage 91% (gate: 85%)', level: 'ok' }); await sleep(180);
+      emit('stage', { stage: 'test', status: 'done' }); await sleep(120);
+
+      emit('stage', { stage: 'security-gate', status: 'running' }); await sleep(260);
+      emit('security', scan);
+      emit('log', { line: 'integrity ' + scan.score + '/100 — gate passed', level: 'ok' });
+      await sleep(180);
+      emit('stage', { stage: 'security-gate', status: 'done' }); await sleep(120);
+
+      emit('stage', { stage: 'provision', status: 'running' }); await sleep(300);
+      if (target === 'aws' || target === 'hybrid') {
+        emit('log', { line: 'ec2 i-0c' + sha.slice(0, 6) + ' pending in ap-south-1', level: 'ok' });
+        emit('log', { line: 's3 ' + det.slug + '-artifacts ready (private, versioned)', level: 'ok' });
+      }
+      if (target === 'render' || target === 'hybrid') {
+        emit('log', { line: 'render services: nexus-api, nexus-web, nexus-docs', level: 'info' });
+      }
+      await sleep(240);
+      emit('stage', { stage: 'provision', status: 'done' }); await sleep(120);
+
+      emit('stage', { stage: 'deploy', status: 'running' }); await sleep(360);
+      emit('log', { line: target === 'aws' ? 'asg desired=2 healthy=2 — rolling image ghcr.io:' + sha : 'render deploy dep-' + sha.slice(0, 4) + ' accepted for ' + sha, level: 'ok' });
+      emit('log', { line: 'smoke: GET /health → 200 in 63ms', level: 'ok' }); await sleep(200);
+      emit('stage', { stage: 'deploy', status: 'done' }); await sleep(120);
+
+      emit('stage', { stage: 'monitor', status: 'running' }); await sleep(280);
+      var snap = { cpu_pct: points[points.length - 1].v, memory_pct: 58, window: '60m', anomalies: 'healthy' };
+      emit('metrics', { snapshot: snap, points: points });
+      emit('log', { line: 'aiops: cpu ' + snap.cpu_pct + '% memory 58% — within budget', level: 'ok' });
+      await sleep(200);
+      emit('stage', { stage: 'monitor', status: 'done' }); await sleep(120);
+
+      emit('done', {
+        ok: true, blocked: false, score: scan.score, sha: sha,
+        deploy: { id: 'dep-' + sha.slice(0, 4), status: 'live' },
+        duration_s: 11.4, target: target, repo: repo
+      });
+      emit('end', {});
+    })();
+  }
+
+  /* expose the shared surface to part B */
+  window.NEXUS = {
+    STAGES: STAGES, state: state, API: API, CAN_REACH_API: CAN_REACH_API,
+    INSTANCES: INSTANCES, BUCKETS: BUCKETS, SERVICES: SERVICES,
+    $: $, $$: $$, esc: esc, sleep: sleep, clockTime: clockTime, usd: usd,
+    slug: slug, detect: detect, buildIac: buildIac,
+    localScan: localScan, localResources: localResources, localCost: localCost,
+    healResult: healResult, cpuPoints: cpuPoints, localPipeline: localPipeline
+  };
+})();
+
+/* NEXUS client — part B: rendering, API bridge, interactions, boot. */
+(function () {
+  'use strict';
+
+  var N = window.NEXUS;
+  if (!N) { return; }
+
+  var STAGES = N.STAGES;
+  var state = N.state;
+  var API = N.API;
+  var CAN_REACH_API = N.CAN_REACH_API;
+  var $ = N.$;
+  var $$ = N.$$;
+  var esc = N.esc;
+  var sleep = N.sleep;
+  var clockTime = N.clockTime;
+  var usd = N.usd;
+  var slug = N.slug;
+
+  var COLOR = { cyan: '#00F0FF', emerald: '#10B981', amber: '#F59E0B', crimson: '#EF4444' };
+
+  /* ───────────────────────────────────────────── toasts */
+  function toast(message, kind) {
+    var wrap = $('#toasts');
+    if (!wrap) { return; }
+    var el = document.createElement('div');
+    el.className = 'toast ' + (kind || '');
+    var dot = kind === 'err' ? COLOR.crimson : kind === 'warn' ? COLOR.amber : COLOR.emerald;
+    el.innerHTML = '<span style="width:7px;height:7px;border-radius:99px;background:' + dot + ';margin-top:5px;flex:none"></span><span>' + esc(message) + '</span>';
+    wrap.appendChild(el);
+    setTimeout(function () {
+      el.style.transition = 'opacity .3s, transform .3s';
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(6px)';
+      setTimeout(function () { if (el.parentNode) { el.parentNode.removeChild(el); } }, 320);
+    }, 4200);
+    while (wrap.children.length > 4) { wrap.removeChild(wrap.firstChild); }
+  }
+
+  /* ───────────────────────────────────────────── topology */
+  function buildTopology() {
+    var svg = $('#stageSvg');
+    if (!svg) { return; }
+    var ns = 'http://www.w3.org/2000/svg';
+    var x0 = 60;
+    var gap = 125;
+    var cy = 58;
+    var frag = document.createDocumentFragment();
+
+    STAGES.forEach(function (stage, i) {
+      var cx = x0 + i * gap;
+      var g = document.createElementNS(ns, 'g');
+      g.setAttribute('data-stage', stage.id);
+      g.setAttribute('data-state', 'idle');
+
+      var pulse = document.createElementNS(ns, 'circle');
+      pulse.setAttribute('class', 'node-pulse');
+      pulse.setAttribute('cx', cx); pulse.setAttribute('cy', cy); pulse.setAttribute('r', 30);
+      g.appendChild(pulse);
+
+      var ring = document.createElementNS(ns, 'circle');
+      ring.setAttribute('class', 'node-ring');
+      ring.setAttribute('cx', cx); ring.setAttribute('cy', cy); ring.setAttribute('r', 20);
+      g.appendChild(ring);
+
+      var core = document.createElementNS(ns, 'circle');
+      core.setAttribute('class', 'node-core');
+      core.setAttribute('cx', cx); core.setAttribute('cy', cy); core.setAttribute('r', 3.5);
+      g.appendChild(core);
+
+      var num = document.createElementNS(ns, 'text');
+      num.setAttribute('class', 'node-num');
+      num.setAttribute('x', cx); num.setAttribute('y', cy + 12);
+      num.setAttribute('text-anchor', 'middle');
+      num.textContent = String(i + 1).padStart(2, '0');
+      g.appendChild(num);
+
+      var label = document.createElementNS(ns, 'text');
+      label.setAttribute('class', 'node-label');
+      label.setAttribute('x', cx); label.setAttribute('y', cy + 40);
+      label.setAttribute('text-anchor', 'middle');
+      label.textContent = stage.label;
+      g.appendChild(label);
+
+      var title = document.createElementNS(ns, 'title');
+      title.textContent = 'Stage ' + (i + 1) + ': ' + stage.label;
+      g.appendChild(title);
+
+      frag.appendChild(g);
+    });
+    svg.appendChild(frag);
+
+    var chips = $('#stageChips');
+    if (chips) {
+      chips.innerHTML = STAGES.map(function (s, i) {
+        return '<div class="stage-chip" data-chip="' + s.id + '" data-state="idle"><span class="dot"></span>' +
+          '<span class="text-[#3E4756]">' + String(i + 1).padStart(2, '0') + '</span><span>' + esc(s.label) + '</span></div>';
+      }).join('');
+    }
+  }
+
+  function renderStages() {
+    STAGES.forEach(function (s) {
+      var status = state.stages[s.id] || 'idle';
+      var g = document.querySelector('#stageSvg g[data-stage="' + s.id + '"]');
+      if (g) { g.setAttribute('data-state', status); }
+      var chip = document.querySelector('[data-chip="' + s.id + '"]');
+      if (chip) { chip.setAttribute('data-state', status); }
+    });
+    var hot = $('#flowHot');
+    if (hot) { hot.style.opacity = state.running ? '1' : '0'; }
+    var done = STAGES.filter(function (s) { return state.stages[s.id] === 'done'; }).length;
+    var blocked = STAGES.some(function (s) { return state.stages[s.id] === 'blocked'; });
+    var caption = $('#stageCaption');
+    if (caption) {
+      caption.textContent = state.running
+        ? 'streaming · ' + done + '/' + STAGES.length + ' stages complete'
+        : blocked ? 'halted at the security gate' : 'idle · ' + done + '/' + STAGES.length + ' stages complete';
+    }
+  }
+
+  function setStage(id, status) {
+    if (!id) { return; }
+    state.stages[id] = status;
+    renderStages();
+  }
+
+  /* ───────────────────────────────────────────── terminal */
+  function addLog(line, level) {
+    var term = $('#term');
+    if (!term) { return; }
+    var empty = $('#termEmpty');
+    if (empty) { empty.parentNode.removeChild(empty); }
+    var row = document.createElement('div');
+    row.className = 'ln ln-' + (level || 'info');
+    row.innerHTML = '<span class="t">' + clockTime() + '</span><span class="m">' + esc(line) + '</span>';
+    term.appendChild(row);
+    while (term.children.length > 500) { term.removeChild(term.firstChild); }
+    term.scrollTop = term.scrollHeight;
+  }
+
+  function clearLog() {
+    var term = $('#term');
+    if (term) { term.innerHTML = ''; }
+    $('#exitCode').textContent = '—';
+    setTermStatus('running');
+  }
+
+  function setTermStatus(text) {
+    var el = $('#termStatus');
+    if (el) { el.textContent = text; }
+  }
+
+  /* ───────────────────────────────────────────── tabs */
+  function setTab(name) {
+    state.termTab = name;
+    ['terminal', 'iac', 'security', 'telemetry'].forEach(function (t) {
+      var panel = document.getElementById('panel-' + t);
+      if (panel) { panel.classList.toggle('hidden', t !== name); }
+    });
+    $$('[data-action="tab"]').forEach(function (btn) {
+      btn.setAttribute('aria-selected', String(btn.getAttribute('data-tab') === name));
+    });
+  }
+
+  /* ───────────────────────────────────────────── code highlight */
+  var KW = /^(FROM|RUN|WORKDIR|ENV|EXPOSE|CMD|COPY|USER|HEALTHCHECK|ENTRYPOINT|ARG|AS|services|type|name|runtime|plan|region|branch|autoDeploy|healthCheckPath|envVars|key|value|sync|schedule|dockerCommand|terraform|required_version|required_providers|source|version|backend|bucket|encrypt|provider|variable|default|locals|tags|resource|image_tag_mutability|scan_on_push|status|rule|id|filter|prefix|expiration|days|output|on|push|branches|workflow_dispatch|permissions|jobs|runs-on|steps|uses|with|run|env|needs|environment|server|listen|server_name|root|index|location|return|add_header|always|true|false|Enabled|production)$/;
+
+  function highlight(code) {
+    var re = /(#[^\n]*|"[^"\n]*"|'[^'\n]*'|\b\d+(?:\.\d+)?\b|[A-Za-z_][A-Za-z0-9_-]*)/g;
+    var out = '';
+    var last = 0;
+    var m;
+    while ((m = re.exec(code)) !== null) {
+      out += esc(code.slice(last, m.index));
+      var tok = m[0];
+      var ch = tok.charAt(0);
+      if (ch === '#') {
+        out += '<span class="tok-com">' + esc(tok) + '</span>';
+      } else if (ch === '"' || ch === "'") {
+        out += '<span class="tok-str">' + esc(tok) + '</span>';
+      } else if (/^\d/.test(tok)) {
+        out += '<span class="tok-num">' + esc(tok) + '</span>';
+      } else if (KW.test(tok)) {
+        out += '<span class="tok-kw">' + esc(tok) + '</span>';
+      } else {
+        out += esc(tok);
+      }
+      last = m.index + tok.length;
+    }
+    out += esc(code.slice(last));
+    return out;
+  }
+
+  /* ───────────────────────────────────────────── IaC studio */
+  function renderIac(files, detection) {
+    state.iac = files || [];
+    state.detection = detection || state.detection;
+    var count = $('#iacCount');
+    if (count) { count.textContent = String(state.iac.length); }
+    var tabs = $('#iacTabs');
+    if (tabs) {
+      tabs.innerHTML = state.iac.map(function (f, i) {
+        return '<button class="tab" role="tab" data-action="iac-file" data-index="' + i + '">' +
+          '<i data-lucide="file-code" class="!w-3.5 !h-3.5"></i>' + esc(f.name) + '</button>';
+      }).join('');
+    }
+    if (state.iac.length) { selectIac(0); }
+    refreshIcons();
+  }
+
+  function selectIac(index) {
+    var file = state.iac[index];
+    if (!file) { return; }
+    state.activeIac = index;
+    $$('[data-action="iac-file"]').forEach(function (b) {
+      b.setAttribute('aria-selected', String(Number(b.getAttribute('data-index')) === index));
+    });
+    var code = $('#iacCode');
+    if (code) { code.innerHTML = highlight(file.content || ''); }
+    var meta = $('#iacMeta');
+    if (meta) {
+      meta.textContent = file.name + ' · ' + String((file.content || '').split('\n').length) + ' lines · ' + (file.language || 'text');
+    }
+  }
+
+  function activeContent() {
+    var f = state.iac[state.activeIac];
+    return f ? f.content : '';
+  }
+
+  function copyActive() {
+    var text = activeContent();
+    if (!text) { toast('Nothing generated yet', 'warn'); return; }
+    function done() { toast('Copied ' + state.iac[state.activeIac].name, 'ok'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+    } else {
+      fallbackCopy(text); done();
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* ignored */ }
+    document.body.removeChild(ta);
+  }
+
+  function downloadActive() {
+    var file = state.iac[state.activeIac];
+    if (!file) { toast('Nothing generated yet', 'warn'); return; }
+    var blob = new Blob([file.content], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = file.name.split('/').pop();
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('Downloaded ' + a.download, 'ok');
+  }
+
+  /* ───────────────────────────────────────────── security */
+  function renderSecurity(scan) {
+    if (!scan) { return; }
+    state.scan = scan;
+    var score = Math.max(0, Math.min(100, Number(scan.score || 0)));
+    var color = scan.blocked ? COLOR.crimson : score >= 90 ? COLOR.emerald : score >= 70 ? COLOR.amber : COLOR.crimson;
+    var ring = $('#secRing');
+    if (ring) {
+      ring.style.background = 'conic-gradient(' + color + ' 0deg, ' + color + ' ' + (score * 3.6).toFixed(1) + 'deg, #232C3A ' + (score * 3.6).toFixed(1) + 'deg)';
+    }
+    $('#secScore').textContent = String(score);
+    $('#secScore').style.color = color;
+    $('#secFiles').textContent = (scan.scanned_files || 0) + ' files scanned';
+
+    var verdict = $('#secVerdict');
+    if (verdict) {
+      var v = scan.blocked ? 'blocked' : (scan.verdict || (scan.findings && scan.findings.length ? 'review' : 'clean'));
+      var cls = scan.blocked ? 'down' : v === 'clean' ? 'live' : 'sandbox';
+      verdict.className = 'badge ' + cls;
+      verdict.innerHTML = '<span class="dot"></span><span>' + esc(v) + '</span>';
+    }
+
+    var list = $('#secFindings');
+    if (list) {
+      if (!scan.findings || !scan.findings.length) {
+        list.innerHTML = '<div class="mono text-[11px] text-[#10B981]">No credential shapes found.</div>';
+      } else {
+        list.innerHTML = scan.findings.map(function (f) {
+          var c = f.severity === 'critical' ? COLOR.crimson : f.severity === 'high' ? COLOR.amber : f.severity === 'medium' ? COLOR.cyan : '#8A96A8';
+          return '<div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5">' +
+            '<div class="flex items-center gap-2">' +
+            '<span class="mono text-[8.5px] uppercase tracking-wider px-1.5 py-0.5 rounded" style="color:' + c + ';background:' + c + '1A;border:1px solid ' + c + '44">' + esc(f.severity) + '</span>' +
+            '<span class="text-[11.5px] font-semibold">' + esc(f.label) + '</span></div>' +
+            '<div class="mono text-[10.5px] text-[#8A96A8] mt-1 break-all">' + esc(f.file) + ':' + esc(f.line) + ' · ' + esc(f.proof) + '</div>' +
+            '</div>';
+        }).join('');
+      }
+    }
+
+    var rem = $('#secRemediation');
+    if (rem) {
+      var steps = scan.remediation || [];
+      rem.innerHTML = steps.length
+        ? steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('')
+        : '<li class="text-[#10B981] list-none">Nothing to fix — keep the gate on.</li>';
+    }
+
+    var badge = $('#scoreBadge');
+    if (badge) {
+      badge.className = 'badge hidden lg:inline-flex ' + (scan.blocked ? 'down' : score >= 90 ? 'live' : 'sandbox');
+      $('#scoreText').textContent = String(score);
+    }
+  }
+
+  /* ───────────────────────────────────────────── telemetry */
+  function renderMetrics(snapshot, points) {
+    state.metrics = snapshot || {};
+    state.points = points && points.length ? points : N.cpuPoints();
+    var s = state.metrics;
+    $('#mCpu').textContent = (s.cpu_pct != null ? s.cpu_pct : '—') + '%';
+    $('#mMem').textContent = (s.memory_pct != null ? s.memory_pct : '—') + '%';
+    $('#mWin').textContent = s.window || '—';
+    var stateEl = $('#mState');
+    if (stateEl) {
+      stateEl.textContent = s.anomalies || '—';
+      stateEl.style.color = s.anomalies === 'healthy' ? COLOR.emerald : s.anomalies === 'critical' ? COLOR.crimson : COLOR.amber;
+    }
+
+    var svg = $('#cpuChart');
+    if (!svg) { return; }
+    var vals = state.points.map(function (p) { return Number(p.v != null ? p.v : p.cpu) || 0; });
+    if (!vals.length) { vals = [0, 0]; }
+    var w = 520, h = 120, pad = 10;
+    var innerW = w - pad * 2;
+    var innerH = h - pad * 2;
+    var step = innerW / Math.max(1, vals.length - 1);
+    var pts = vals.map(function (v, i) {
+      var clamped = Math.max(0, Math.min(100, v));
+      return [pad + i * step, h - pad - (clamped / 100) * innerH];
+    });
+    var line = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    var area = line + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + (h - pad) + ' L' + pts[0][0].toFixed(1) + ' ' + (h - pad) + ' Z';
+    var grid = [0, 1, 2, 3].map(function (i) {
+      var y = pad + i * (innerH / 3);
+      return '<line x1="' + pad + '" x2="' + (w - pad) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,.06)" stroke-width="1"/>';
+    }).join('');
+    var last = pts[pts.length - 1];
+    svg.innerHTML = '<defs><linearGradient id="cpuFill" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#00F0FF" stop-opacity=".32"/>' +
+      '<stop offset="100%" stop-color="#00F0FF" stop-opacity="0"/></linearGradient></defs>' +
+      grid +
+      '<path d="' + area + '" fill="url(#cpuFill)"/>' +
+      '<path d="' + line + '" fill="none" stroke="#00F0FF" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3" fill="#00F0FF"/>';
+    var hint = $('#chartHint');
+    if (hint) { hint.textContent = vals.length + ' samples · peak ' + Math.max.apply(null, vals) + '%'; }
+  }
+
+  /* ───────────────────────────────────────────── fleet */
+  function renderResources(data) {
+    if (!data || !data.summary) { return; }
+    state.resources = data;
+    var s = data.summary;
+    $('#fleetTotal').textContent = String(s.instances);
+    $('#fleetRunning').textContent = String(s.running);
+    $('#fleetIdle').textContent = String(s.idle);
+    var chip = $('#saveChip');
+    if (chip) { chip.textContent = usd(s.idle_savings_usd); }
+
+    var list = $('#resourcesList');
+    if (!list) { return; }
+    var instances = (data.aws && data.aws.instances) || [];
+    if (!instances.length) {
+      list.innerHTML = '<div class="mono text-[10.5px] text-[#455061]">No instances returned.</div>';
+    } else {
+      list.innerHTML = instances.map(function (i) {
+        var live = i.state === 'running';
+        var c = live ? COLOR.emerald : '#5B6675';
+        return '<div class="row-hover flex items-center gap-2 px-2 py-1.5 rounded-md">' +
+          '<span style="width:6px;height:6px;border-radius:99px;background:' + c + ';flex:none"></span>' +
+          '<div class="min-w-0 flex-1"><div class="text-[11.5px] font-medium truncate">' + esc(i.name) + '</div>' +
+          '<div class="mono text-[9.5px] text-[#5B6675]">' + esc(i.type) + ' · ' + esc(i.region) + (live ? ' · cpu ' + esc(i.cpu) + '%' : '') + '</div></div>' +
+          '<span class="mono text-[10px] text-[#8A96A8]">' + (live ? usd(i.monthly_usd) : '—') + '</span>' +
+          '</div>';
+      }).join('');
+    }
+    var note = data.aws && data.aws.error ? '<div class="mono text-[9.5px] text-[#F59E0B] mt-2 break-words">' + esc(data.aws.error) + '</div>' : '';
+    if (note) { list.insertAdjacentHTML('beforeend', note); }
+    renderConnectors();
+  }
+
+  function renderConnectors() {
+    var items = [
+      { id: 'aws', label: 'AWS', note: state.creds.awsKey || state.creds.awsSecret ? 'keys in session' : 'sandbox telemetry', live: !!(state.creds.awsKey && state.creds.awsSecret) },
+      { id: 'render', label: 'Render', note: state.creds.renderKey || state.creds.renderHook ? 'hook/key in session' : 'sandbox services', live: !!(state.creds.renderKey || state.creds.renderHook) },
+      { id: 'github', label: 'GitHub', note: state.creds.ghToken ? 'fine-grained token' : 'public/sandbox tree', live: !!state.creds.ghToken }
+    ];
+    var host = $('#connList');
+    if (host) {
+      host.innerHTML = items.map(function (c) {
+        return '<div class="flex items-center gap-2">' +
+          '<span class="w-1.5 h-1.5 rounded-full" style="background:' + (c.live ? COLOR.emerald : '#39424F') + '"></span>' +
+          '<span class="text-[11.5px] w-14">' + esc(c.label) + '</span>' +
+          '<span class="mono text-[9.5px] text-[#5B6675] truncate flex-1">' + esc(c.note) + '</span>' +
+          '<span class="mono text-[8.5px] uppercase tracking-wider" style="color:' + (c.live ? COLOR.emerald : COLOR.amber) + '">' + (c.live ? 'live' : 'sandbox') + '</span>' +
+          '</div>';
+      }).join('');
+    }
+    var live = items.filter(function (c) { return c.live; }).length;
+    var summary = $('#connSummary');
+    if (summary) { summary.textContent = live + ' live · ' + (items.length - live) + ' sandbox'; }
+  }
+
+  /* ───────────────────────────────────────────── finops */
+  function renderCost(cost) {
+    if (!cost) { return; }
+    state.cost = cost;
+    $('#foCompute').textContent = usd(cost.compute && cost.compute.monthly_usd);
+    $('#foRender').textContent = usd(cost.render && cost.render.monthly_usd);
+    $('#foSaving').textContent = usd(cost.total_saving_usd);
+    var mode = $('#foMode');
+    if (mode) { mode.textContent = cost.mode || 'sandbox'; }
+
+    var list = $('#foList');
+    if (!list) { return; }
+    var recs = cost.recommendations || [];
+    list.innerHTML = recs.length ? recs.map(function (r) {
+      return '<div class="rounded-lg border border-white/[0.07] bg-white/[0.02] p-2.5">' +
+        '<div class="flex items-center justify-between gap-2">' +
+        '<span class="text-[12px] font-semibold truncate">' + esc(r.name) + '</span>' +
+        '<span class="mono text-[11px] text-[#10B981] shrink-0">' + usd(r.saving_usd) + '/mo</span></div>' +
+        '<div class="text-[11px] text-[#8A96A8] mt-1 leading-snug">' + esc(r.why) + '</div>' +
+        '<div class="flex items-center justify-between mt-2 gap-2">' +
+        '<span class="mono text-[9.5px] uppercase tracking-wider text-[#5B6675]">' + esc(r.action) + '</span>' +
+        '<button class="btn btn-sm !py-1 !text-[10.5px]" data-action="apply-one" data-id="' + esc(r.id) + '">Apply</button>' +
+        '</div></div>';
+    }).join('') : '<div class="mono text-[11px] text-[#455061]">No waste found. Nothing to right-size.</div>';
+  }
+
+  function applySavings(ids) {
+    var apply = ids && ids.length ? ids : ((state.cost && state.cost.recommendations) || [])
+      .filter(function (r) { return r.action === 'stop'; })
+      .map(function (r) { return r.id; });
+    if (!apply.length) { toast('No idle instances to stop', 'warn'); return; }
+    return cleanup(apply);
+  }
+
+  async function cleanup(ids) {
+    try {
+      var res;
+      if (state.backend === 'live') {
+        res = await apiPost('/api/cost/cleanup', { ids: ids });
+      } else {
+        var removed = ids.map(function (id) {
+          var row = N.INSTANCES.filter(function (i) { return i.id === id; })[0];
+          return { id: id, name: row ? row.name : id, saving_usd: row ? row.monthly_usd : 0 };
+        });
+        res = { ok: true, removed: removed, saved_monthly_usd: removed.reduce(function (a, r) { return a + Number(r.saving_usd || 0); }, 0), mode: 'sandbox' };
+      }
+      var text = 'saved ' + usd(res.saved_monthly_usd) + '/mo across ' + (res.removed || []).length + ' resource(s)' + (res.mode === 'sandbox' ? ' · sandbox simulation' : '');
+      var out = $('#foResult');
+      if (out) { out.textContent = text; }
+      addLog('$ nexus cost apply --ids ' + ids.join(',') + '  →  ' + text, 'ok');
+      toast('Right-sizing applied — ' + text, 'ok');
+      refreshResources();
+      refreshCost();
+    } catch (err) {
+      toast('Cleanup failed: ' + err.message, 'err');
+    }
+  }
+
+  /* ───────────────────────────────────────────── healer */
+  function renderHealer(result) {
+    if (!result || !result.diagnosis) { return; }
+    var diag = result.diagnosis;
+    $('#healSeverity').textContent = diag.severity || '—';
+    $('#healSeverity').style.color = diag.severity === 'critical' ? COLOR.crimson : diag.severity === 'warning' ? COLOR.amber : COLOR.emerald;
+    $('#healDowntime').textContent = ((result.outcome && result.outcome.downtime_seconds) || 0) + 's';
+
+    var badge = $('#healBadge');
+    if (badge) {
+      badge.className = 'badge live';
+      badge.innerHTML = '<span class="dot"></span><span>recovered</span>';
+    }
+
+    var tl = $('#healTimeline');
+    if (tl) {
+      tl.innerHTML = (result.events || []).map(function (e) {
+        var c = e.kind === 'detect' ? COLOR.crimson : e.kind === 'rollback' ? COLOR.amber : e.kind === 'restore' || e.kind === 'verify' ? COLOR.emerald : COLOR.cyan;
+        return '<div class="relative">' +
+          '<span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full ring-4 ring-[#090D14]" style="background:' + c + '"></span>' +
+          '<div class="flex items-baseline gap-2"><span class="mono text-[10px] text-[#5B6675]">' + esc(e.t) + '</span>' +
+          '<span class="mono text-[9px] uppercase tracking-wider" style="color:' + c + '">' + esc(e.kind) + '</span></div>' +
+          '<div class="text-[11.5px] text-[#A9B4C4] leading-snug mt-0.5">' + esc(e.text) + '</div></div>';
+      }).join('');
+    }
+
+    var plan = $('#healPlan');
+    if (plan) {
+      plan.innerHTML = ((result.rollback && result.rollback.steps) || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    }
+    addLog('$ nexus heal --drill  →  severity ' + diag.severity + ' · rollback to ' + (result.rollback && result.rollback.to), 'warn');
+  }
+
+  async function simulateHealer() {
+    var url = ($('#healDrawerUrl') && $('#healDrawerUrl').value.trim()) || ($('#healUrl') && $('#healUrl').value.trim()) || '';
+    openDrawer('healer');
+    try {
+      var res;
+      if (state.backend === 'live') {
+        res = await apiPost('/api/healer/simulate', { repo: state.repo, current_sha: state.lastSha, url: url, simulate: true });
+        if (res && res.result) { renderHealer(res.result); }
+        if (res && res.probe && res.probe.status) {
+          addLog('probe ' + res.probe.url + ' → ' + res.probe.status + ' in ' + res.probe.latency_ms + 'ms', res.probe.ok ? 'ok' : 'warn');
+        }
+      } else {
+        await sleep(320);
+        renderHealer(N.healResult(state.lastSha));
+      }
+      toast('Rollback drill complete — zero downtime', 'ok');
+    } catch (err) {
+      toast('Drill failed: ' + err.message, 'err');
+    }
+  }
+
+  /* ───────────────────────────────────────────── integrations */
+  function readCreds() {
+    var c = {};
+    try {
+      c = JSON.parse(sessionStorage.getItem('nexus.creds') || '{}') || {};
+    } catch (e) { c = {}; }
+    return c;
+  }
+
+  function saveCreds() {
+    var c = {
+      awsKey: ($('#awsKey') && $('#awsKey').value.trim()) || '',
+      awsSecret: ($('#awsSecret') && $('#awsSecret').value.trim()) || '',
+      awsRegion: ($('#awsRegion') && $('#awsRegion').value.trim()) || 'ap-south-1',
+      renderKey: ($('#renderKey') && $('#renderKey').value.trim()) || '',
+      renderHook: ($('#renderHook') && $('#renderHook').value.trim()) || '',
+      ghToken: ($('#ghToken') && $('#ghToken').value.trim()) || '',
+      repoMirror: ($('#repoMirror') && $('#repoMirror').value.trim()) || ''
+    };
+    state.creds = c;
+    try { sessionStorage.setItem('nexus.creds', JSON.stringify(c)); } catch (e) { /* storage may be blocked; state still holds them */ }
+    renderConnectors();
+    toast('Saved to this tab for the session', 'ok');
+  }
+
+  function fillCreds() {
+    var c = state.creds;
+    if ($('#awsKey')) { $('#awsKey').value = c.awsKey || ''; }
+    if ($('#awsSecret')) { $('#awsSecret').value = c.awsSecret || ''; }
+    if ($('#awsRegion')) { $('#awsRegion').value = c.awsRegion || 'ap-south-1'; }
+    if ($('#renderKey')) { $('#renderKey').value = c.renderKey || ''; }
+    if ($('#renderHook')) { $('#renderHook').value = c.renderHook || ''; }
+    if ($('#ghToken')) { $('#ghToken').value = c.ghToken || ''; }
+    if ($('#repoMirror')) { $('#repoMirror').value = c.repoMirror || state.repo; }
+  }
+
+  function setIntegrationBadge(service, mode, note) {
+    var el = document.getElementById('st-' + service);
+    if (!el) { return; }
+    el.className = 'badge ' + (mode === 'live' ? 'live' : 'sandbox');
+    el.innerHTML = '<span class="dot"></span><span>' + esc(mode) + '</span>';
+    el.title = note || '';
+  }
+
+  function localTest(service) {
+    var c = state.creds;
+    if (service === 'aws') {
+      if (!c.awsKey && !c.awsSecret) { return { ok: true, mode: 'sandbox', note: 'Sandbox AWS — 5 instances, 3 buckets.' }; }
+      if (!/^AKIA[0-9A-Z]{16}$/.test(c.awsKey || '')) { return { ok: false, mode: 'live', error: 'An access key id starts with AKIA followed by 16 uppercase characters.' }; }
+      if (!c.awsSecret || c.awsSecret.length < 20) { return { ok: false, mode: 'live', error: 'A secret access key is 40 characters.' }; }
+      return { ok: true, mode: 'live', note: 'Key shape accepted for region ' + (c.awsRegion || 'ap-south-1') + '.' };
+    }
+    if (service === 'render') {
+      if (!c.renderKey && !c.renderHook) { return { ok: true, mode: 'sandbox', note: 'Sandbox Render — 3 services, 2 deploys.' }; }
+      if (c.renderKey && !/^rnd_[A-Za-z0-9]{16,}$/.test(c.renderKey)) { return { ok: false, mode: 'live', error: 'A Render key starts with rnd_.' }; }
+      if (c.renderHook && !/^https?:\/\//.test(c.renderHook)) { return { ok: false, mode: 'live', error: 'The deploy hook must be an https URL.' }; }
+      return { ok: true, mode: 'live', note: 'Render connection accepted.' };
+    }
+    if (service === 'github') {
+      if (!c.ghToken) { return { ok: true, mode: 'sandbox', note: 'Sandbox GitHub — read-only mock tree.' }; }
+      if (!/^(ghp_|github_pat_|gho_|ghs_)[A-Za-z0-9_]{20,}$/.test(c.ghToken)) { return { ok: false, mode: 'live', error: 'A GitHub token starts with ghp_ or github_pat_.' }; }
+      return { ok: true, mode: 'live', note: 'Token shape accepted; repository will be read on the next call.' };
+    }
+    return { ok: false, mode: 'sandbox', error: 'Unknown service' };
+  }
+
+  async function testIntegration(service) {
+    var out = document.getElementById('res-' + service);
+    if (out) { out.textContent = 'testing…'; out.style.color = '#8A96A8'; }
+    var payload = {};
+    if (service === 'aws') { payload = { aws_access_key_id: state.creds.awsKey, aws_secret_access_key: state.creds.awsSecret, region: state.creds.awsRegion }; }
+    if (service === 'render') { payload = { render_api_key: state.creds.renderKey, render_deploy_hook: state.creds.renderHook }; }
+    if (service === 'github') { payload = { github_token: state.creds.ghToken, repo: state.creds.repoMirror }; }
+
+    var res;
+    if (state.backend === 'live') {
+      try {
+        var r = await apiPost('/api/integrations/test', { service: service, credentials: payload, sandbox: state.sandbox });
+        res = (r && r.result) || { ok: false, error: (r && r.error) || 'No result' };
+      } catch (err) {
+        res = localTest(service);
+      }
+    } else {
+      res = localTest(service);
+    }
+
+    var ok = !!res.ok;
+    setIntegrationBadge(service, ok ? (res.mode || 'sandbox') : 'down', res.note || res.error);
+    if (out) {
+      out.textContent = ok ? ('ok · ' + (res.mode || 'sandbox') + ' · ' + (res.note || 'connection accepted')) : ('failed · ' + (res.error || 'unknown error'));
+      out.style.color = ok ? (res.mode === 'live' ? COLOR.emerald : COLOR.amber) : COLOR.crimson;
+    }
+    toast(service.toUpperCase() + ' — ' + (ok ? (res.mode === 'live' ? 'credentials accepted' : 'sandbox verified') : (res.error || 'test failed')), ok ? 'ok' : 'err');
+  }
+
+  /* ───────────────────────────────────────────── drawers */
+  function openDrawer(name) {
+    closeDrawers();
+    var d = document.getElementById('drawer-' + name);
+    if (!d) { return; }
+    d.classList.add('open');
+    d.setAttribute('aria-hidden', 'false');
+    var scrim = $('#scrim');
+    if (scrim) { scrim.classList.add('open'); }
+    document.body.style.overflow = 'hidden';
+    if (name === 'finops') { refreshCost(); }
+    if (name === 'integrations') { fillCreds(); syncSandboxUi(); }
+    if (name === 'healer') {
+      var a = $('#healDrawerUrl');
+      var b = $('#healUrl');
+      if (a && b && b.value && !a.value) { a.value = b.value; }
+    }
+    refreshIcons();
+  }
+
+  function closeDrawers() {
+    $$('.drawer').forEach(function (d) {
+      d.classList.remove('open');
+      d.setAttribute('aria-hidden', 'true');
+    });
+    var scrim = $('#scrim');
+    if (scrim) { scrim.classList.remove('open'); }
+    document.body.style.overflow = '';
+  }
+
+  /* ───────────────────────────────────────────── sandbox + role */
+  function syncSandboxUi() {
+    $$('[data-action="toggle-sandbox"] .switch, #sandboxKnob, #drawerSandbox').forEach(function (sw) {
+      sw.setAttribute('aria-checked', String(state.sandbox));
+    });
+    var title = $('#sandboxTitle');
+    var sub = $('#sandboxSub');
+    if (title) { title.textContent = state.sandbox ? 'Sandbox mode is on' : 'Live mode requested'; }
+    if (sub) { sub.textContent = state.sandbox ? 'deterministic mock endpoints' : 'connector keys are used when present'; }
+    try { localStorage.setItem('nexus.sandbox', state.sandbox ? '1' : '0'); } catch (e) { /* ignore */ }
+  }
+
+  function toggleSandbox() {
+    state.sandbox = !state.sandbox;
+    syncSandboxUi();
+    toast(state.sandbox ? 'Sandbox mode on — deterministic telemetry' : 'Sandbox off — live connectors will be used', state.sandbox ? 'warn' : 'ok');
+  }
+
+  function applyRole(role) {
+    state.role = role;
+    var label = { platform: 'platform engineer', sre: 'sre', security: 'security lead', finops: 'finops' };
+    var echo = $('#roleEcho');
+    if (echo) { echo.textContent = label[role] || role; }
+    $$('#quickActions [data-qa]').forEach(function (btn) {
+      var roles = (btn.getAttribute('data-roles') || '').split(',');
+      var allowed = roles.indexOf(role) !== -1;
+      btn.disabled = !allowed;
+      btn.title = allowed ? '' : 'Not in scope for the ' + (label[role] || role) + ' role';
+    });
+    try { localStorage.setItem('nexus.role', role); } catch (e) { /* ignore */ }
+  }
+
+  function refreshIcons() {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      try { window.lucide.createIcons(); } catch (e) { /* icon set is optional */ }
+    }
+  }
+
+  /* ───────────────────────────────────────────── backend bridge */
+  async function apiGet(path) {
+    var r = await fetch(API + path, { cache: 'no-store' });
+    if (!r.ok) { throw new Error('HTTP ' + r.status); }
+    return r.json();
+  }
+
+  async function apiPost(path, body) {
+    var r = await fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    if (!r.ok) { throw new Error('HTTP ' + r.status); }
+    return r.json();
+  }
+
+  function setBackend(kind) {
+    state.backend = kind;
+    var badge = $('#backendBadge');
+    var text = $('#backendText');
+    var engine = $('#engineLabel');
+    if (kind === 'live') {
+      if (badge) { badge.className = 'badge live'; }
+      if (text) { text.textContent = 'LIVE · 127.0.0.1:8000'; }
+      if (engine) { engine.textContent = 'fastapi'; }
+      var hint = $('#runHint');
+      if (hint) { hint.textContent = 'SSE stream · /api/pipeline/stream'; }
+    } else {
+      if (badge) { badge.className = 'badge sandbox'; }
+      if (text) { text.textContent = 'EMBEDDED ENGINE'; }
+      if (engine) { engine.textContent = 'embedded'; }
+      var h2 = $('#runHint');
+      if (h2) { h2.textContent = 'embedded engine · identical workflow'; }
+    }
+  }
+
+  function setMode(mode) {
+    state.backendMode = mode;
+    var badge = $('#modeBadge');
+    var text = $('#modeText');
+    if (badge) { badge.className = 'badge ' + (mode === 'live' ? 'live' : 'sandbox'); }
+    if (text) { text.textContent = mode; }
+  }
+
+  async function detectBackend() {
+    if (!CAN_REACH_API) { setBackend('embedded'); setMode('sandbox'); return false; }
+    try {
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { ctrl.abort(); }, 1800);
+      var r = await fetch(API + '/api/health', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      if (!r.ok) { throw new Error('HTTP ' + r.status); }
+      var j = await r.json();
+      setBackend('live');
+      setMode(j.sandbox ? 'sandbox' : 'live');
+      if (j.providers) {
+        setIntegrationBadge('aws', j.providers.aws || 'sandbox');
+        setIntegrationBadge('render', j.providers.render || 'sandbox');
+        setIntegrationBadge('github', j.providers.github || 'sandbox');
+      }
+      var region = $('#regionText');
+      if (region && j.providers) { region.textContent = 'ap-south-1'; }
+      return true;
+    } catch (err) {
+      setBackend('embedded');
+      setMode('sandbox');
+      return false;
+    }
+  }
+
+  /* ───────────────────────────────────────────── resources + cost */
+  async function refreshResources() {
+    try {
+      var data = state.backend === 'live' ? await apiGet('/api/cloud/resources') : N.localResources();
+      renderResources(data);
+    } catch (err) {
+      renderResources(N.localResources());
+      addLog('resource refresh fell back to the embedded dataset (' + err.message + ')', 'muted');
+    }
+  }
+
+  async function refreshCost() {
+    try {
+      var data = state.backend === 'live' ? await apiGet('/api/cost/summary') : N.localCost();
+      renderCost(data);
+    } catch (err) {
+      renderCost(N.localCost());
+    }
+  }
+
+  /* ───────────────────────────────────────────── pipeline */
+  function handleEvent(type, data) {
+    if (type === 'stage') {
+      setStage(data.stage, data.status);
+      var name = (STAGES.filter(function (s) { return s.id === data.stage; })[0] || {}).label || data.stage;
+      if (data.status === 'running') { setTermStatus(name + ' · running'); }
+      if (data.status === 'blocked') { setTermStatus(name + ' · blocked'); setTab('security'); }
+      return;
+    }
+    if (type === 'log') { addLog(data.line, data.level); return; }
+    if (type === 'iac') { renderIac(data.files, data.detection); return; }
+    if (type === 'security') { renderSecurity(data); return; }
+    if (type === 'metrics') { renderMetrics(data.snapshot, data.points); return; }
+    if (type === 'done') {
+      var exit = $('#exitCode');
+      if (exit) { exit.textContent = data.ok ? '0' : '2'; }
+      if (data.sha) {
+        state.lastSha = data.sha;
+        var shaEl = $('#lastSha');
+        if (shaEl) { shaEl.textContent = data.sha; }
+      }
+      if (data.ok) {
+        state.deploys += 1;
+        var countEl = $('#deployCount');
+        if (countEl) { countEl.textContent = String(state.deploys); }
+        addLog('release ' + data.sha + ' live on ' + (data.target || state.target) + ' in ' + (data.duration_s || '—') + 's', 'ok');
+        toast('Release live — ' + (data.sha || '') + ' · integrity ' + data.score + '/100', 'ok');
+        refreshResources();
+      } else {
+        addLog('pipeline halted: ' + (data.reason || 'see the security gate'), 'error');
+        toast(data.reason || 'Pipeline halted', 'err');
+      }
+      return;
+    }
+    if (type === 'error') { addLog(data.message || 'stream error', 'error'); return; }
+    if (type === 'end') { setTermStatus('idle'); }
+  }
+
+  function streamPipeline(repo, target, token) {
+    return new Promise(function (resolve) {
+      var url = API + '/api/pipeline/stream?repo=' + encodeURIComponent(repo) +
+        '&target=' + encodeURIComponent(target) +
+        '&sandbox=' + (state.sandbox ? 'true' : 'false');
+      var es;
+      try { es = new EventSource(url); } catch (err) {
+        localPipeline(repo, target, handleEvent, token).then(resolve);
+        return;
+      }
+      var finished = false;
+      var gotStage = false;
+
+      ['stage', 'log', 'iac', 'security', 'metrics', 'done', 'error', 'end'].forEach(function (t) {
+        es.addEventListener(t, function (ev) {
+          var data = {};
+          try { data = JSON.parse(ev.data || '{}') || {}; } catch (e) { data = {}; }
+          if (t === 'stage') { gotStage = true; }
+          handleEvent(t, data);
+          if (t === 'end') { finish(); }
+        });
+      });
+
+      es.onerror = function () {
+        if (finished) { return; }
+        if (!gotStage) {
+          finished = true;
+          try { es.close(); } catch (e) { /* ignore */ }
+          addLog('backend stream unavailable — switching to the embedded engine', 'warn');
+          localPipeline(repo, target, handleEvent, token).then(resolve);
+        } else {
+          addLog('stream interrupted before completion', 'warn');
+          finish();
+        }
+      };
+
+      var guard = setTimeout(function () { if (!finished) { addLog('stream idle timeout', 'warn'); finish(); } }, 60000);
+
+      function finish() {
+        if (finished) { return; }
+        finished = true;
+        clearTimeout(guard);
+        try { es.close(); } catch (e) { /* ignore */ }
+        setTermStatus('idle');
+        resolve();
+      }
+    });
+  }
+
+  function localPipeline(repo, target, onEvent, token) {
+    return N.localPipeline(repo, target, onEvent, token);
+  }
+
+  async function runPipeline() {
+    if (state.running) { return; }
+    var repo = ($('#repoInput') && $('#repoInput').value.trim()) || '';
+    if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) {
+      toast('Use owner/repository, for example sourabh7300/nexus-control-plane', 'warn');
+      if ($('#repoInput')) { $('#repoInput').focus(); }
+      return;
+    }
+    state.repo = repo;
+    state.target = ($('#targetSelect') && $('#targetSelect').value) || 'render';
+    state.runToken += 1;
+    var token = state.runToken;
+    state.running = true;
+    state.stages = {};
+    STAGES.forEach(function (s) { state.stages[s.id] = 'idle'; });
+    state.iac = [];
+    state.scan = null;
+    state.metrics = null;
+    state.points = [];
+    renderStages();
+    clearLog();
+    setTab('terminal');
+
+    var btn = $('#runBtn');
+    var label = $('#runLabel');
+    if (btn) { btn.disabled = true; }
+    if (label) { label.textContent = 'Running'; }
+
+    var started = Date.now();
+    addLog('$ nexus pipeline --repo ' + repo + ' --target ' + state.target, 'cmd');
+
+    try {
+      if (state.backend === 'live') {
+        await streamPipeline(repo, state.target, token);
+      } else {
+        await localPipeline(repo, state.target, handleEvent, token);
+        toast('Embedded engine — sandbox telemetry', 'warn');
+      }
+    } catch (err) {
+      addLog('pipeline error: ' + (err && err.message ? err.message : String(err)), 'error');
+      toast('Pipeline error: ' + (err && err.message ? err.message : String(err)), 'err');
+    } finally {
+      if (token === state.runToken) {
+        state.running = false;
+        renderStages();
+        if (btn) { btn.disabled = false; }
+        if (label) { label.textContent = 'Run pipeline'; }
+        setTermStatus('idle · ' + ((Date.now() - started) / 1000).toFixed(1) + 's');
+        var exit = $('#exitCode');
+        if (exit && exit.textContent === '—') { exit.textContent = '—'; }
+        refreshIcons();
+      }
+    }
+  }
+
+  /* ───────────────────────────────────────────── provisioning */
+  async function provision(provider, resource) {
+    var base = slug(state.repo);
+    var name = resource === 's3' ? base + '-artifacts'
+      : resource === 'render-service' ? base
+        : base + '-' + Math.random().toString(16).slice(2, 6);
+    addLog('$ nexus provision --provider ' + provider + ' --resource ' + resource + ' --name ' + name, 'cmd');
+    try {
+      var res;
+      if (state.backend === 'live') {
+        res = await apiPost('/api/cloud/provision', {
+          provider: provider, resource: resource, name: name,
+          instance_type: 't3.micro', sandbox: state.sandbox
+        });
+      } else {
+        await sleep(420);
+        if (resource === 's3') {
+          res = { ok: true, result: { ok: true, mode: 'sandbox', resource: { name: name, region: 'ap-south-1', public: false } } };
+        } else if (provider === 'render') {
+          res = { ok: true, result: { ok: true, mode: 'sandbox', deploy: { id: 'dep-' + Math.random().toString(16).slice(2, 6), status: 'live', commit: state.lastSha || 'a41f9c2' } } };
+        } else {
+          res = { ok: true, result: { ok: true, mode: 'sandbox', resource: { id: 'i-0' + Math.random().toString(16).slice(2, 10), name: name, type: 't3.micro', state: 'running', region: 'ap-south-1' } } };
+        }
+      }
+      var r = (res && res.result) || {};
+      var detail = resource === 's3'
+        ? 's3://' + ((r.resource && r.resource.name) || name)
+        : resource === 'render-service'
+          ? 'deploy ' + ((r.deploy && r.deploy.id) || 'accepted')
+          : 'ec2 ' + ((r.resource && r.resource.id) || 'pending') + ' ' + ((r.resource && r.resource.state) || 'running');
+      addLog('provisioned ' + detail + ' (' + (r.mode || (state.sandbox ? 'sandbox' : 'live')) + ')', r.ok === false ? 'error' : 'ok');
+      toast('Provisioned ' + detail, r.ok === false ? 'err' : 'ok');
+      refreshResources();
+    } catch (err) {
+      addLog('provision failed: ' + err.message, 'error');
+      toast('Provision failed: ' + err.message, 'err');
+    }
+  }
+
+  async function runAudit() {
+    setTab('security');
+    addLog('$ nexus scan --repo ' + state.repo + ' --rules all', 'cmd');
+    try {
+      var scan;
+      if (state.backend === 'live') {
+        var res = await apiPost('/api/security/scan', { repo: state.repo, use_sandbox: state.sandbox });
+        scan = res.result;
+      } else {
+        await sleep(380);
+        scan = N.localScan();
+      }
+      renderSecurity(scan);
+      addLog('integrity ' + scan.score + '/100 · ' + (scan.findings || []).length + ' finding(s) across ' + scan.scanned_files + ' files', scan.blocked ? 'error' : 'ok');
+      toast('Audit complete — integrity ' + scan.score + '/100', scan.blocked ? 'err' : 'ok');
+      refreshIcons();
+    } catch (err) {
+      toast('Audit failed: ' + err.message, 'err');
+    }
+  }
+
+  /* ───────────────────────────────────────────── actions */
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!el) { return; }
+    var action = el.getAttribute('data-action');
+    switch (action) {
+      case 'run': runPipeline(); break;
+      case 'tab': setTab(el.getAttribute('data-tab')); break;
+      case 'iac-file': selectIac(Number(el.getAttribute('data-index'))); break;
+      case 'copy-iac': copyActive(); break;
+      case 'download-iac': downloadActive(); break;
+      case 'clear-log': clearLog(); setTermStatus('idle'); break;
+      case 'reconnect':
+        detectBackend().then(function (ok) {
+          toast(ok ? 'Backend detected on 127.0.0.1:8000' : 'No backend — embedded engine is active', ok ? 'ok' : 'warn');
+          if (ok) { refreshResources(); }
+        });
+        break;
+      case 'toggle-sandbox': toggleSandbox(); break;
+      case 'open-drawer': openDrawer(el.getAttribute('data-drawer')); break;
+      case 'close-drawers': closeDrawers(); break;
+      case 'refresh-resources': refreshResources(); toast('Fleet refreshed', 'ok'); break;
+      case 'refresh-cost': refreshCost(); break;
+      case 'test-integration':
+        saveCreds();
+        testIntegration(el.getAttribute('data-service'));
+        break;
+      case 'save-integrations': saveCreds(); break;
+      case 'apply-savings': applySavings(null); break;
+      case 'apply-one': cleanup([el.getAttribute('data-id')]); break;
+      case 'simulate': simulateHealer(); break;
+      case 'qa':
+        var qa = el.getAttribute('data-qa');
+        if (qa === 'deploy') {
+          if ($('#targetSelect')) { $('#targetSelect').value = 'render'; }
+          runPipeline();
+        } else if (qa === 'ec2') { provision('aws', 'ec2'); }
+        else if (qa === 's3') { provision('aws', 's3'); }
+        else if (qa === 'rollout') { provision('render', 'render-service'); }
+        else if (qa === 'audit') { runAudit(); }
+        else if (qa === 'finops') { openDrawer('finops'); }
+        break;
+      default: break;
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'roleSelect') { applyRole(e.target.value); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runPipeline();
+    }
+    if (e.key === 'Escape') { closeDrawers(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('switch')) {
+      e.preventDefault();
+      toggleSandbox();
+    }
+  });
+
+  /* ───────────────────────────────────────────── boot */
+  function boot() {
+    buildTopology();
+    renderStages();
+
+    state.creds = readCreds();
+    state.repo = ($('#repoInput') && $('#repoInput').value.trim()) || state.repo;
+
+    try {
+      var sb = localStorage.getItem('nexus.sandbox');
+      if (sb === '0') { state.sandbox = false; } else if (sb === '1') { state.sandbox = true; }
+      var role = localStorage.getItem('nexus.role');
+      if (role && ['platform', 'sre', 'security', 'finops'].indexOf(role) !== -1 && $('#roleSelect')) {
+        $('#roleSelect').value = role;
+      }
+    } catch (e) { /* storage is optional */ }
+
+    if ($('#roleSelect')) { applyRole($('#roleSelect').value); }
+    syncSandboxUi();
+    fillCreds();
+    renderConnectors();
+    refreshIcons();
+
+    renderResources(N.localResources());
+    refreshCost();
+
+    var clock = setInterval(function () {
+      var el = $('#clock');
+      if (el) { el.textContent = clockTime(); }
+    }, 1000);
+    window.addEventListener('beforeunload', function () { clearInterval(clock); });
+
+    addLog('nexus client ready · ' + (location.protocol === 'file:' ? 'file' : 'web') + ' origin', 'muted');
+    addLog('probing ' + (API || location.origin) + '/api/health', 'muted');
+
+    detectBackend().then(function (ok) {
+      if (ok) {
+        addLog('backend attached — streaming enabled', 'ok');
+        refreshResources();
+      } else {
+        addLog('no backend on 127.0.0.1:8000 — embedded engine active, every workflow still runs', 'warn');
+        setTimeout(function () { setTermStatus('idle · embedded'); }, 800);
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+
+</script>
+</body>
+</html>
