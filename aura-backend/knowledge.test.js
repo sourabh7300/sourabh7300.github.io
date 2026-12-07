@@ -11,8 +11,11 @@ const ok = (name, cond, extra) => {
 };
 
 console.log("\nknowledge: the dataset is real");
-ok("40 business models are loaded", K.ideas().length === 40, K.ideas().length);
-ok("funding schemes are loaded", K.schemes().length >= 7, K.schemes().length);
+ok("at least the original 40 business models are loaded", K.ideas().length >= 40, K.ideas().length);
+/* expanded 7 Dec 2026: 12 more models and 5 more schemes, so the dataset keeps growing */
+ok("the expansion added the new models", K.ideas().length >= 52, K.ideas().length);
+ok("funding schemes are loaded", K.schemes().length >= 12, K.schemes().length);
+ok("new scheme records are recognisable", /PMFME|Food Processing/.test(String((K.answer("PMFME subsidy kitni milti hai") || {}).text || "")));
 ok("every idea has a real start cost", K.ideas().every(i => Number(i.cost) > 0));
 ok("every idea has a success rate", K.ideas().every(i => Number(i.success) > 0 && Number(i.success) <= 100));
 ok("every scheme says how to apply or what it covers", K.schemes().every(s => s.apply || s.detail));
