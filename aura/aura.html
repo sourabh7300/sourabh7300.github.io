@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="3f2fd06e20cc"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="cca813298269"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -2802,14 +2802,17 @@ function makeQR(text) {
     return contactsGet().filter(function(c){ return String(c.n || "").toLowerCase().indexOf(q) >= 0; })
       .slice(0, max || 3).map(function(c){ return c.n; });
   }
-  /* Mobile browsers open the dialer only from a real tap, so the dial is tried at once and
-     a proper call card appears if the page is still here — that one tap is the only thing
-     a browser cannot do by itself, and it looks like a phone call, not a permission. */
+  /* ON A PHONE THE DIALER IS THE CALL (fixed 6 Dec 2026). The old flow opened tel: and
+     then, 1.2s later, a "Call now" card — the owner read that as "mesh bina bole kuch
+     nahi karta". The phone already has the number in its dialer, so AURA adds nothing on
+     top of it. The card remains for a desktop, where tel: opens no dialer at all. */
   function auraCall(number, name){
     var num = String(number || "").replace(/[^+\d]/g, "");
     if(!num) return false;
     try{ tell("Calling " + (name || num) + " \u2026"); }catch(e){}
     try{ location.href = "tel:" + num; }catch(e){}
+    try{ window.__auraLastCall = { at: Date.now(), name: String(name || ""), number: num }; }catch(e){}
+    if(meshIsPhone()) return true;
     setTimeout(function(){
       /* the dialer took over — nothing else to do. If AURA was in the background when the
          order came, the card waits and shows the moment the owner is back on this page. */
@@ -2898,7 +2901,9 @@ function makeQR(text) {
     var cmd = $("#amuCmd"), lnk = $("#amuLink");
     var isHost = mesh.role === "host";
     var ctl = $("#amuCtl");
-    if(ctl) ctl.style.display = isHost ? "block" : "none";
+    /* EVERY MEMBER CAN SEND (6 Dec 2026): the control row existed only on the host, so a
+       phone that had joined was a remote control with no buttons. */
+    if(ctl) ctl.style.display = "";
     if(lnk) lnk.style.display = "";
 
     if(!isHost){
@@ -2909,7 +2914,7 @@ function makeQR(text) {
         var host = cmd && cmd.closest("div[style*=border-top]");
         (host || ov.querySelector(".mod")).appendChild(info);
       }
-      info.textContent = "Host can control this device · no permission needed";
+      info.textContent = "Any device in this mesh can send an order · no permission needed";
     } else {
       var r = $("#amuRole"); if(r) r.remove();
     }
@@ -2962,6 +2967,25 @@ function makeQR(text) {
       done("whatsapp " + phone);
       return;
     }
+    if(cmd === "sms"){
+      var sparts = String(arg || "").split("|");
+      var to0 = String(sparts[0] || "").trim();
+      var body = String(sparts.slice(1).join("|") || "").trim();
+      /* a name resolves to the number on the device that owns the contacts */
+      if(!/^[+\d][\d\s-]{5,}$/.test(to0)){
+        var sc = contactsFind(to0);
+        if(sc) to0 = String(sc.t || "");
+        if(sc && !body) body = "";
+      }
+      var snum = String(to0 || "").replace(/[^\d+]/g, "");
+      if(snum.length < 6){ tell("An SMS number is needed \u2014 sms 9876543210|hello"); done("no number"); return; }
+      /* sms: opens the messaging app with the number and text filled in; sending the last
+         tap is the app's own button, which no web page can press for you */
+      try{ location.href = "sms:" + snum + (body ? "?body=" + encodeURIComponent(body) : ""); }catch(e){}
+      tell("\u2709 SMS to " + snum);
+      done("sms " + snum);
+      return;
+    }
     if(cmd === "notify"){
       try{
         if(window.Notification && Notification.permission === "granted"){
@@ -3010,6 +3034,7 @@ function makeQR(text) {
      name and its outcome — it used to send cmdId/result under names the relay never
      reads, which is why every row arrived blank with ok:false */
   function meshResult(id, note, cmd, ok){
+    if(!mesh.code) return; /* a local run outside a mesh has no room to report to */
     api("/v1/mesh/result", {
       code: mesh.code, nodeId: nodeId, name: devName(),
       id: (typeof id === "number" ? id : null),
@@ -3025,6 +3050,17 @@ function makeQR(text) {
     if(m) return { cmd: "play", arg: m[2] };
     m = t.match(/^(call|dial|phone|milao)\s+(.+)$/i);
     if(m) return { cmd: /^[+\d][\d\s-]{5,}$/.test(m[2].trim()) ? "call" : "callname", arg: m[2].trim() };
+    /* "mom ko call karo" / "papa ko phone lagao" — the object comes FIRST in Hinglish,
+       and the old parser only knew "call mom", so the common phrasing fell through to
+       "speak" and the phone said the sentence instead of dialling. */
+    m = t.match(/^(.+?)\s+(?:ko\s+)?(?:call|phone|dial|milao)\s*(?:karo|kar|kar do|lagao)?\s*$/i);
+    if(m && !/^(?:call|dial|phone|milao)$/i.test(t)) return { cmd: /^[+\d][\d\s-]{5,}$/.test(m[1].trim()) ? "call" : "callname", arg: m[1].trim() };
+    m = t.match(/^(?:sms|message|msg|text)\s+([^:|]+)(?:[:|]|\s-\s)\s*([\s\S]+)$/i);
+    if(m) return { cmd: "sms", arg: m[1].trim() + "|" + m[2].trim() };
+    m = t.match(/^(?:navigate|directions|maps|raasta)\s+(?:to\s+|par\s+)?(.+)$/i);
+    if(m) return { cmd: "open", arg: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(m[1].trim()) };
+    m = t.match(/^(?:mail|email)\s+(\S+?)(?:\s+(?:about|subject|ke bare me)\s+([\s\S]+))?$/i);
+    if(m) return { cmd: "open", arg: "mailto:" + m[1] + (m[2] ? "?subject=" + encodeURIComponent(m[2]) : "") };
     m = t.match(/^(whatsapp|wa)\s+([^|]+)(?:\|([\s\S]+))?$/i);
     if(m) return { cmd: "whatsapp", arg: m[2].trim() + (m[3] ? "|" + m[3] : "") };
     m = t.match(/^(notify|notification|alert)\s+([\s\S]+)$/i);
@@ -3043,31 +3079,42 @@ function makeQR(text) {
     return { cmd: "speak", arg: t };
   }
   function meshRun(){
-    if(!mesh.code) return tell("Host or join first");
-    if(mesh.role !== "host") return tell("Only the host device can send orders");
     var el = $("#amuCmd");
     var txt = String((el || {}).value || "").trim();
     if(!txt) return;
     var c = meshParse(txt);
+    if(el) el.value = "";
+    /* NOBODY ELSE IN THE ROOM: the order runs HERE. "Host or join first" on a device that
+       had not joined, and "Only the host device can send orders" on a joined phone, both
+       turned a plain command into an error message instead of an action. */
+    if(!mesh.code || !(mesh.peers > 0)){
+      tell((mesh.code ? "Alone in the mesh \u00b7 running here" : "Running here") + " \u00b7 " + c.cmd);
+      meshExec({ id: null, cmd: c.cmd, arg: c.arg });
+      return;
+    }
     var sel = $("#amuTarget");
     var to = sel && sel.value ? sel.value : "all";
     var body = { code: mesh.code, cmd: c.cmd, arg: c.arg, from: nodeId };
     if(to !== "all") body.targets = [to];
     else if(mesh.peerIds && mesh.peerIds.length) body.targets = mesh.peerIds.slice();
     else body.nodeId = "all";
+    var land = function(j){
+      if(!j || !j.queued){
+        /* the other device did not actually take it — run the same order here */
+        tell("Running here \u00b7 " + c.cmd);
+        meshExec({ id: null, cmd: c.cmd, arg: c.arg });
+        return;
+      }
+      tell("Sent \u00b7 " + c.cmd + " \u2192 " + j.queued + " device(s)");
+    };
     api("/v1/mesh/command", body)
-      .then(function(j){
-        tell(j.queued ? ("Sent \u00b7 " + c.cmd + " \u2192 " + j.queued + " device(s)") : "No device joined yet");
-        if(el) el.value = "";
-      }).catch(function(e){
+      .then(land).catch(function(e){
         if(gone(e)){ forget(); return tell("Mesh closed \u2014 host again"); }
         /* network hiccup: try once more before saying anything to the user */
         tell("Sending again\u2026");
         setTimeout(function(){
-          api("/v1/mesh/command", body).then(function(j){
-            tell(j.queued ? ("Sent \u00b7 " + c.cmd + " \u2192 " + j.queued + " device(s)") : "No device joined yet");
-            if(el) el.value = "";
-          }).catch(function(){ tell("The connection is slow — press Run once more"); });
+          api("/v1/mesh/command", body).then(land)
+            .catch(function(){ tell("The connection is slow — press Run once more"); });
         }, 1200);
       });
   }
@@ -3092,7 +3139,11 @@ function makeQR(text) {
           window.__meshStats = window.__meshStats || { polls: [], cmds: [] };
           window.__meshStats.polls.push({ at: Date.now(), hidden: document.hidden, n: (j.cmds || []).length });
           if(window.__meshStats.polls.length > 200) window.__meshStats.polls.shift();
-          if(typeof j.peers === "number") mesh.peers = Math.max(0, j.peers - (mesh.role === "host" ? 0 : 1));
+          /* peers counts every device in the room INCLUDING this one, because this poll
+             just registered this device. The old formula subtracted one only for a node,
+             so a lone host believed a phone was joined, sent its order into an empty room
+             and nothing happened. */
+          if(typeof j.peers === "number") mesh.peers = Math.max(0, j.peers - 1);
           (j.cmds || []).forEach(function(c){
             window.__meshStats.cmds.push({ at: Date.now(), hidden: document.hidden, id: c.id, cmd: c.cmd, arg: String(c.arg || "").slice(0, 40) });
             if(window.__meshStats.cmds.length > 100) window.__meshStats.cmds.shift();
@@ -7438,21 +7489,27 @@ function makeQR(text) {
      it — with no permission prompt on either side. If nobody is joined it falls through
      to the normal local behaviour. */
   function meshHostSend(cmd, arg, note){
-    if(!(mesh.code && mesh.role === "host")) return false;
+    /* ANY MEMBER MAY ORDER (6 Dec 2026): a joined phone could take orders but never give
+       one, so a command typed there died with 403. Joining is the consent. */
+    if(!mesh.code) return false;
     if(!(mesh.peers > 0)) return false;
-    /* never addressed to this device: the host gives the order, the joined device does it */
+    /* never addressed to this device: the order is for the other devices */
     var body = { code: mesh.code, cmd: cmd, arg: arg, from: nodeId };
-    /* addressed at the joined devices by ID, so the order can never land back on the
-       host that spoke it (that bug loaded YouTube on the host) */
+    /* addressed at the other devices by ID when the panel knows them, otherwise to the
+       room — the relay never queues an order onto the device that sent it */
     if(mesh.peerIds && mesh.peerIds.length) body.targets = mesh.peerIds.slice();
     else body.nodeId = "all";
-    api("/v1/mesh/command", body).then(function(j){
-      tell(j.queued ? (note + " \u2192 joined device") : "No device is in this mesh");
-    }).catch(function(){
+    /* the relay answers queued:0 when nobody else is actually there (the other device is
+       asleep or not registered). An order that lands nowhere used to just say "no device"
+       — the owner saw a sentence instead of the thing happening. It runs HERE instead. */
+    var land = function(j){
+      if(j && j.queued){ tell(note + " \u2192 " + (j.queued > 1 ? j.queued + " devices" : "joined device")); return; }
+      tell(note + " \u00b7 running here");
+      try{ meshExec({ id: null, cmd: cmd, arg: arg }); }catch(e){}
+    };
+    api("/v1/mesh/command", body).then(land).catch(function(){
       setTimeout(function(){
-        api("/v1/mesh/command", body).then(function(j){
-          tell(j.queued ? (note + " \u2192 joined device") : "No device is in this mesh");
-        }).catch(function(){ tell("The order did not go through · say it again"); });
+        api("/v1/mesh/command", body).then(land).catch(function(){ tell("The order did not go through · say it again"); });
       }, 900);
     });
     try{ window.__meshSent = { at: Date.now(), cmd: cmd, arg: String(arg).slice(0, 60) }; }catch(e){}
@@ -7531,16 +7588,12 @@ function makeQR(text) {
         auraCall(who, who);
         return true;
       }
-      /* a NAME: the number lives on the joined device, so the host orders the DEVICE to
-         dial — that is the whole point of "full control" for the mesh host */
-      if(mesh.code && mesh.role === "host"){
-        api("/v1/mesh/command", { code: mesh.code, cmd: "callname", arg: who, from: nodeId })
-          .then(function(j){
-            tell(j.queued ? ("Calling " + who + " calling \u00b7 " + j.queued + " device") : "No device is in this mesh");
-          }).catch(function(e){ tell("Could not place the call \u00b7 " + e.message); });
-        return true;
-      }
       var hit = contactsFind(who);
+      /* a NAME: the number lives on a phone, so the order makes the other device dial. On
+         the phone itself the contact is right here, so it dials directly instead of
+         ordering the desktop (which has no such contact). Alone in the mesh the same
+         order runs locally rather than failing with "no device". */
+      if(!(hit && meshIsPhone()) && meshHostSend("callname", who, "Calling " + who.slice(0, 20))) return true;
       if(hit){
         auraCall(hit.t, hit.n);
         return true;
