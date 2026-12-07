@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="5a0ad169e142"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="38079260afe4"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -2697,10 +2697,14 @@ function makeQR(text) {
   /* open a page WITHOUT losing AURA: its own tab if the browser allows one, else the
      in-app viewer (AURA still runs, the mesh still polls) — never a same-tab navigation
      that throws the whole app away and makes the owner reconnect from scratch. */
-  function meshOutside(url, label){
+  function meshOutside(url, label, noPopup){
     tell("\u25c6 " + String(label || url).slice(0, 40));
+    /* AN ORDER IS NOT A TAP (7 Dec 2026): window.open from a polled order has no user
+       gesture, so the browser blocks it and shows its own "pop-up blocked" notice — the
+       owner read that as AURA asking for permission. Orders go straight to the in-app
+       viewer instead, which needs no permission at all. */
     var w = null;
-    try{ w = window.open(url, "_blank"); }catch(e){}
+    if(!noPopup){ try{ w = window.open(url, "_blank"); }catch(e){} }
     if(w && !w.closed) return true;
     /* popup blocked: show it inside AURA; the bar's \u2197 Tab button moves it out if wanted */
     try{ meshView(url, String(label || url).slice(0, 46)); }catch(e){}
@@ -2963,7 +2967,7 @@ function makeQR(text) {
       var wurl = "https://wa.me/" + phone + (msg ? "?text=" + encodeURIComponent(msg) : "");
       /* wa.me opens the app on a phone and the web client on a desktop, no prompt,
          and AURA keeps running behind it */
-      meshOutside(wurl, "whatsapp " + phone);
+      meshOutside(wurl, "whatsapp " + phone, true);
       done("whatsapp " + phone);
       return;
     }
@@ -3008,14 +3012,15 @@ function makeQR(text) {
         /* if no app answered the scheme we are still here — load the web version beside
            AURA instead of on top of it */
         setTimeout(function(){
-          try{ if(!document.hidden && tgt.url) meshOutside(tgt.url, String(arg)); }catch(e){}
+          try{ if(!document.hidden && tgt.url) meshOutside(tgt.url, String(arg), true); }catch(e){}
         }, 1600);
         return;
       }
       if(meshCanFrame(tgt.url)){ meshView(tgt.url, "\u25c6 " + String(arg).slice(0, 40)); done("opened " + tgt.url); return; }
-      /* A site that refuses to be framed opens BESIDE AURA, never on top of it:
-         the app stays open, the mesh stays connected, and coming back needs no setup. */
-      meshOutside(tgt.url, String(arg));
+      /* a site that refuses to be framed is still shown inside AURA's own viewer: an order
+         from the host cannot open a tab without a tap, and a blocked pop-up is the browser
+         asking permission the owner never wanted to see */
+      meshOutside(tgt.url, String(arg), true);
       done("opened " + tgt.url);
       return;
     }
@@ -10010,6 +10015,79 @@ function makeQR(text) {
   st.id = "auraMobileFix";
   st.textContent = css;
   document.head.appendChild(st);
+
+  /* ---- phones: a smaller core, and the suggestion prompts back (measured 7 Dec 2026) ----
+     At 390x844 the core slot took 279px of the 704px chat column, and the full-screen core
+     kept painting at 36% over the conversation, so the words were washed out and the orb
+     read as "the whole screen". The base also hides #qp with an inline display:none on a
+     phone, which is why the prompts never showed up at all. */
+  var phoneCss = [
+    "@media (max-width:640px){",
+    ".chatw:not(.has) .coreslot{height:clamp(120px,22vh,180px)}",
+    "body.aura-chat #core3d{display:none}",
+    "#auraPhoneChips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}",
+    "#auraPhoneChips button{padding:8px 11px;font-size:12.5px}",
+    "}"
+  ].join("\n");
+  var pst = document.createElement("style");
+  pst.id = "auraPhoneChat";
+  pst.textContent = phoneCss;
+  document.head.appendChild(pst);
+
+  try{
+    var phoneMQ = matchMedia("(max-width:640px)");
+    var phonePaint = function(){
+      if(!phoneMQ.matches){
+        document.body.classList.remove("aura-chat");
+        var cb0 = document.getElementById("auraPhoneChips");
+        if(cb0) cb0.style.display = "none";
+        return;
+      }
+      var cw = document.getElementById("chatw");
+      var chatting = !!(cw && cw.classList.contains("has"));
+      /* the core canvas is decoration; a conversation needs the whole screen readable */
+      document.body.classList.toggle("aura-chat", chatting);
+      /* the suggestion prompts were hidden on phones by an inline style on #qp. The dock
+         is full at that width, so they are copied under the greeting instead — there they
+         get the empty room, and the welcome block already hides itself once a chat starts. */
+      var wel = document.getElementById("wel");
+      if(wel && !document.getElementById("auraPhoneChips")){
+        var box = document.createElement("div");
+        box.id = "auraPhoneChips";
+        box.className = "chips";
+        wel.appendChild(box);
+      }
+      var chipsBox = document.getElementById("auraPhoneChips");
+      if(!chipsBox) return;
+      var source = [].filter.call(document.querySelectorAll("#qp button"), function(b){
+        return (b.textContent || "").trim() !== "Code" && getComputedStyle(b).display !== "none";
+      });
+      var sig = source.map(function(b){ return (b.textContent || "").trim(); }).join("|");
+      if(chipsBox.dataset.sig !== sig){
+        chipsBox.innerHTML = "";
+        source.forEach(function(b){
+          var n = b.cloneNode(true);
+          n.style.display = "";
+          n.onclick = function(){ try{ b.click(); }catch(e){} };
+          chipsBox.appendChild(n);
+        });
+        chipsBox.dataset.sig = sig;
+      }
+      chipsBox.style.display = chatting ? "none" : "flex";
+    };
+    phonePaint();
+    try{ if(phoneMQ.addEventListener) phoneMQ.addEventListener("change", phonePaint); else if(phoneMQ.addListener) phoneMQ.addListener(phonePaint); }catch(e){}
+    addEventListener("resize", phonePaint);
+    addEventListener("orientationchange", phonePaint);
+    setTimeout(phonePaint, 600);
+    setTimeout(phonePaint, 2000);
+    try{
+      var cwWatch = document.getElementById("chatw");
+      if(cwWatch && window.MutationObserver) new MutationObserver(phonePaint).observe(cwWatch, { attributes: true, attributeFilter: ["class"] });
+      var qpWatch = document.getElementById("qp");
+      if(qpWatch && window.MutationObserver) new MutationObserver(phonePaint).observe(qpWatch, { childList: true });
+    }catch(e){}
+  }catch(e){}
 
   /* the "Code" suggestion chip is the same laptop surface: with the Code workspace gone
      on phones, a chip that only writes code should not stay behind on its own */
