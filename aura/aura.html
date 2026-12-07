@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="cca813298269"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="7dd5c0319315"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -4825,6 +4825,48 @@ function makeQR(text) {
         Array.prototype.forEach.call(fb, function(b){ b.style.width = '100%'; });
       }
     }
+    /* FOUR SHORTCUTS ON A PHONE (measured 7 Dec 2026): their natural widths total about
+       318px and the panel has 280px of room at a 320px window, so the row wrapped 3+1 and
+       the lone "Summarise" read like a broken action bar. A fixed breakpoint is the wrong
+       tool here for the same reason it was wrong for the action bar, so the row is
+       MEASURED: four on one line stay one row with equal widths (390px), and anything that
+       wraps becomes two equal rows of two (320px). */
+    function copChips(){
+      var box = document.getElementById('auraCopChips');
+      if(!box) return;
+      var chips = box.querySelectorAll('button');
+      if(!chips.length) return;
+      /* a hidden panel measures 0 — the row is laid out when it is shown instead */
+      var pw = Math.round(box.getBoundingClientRect().width);
+      if(!pw) return;
+      /* the row's own re-layout fires the observer again; same width means same answer */
+      if(copChips.w === pw && copChips.n === chips.length) return;
+      copChips.w = pw; copChips.n = chips.length;
+      box.style.display = 'flex';
+      box.style.gridTemplateColumns = '';
+      box.style.flexWrap = 'wrap';
+      Array.prototype.forEach.call(chips, function(c){
+        c.style.width = '';
+        c.style.flex = '';
+        c.style.whiteSpace = 'nowrap';
+        c.style.textAlign = 'center';
+        c.style.overflow = 'hidden';
+        c.style.textOverflow = 'ellipsis';
+      });
+      var top = Math.round(chips[0].getBoundingClientRect().top);
+      var wrapped = false;
+      Array.prototype.forEach.call(chips, function(c){
+        if(Math.round(c.getBoundingClientRect().top) !== top) wrapped = true;
+      });
+      if(wrapped){
+        box.style.display = 'grid';
+        box.style.gridTemplateColumns = '1fr 1fr';
+        Array.prototype.forEach.call(chips, function(c){ c.style.width = '100%'; });
+        return;
+      }
+      /* one row: equal shares, so the small screen does not end up with four ragged pills */
+      Array.prototype.forEach.call(chips, function(c){ c.style.flex = '1 1 0'; });
+    }
     /* a small floating pill while sharing: the panel can be closed and the co-pilot is
        still running, so there has to be something to tap */
     function copPill(show){
@@ -5144,7 +5186,7 @@ function makeQR(text) {
           '<button id="auraCopAsk" type="button" aria-label="Ask" style="padding:0 13px;border-radius:10px;border:0;' +
             'background:linear-gradient(135deg,#48c8ff,#2f7bff);color:#04121f;font:700 12.8px Inter,system-ui,sans-serif;cursor:pointer">Ask</button>' +
         '</div>' +
-        '<div style="display:flex;gap:5px;flex-wrap:wrap;padding:0 12px 8px">' +
+        '<div id="auraCopChips" style="display:flex;gap:5px;flex-wrap:wrap;padding:0 12px 8px">' +
           '<button class="auracop-chip" data-q="What is on my screen right now? Answer in 2 lines.">What\u2019s this?</button>' +
           '<button class="auracop-chip" data-q="Is there an error on my screen? If yes, give the fix.">Any error?</button>' +
           '<button class="auracop-chip" data-q="What should I do next on this screen?">What next?</button>' +
@@ -5173,8 +5215,14 @@ function makeQR(text) {
       /* rotating a phone or resizing the window must re-fit the panel, not leave the
          meta line hanging below the new bottom edge — and the action row has to be
          re-measured, or a bar laid out one-per-row at 320 stays that way at 390 */
-      window.addEventListener('resize', function(){ if(p.style.display !== 'none'){ try{ copActions(co.lastA); }catch(e){} copClamp(p); } });
+      window.addEventListener('resize', function(){ if(p.style.display !== 'none'){ try{ copActions(co.lastA); }catch(e){} try{ copChips(); }catch(e){} copClamp(p); } });
 
+      /* the panel's own width is what the chip row depends on (window resize events can be
+         missed by a docked/pip window, and the panel is narrower than the viewport anyway),
+         so the row is re-measured whenever the panel actually changes width */
+      try{
+        if(window.ResizeObserver) new ResizeObserver(function(){ try{ copChips(); }catch(e){} }).observe(p);
+      }catch(e){}
       panelEl = p;
       try{ copFileInput(); }catch(e){}
       statusEl = p.querySelector('#auraCopStatus');
@@ -5273,6 +5321,7 @@ function makeQR(text) {
           ask(ch.getAttribute('data-q'));
         };
       });
+      try{ copChips(); }catch(e){}
       var shut = p.querySelector('#auraCopShut');
       if(shut) shut.onclick = function(){ try{ speechSynthesis.cancel(); }catch(e){} tell('Voice stopped'); };
       var voiceCb = p.querySelector('#auraCopVoice');
@@ -5513,6 +5562,8 @@ function makeQR(text) {
       }
       copClamp(p);
       copKeepVisible(p);
+      /* the panel is visible now, so the chip row can be measured for real */
+      try{ copChips(); }catch(e){}
       copSyncMini();
       copStatus();
       if(!co.on){ try{ p.querySelector('#auraCopQ').focus(); }catch(e){} }
