@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="38079260afe4"><meta name="theme-color" content="#000000">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="5e4f1cda0a7d"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -131,9 +131,9 @@ body.cine .app,body.cine .ov{pointer-events:none}
 <div class="topr"><span class="clk" id="clk">--:--</span><button class="ib" id="srch"><span data-t="search">Search</span><kbd>Ctrl K</kbd></button><button class="ib" id="acct"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span id="acn">Guest</span></button></div></header>
 <main class="stage" id="stage">
 <section class="panel on" id="p-chat"><div class="chatw" id="chatw"><div class="coreslot" id="coreslot"></div>
-<div class="msgs" id="msgs"><div class="wel" id="wel"><h2><span class="gl" data-g></span><span id="gtx">Good evening,</span> <i id="uname">Sourabh</i></h2><p data-t="wel_p">AURA is online and listening.</p></div></div>
+<div class="msgs" id="msgs" role="log" aria-live="polite" aria-relevant="additions text"><div class="wel" id="wel"><h2><span class="gl" data-g></span><span id="gtx">Good evening,</span> <i id="uname">Sourabh</i></h2><p data-t="wel_p">AURA is online and listening.</p></div></div>
 <div class="think" id="think" data-t="think">AURA is thinking…</div>
-<div class="dockw"><div class="card" id="card"><input id="inp" placeholder="How can AURA help you today?" autocomplete="off">
+<div class="dockw"><div class="card" id="card"><input id="inp" placeholder="How can AURA help you today?" autocomplete="off" aria-label="Message AURA">
 <div class="crow"><div class="persel"><button class="plus" id="plusbtn" aria-label="Tools">+</button><div class="menu plusmenu" id="plusmenu"><div id="tools"><button data-x="set"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.4M12 18.8v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg> Settings</button><button data-x="cam"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 8h3l2-2h8l2 2h3v11H3z"/><circle cx="12" cy="13" r="3.2"/></svg> Camera</button><button data-x="tools"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg> Tools</button><button data-x="docs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/></svg> Docs</button><button data-x="wake" class="tg2">Wake: off</button><button data-x="deep" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3 3 8l9 5 9-5z"/><path d="M3 13l9 5 9-5"/></svg> Deep</button><button data-x="agent" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg> Agent</button><button data-x="live" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> Live</button><button data-x="remind"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg> Remind</button><button data-x="robot" class="tg2"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg> Robot voice</button></div></div></div><span class="sp"></span>
 <div class="persel"><button class="perbtn" id="perbtn"><span id="peri" style="display:flex"></span><span id="pern">AURA</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="menu permenu" id="permenu"><button data-m="aura"><span class="ca" id="pma"></span><span><b>AURA</b><small>Holographic · calm and precise</small></span></button><button data-m="zeus"><span class="cz" id="pmz"></span><span><b>ZEUS</b><small>Thunder · bold and decisive</small></span></button></div></div>
 <button class="mic" id="mic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -219,12 +219,18 @@ const speak=t=>say(t.slice(0,280),mode,()=>setState('idle'));
 const FXP=[],FXD=[];
 function fxSpark(x,y,n,col,spd){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=(.4+Math.random())*spd;FXP.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-spd*.35,l:1,d:.8+Math.random()*.9,c:col,g:900,r:1.2+Math.random()*2.2})}}
 function fxRipple(x,y,col){FXP.push({rip:1,x,y,l:1,d:.9,c:col})}function fxEmber(x,y,col){FXP.push({x,y,vx:(Math.random()-.5)*50,vy:-40-Math.random()*110,l:1,d:2+Math.random(),c:col,g:-25,r:1+Math.random()*2.6})}
-function drawFX(now,dt){const x=fxo.getContext('2d');x.clearRect(0,0,W,H);const s=dt/1000;for(let i=FXP.length-1;i>=0;i--){const p=FXP[i];p.l-=s/p.d;if(p.l<=0){FXP.splice(i,1);continue}if(p.rip){x.strokeStyle=p.c;x.globalAlpha=p.l*.7;x.lineWidth=2*dpr;x.beginPath();x.arc(p.x*dpr,p.y*dpr,(1-p.l)*150*dpr,0,7);x.stroke()}else{p.vy+=p.g*s;p.x+=p.vx*s;p.y+=p.vy*s;x.globalAlpha=Math.min(1,p.l*1.4);x.fillStyle=p.c;x.shadowColor=p.c;x.shadowBlur=8*dpr;x.beginPath();x.arc(p.x*dpr,p.y*dpr,p.r*dpr,0,7);x.fill()}}x.globalAlpha=1;x.shadowBlur=0;for(let i=FXD.length-1;i>=0;i--)if(FXD[i](x,now,dt)===false)FXD.splice(i,1)}
+let fxDirty=false;
+/* the fx canvas is full-screen at device resolution: clearing it every frame when no
+   particle or scene exists costs a full-surface clear for nothing. Only clear when the
+   previous frame drew something (or something is queued now). */
+function drawFX(now,dt){if(!FXP.length&&!FXD.length&&!fxDirty)return;const x=fxo.getContext('2d');x.clearRect(0,0,W,H);const s=dt/1000;for(let i=FXP.length-1;i>=0;i--){const p=FXP[i];p.l-=s/p.d;if(p.l<=0){FXP.splice(i,1);continue}if(p.rip){x.strokeStyle=p.c;x.globalAlpha=p.l*.7;x.lineWidth=2*dpr;x.beginPath();x.arc(p.x*dpr,p.y*dpr,(1-p.l)*150*dpr,0,7);x.stroke()}else{p.vy+=p.g*s;p.x+=p.vx*s;p.y+=p.vy*s;x.globalAlpha=Math.min(1,p.l*1.4);x.fillStyle=p.c;x.shadowColor=p.c;x.shadowBlur=8*dpr;x.beginPath();x.arc(p.x*dpr,p.y*dpr,p.r*dpr,0,7);x.fill()}}x.globalAlpha=1;x.shadowBlur=0;for(let i=FXD.length-1;i>=0;i--)if(FXD[i](x,now,dt)===false)FXD.splice(i,1);fxDirty=!!(FXP.length||FXD.length)}
 addEventListener('pointerdown',e=>{if(busy||!started)return;if(mode=='zeus')fxSpark(e.clientX,e.clientY,16,'#ff7a3c',260);else{fxRipple(e.clientX,e.clientY,'#6fe0ff');fxSpark(e.clientX,e.clientY,6,'#6fe0ff',90)}});
 addEventListener('pointermove',e=>{mxm=e.clientX/innerWidth-.5;mym=-(e.clientY/innerHeight-.5);const st=$('.stage');if(mode=='aura'&&st){st.style.setProperty('--ry',mxm*5+'deg');st.style.setProperty('--rx',(-mym*3.5)+'deg')}});
 /* =============== BACKGROUND: fluid wave =============== */
-const bg=$('#bg'),bx=bg.getContext('2d'),fxo=$('#fxo');let W=0,H=0,dpr=1,mxm=0,mym=0;
-function rs(){const cc=document.getElementById('core3d');dpr=Math.min(devicePixelRatio||1,2);W=fxo.width=innerWidth*dpr|0;H=fxo.height=innerHeight*dpr|0;bg.width=Math.max(64,innerWidth>>2);bg.height=Math.max(48,innerHeight>>2)}
+const bg=$('#bg'),bx=bg.getContext('2d'),fxo=$('#fxo');let W=0,H=0,dpr=1,mxm=0,mym=0,phoneOrb=innerWidth<640;
+/* phoneOrb is cached here: reading innerWidth inside the rAF loop can force a style/layout
+   flush after any DOM write that frame, which showed up as 33-50ms late frames. */
+function rs(){const cc=document.getElementById('core3d');phoneOrb=innerWidth<640;dpr=Math.min(devicePixelRatio||1,2);W=fxo.width=innerWidth*dpr|0;H=fxo.height=innerHeight*dpr|0;bg.width=Math.max(64,innerWidth>>2);bg.height=Math.max(48,innerHeight>>2)}
 const PAL={aura:{c:[[0,170,255],[40,70,255],[120,60,255],[140,240,255]],main:[63,210,255],ring:'#3fd2ff',hotRGB:[212,247,255]},zeus:{c:[[255,24,8],[255,76,20],[150,0,0],[255,176,70]],main:[255,64,32],ring:'#ff3a1e',hotRGB:[255,217,160]}};
 const FLU={k:0,tk:0,surge:0,m:1,col:PAL.aura.c.map(c=>[...c])};
 function drawBG(t,dt){const w=bg.width,h=bg.height,tg=PAL[mode].c;FLU.k+=(FLU.tk-FLU.k)*.022;FLU.surge*=.95;FLU.col.forEach((c,i)=>{for(let j=0;j<3;j++)c[j]+=(tg[i][j]-c[j])*.04});
@@ -371,8 +377,13 @@ function micStart(){try{navigator.mediaDevices.getUserMedia({audio:true}).then(s
 function micStop(){try{CORE.micStream&&CORE.micStream.getTracks().forEach(t=>t.stop());CORE.micCtx&&CORE.micCtx.close()}catch(e){}CORE.micStream=null;CORE.micCtx=null;CORE.an=null}
 
 /* =============== MAIN LOOP =============== */
-let last=performance.now(),fps=60,fpsArr=[],loadMs=0,T0=Date.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-last);last=now;fps+=((1000/Math.max(1,dt))-fps)*.08;const t0=performance.now();drawBG(now,dt);coreFrame(now,dt);drawFX(now,dt);loadMs+=((performance.now()-t0)-loadMs)*.1}
+let last=performance.now(),fps=60,fpsArr=[],loadMs=0,T0=Date.now(),orbAcc=0;
+/* Phone: the particle core is the heaviest painter (2.2-3.1ms/frame at 4x CPU throttle on a
+   390x844 viewport, measured over three runs). It now draws every second frame below
+   640px while the background wave keeps 60fps; the accumulated dt is passed straight
+   through, so rotation, breathing and easing keep their real speed and the sphere only
+   steps at ~30fps. Desktop is unchanged (orbAcc resets every frame there). */
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-last);last=now;fps+=((1000/Math.max(1,dt))-fps)*.08;const t0=performance.now();drawBG(now,dt);orbAcc=Math.min(100,orbAcc+dt);if(!phoneOrb||orbAcc>=33){coreFrame(now,orbAcc);orbAcc=0}drawFX(now,dt);loadMs+=((performance.now()-t0)-loadMs)*.1}
 /* ---- command parsing + voice wake ---- */
 function parseCmd(q){const l=' '+q.toLowerCase().replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\s+/g,' ')+' ',n=l.trim().split(' ').length,zs=/ (zeus|zues|zeos|jeus|ज़ीउस|ज़ियस|जियस) /.test(l),as=/ (aura|ora|आभा|औरा|ऑरा) /.test(l),act=/ (activate|activated|activation|enable|summon|awaken|awake|unleash|call|invoke|switch|mode|chalu|shuru|start|on|bulao|jagao|jaag|khol|lagao) /.test(l);if(zs&&(act||n<=2))return'zeus';if(as&&(act||n<=2))return'aura';return null}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let wakeRec=null,wakeOn=false;
@@ -6633,17 +6644,32 @@ function makeQR(text) {
       [200, 600, 1200, 2600, 5000, 9000].forEach(function(ms){ setTimeout(refresh, ms); });
 
       /* ---------- event-driven state sync (replaces the 2.5s poll) ---------- */
-      var pending = false;
+      /* refresh() writes classes and labels inside #plusmenu — the very subtree this
+         observer watched. That made it self-feeding: every refresh queued another one on
+         the next frame, so the panel re-dressed every row ~60x a second even while closed
+         (measured 7 Dec: 1.9ms/frame, about 12% of a 4x-throttled phone frame). The
+         observer is disconnected for the write and re-attached after it, so only a real
+         external change can schedule a refresh. */
+      var pending = false, menuMO = null;
+      function watchMenu(){
+        try{
+          if(menuMO) menuMO.observe(document.getElementById('plusmenu'), {
+            childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class']
+          });
+        }catch(e){}
+      }
       function soon(){
         if(pending) return;
         pending = true;
-        (window.requestAnimationFrame || setTimeout)(function(){ pending = false; refresh(); }, 16);
+        (window.requestAnimationFrame || setTimeout)(function(){
+          pending = false;
+          try{ if(menuMO) menuMO.disconnect(); }catch(e){}
+          try{ refresh(); }finally{ watchMenu(); }
+        }, 16);
       }
       try{
-        var mo = new MutationObserver(soon);
-        mo.observe(document.getElementById('plusmenu'), {
-          childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class']
-        });
+        menuMO = new MutationObserver(soon);
+        watchMenu();
       }catch(e){}
       /* belt and braces: a tool opened from elsewhere (tour, keyboard, voice) also repaints */
       document.addEventListener('click', function(e){
@@ -10021,12 +10047,36 @@ function makeQR(text) {
      kept painting at 36% over the conversation, so the words were washed out and the orb
      read as "the whole screen". The base also hides #qp with an inline display:none on a
      phone, which is why the prompts never showed up at all. */
+  /* ---- phones: the welcome block has to FIT the message area (measured 7 Dec 2026) ----
+     The mobile fix sheet gives #wel a 190px bottom padding for floating chrome. That was
+     fine while the welcome screen was only an orb and a line of text, but the prompt chips
+     now live INSIDE #wel: at 360x640 the block measured 334px in a 230px message area, so
+     .msgs scrolled 116px of empty padding under the chips. On a 640x360 landscape phone it
+     was worse — #coreslot kept 120px, #msgs was left 12px, and the chips (bottom 267) sat
+     70px under the composer (top 197). Both are geometry, so both are fixed with measured
+     numbers: drop the phantom padding, and on a short landscape screen the core yields the
+     whole height to the greeting + chips. */
   var phoneCss = [
     "@media (max-width:640px){",
     ".chatw:not(.has) .coreslot{height:clamp(120px,22vh,180px)}",
     "body.aura-chat #core3d{display:none}",
-    "#auraPhoneChips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}",
-    "#auraPhoneChips button{padding:8px 11px;font-size:12.5px}",
+    "#wel{padding-bottom:clamp(6px,2vh,18px) !important}",
+    /* the dock's own row is hidden only below 640 by the copilot layout, while this sheet
+       treats 640 as a phone: at exactly 640 both copies rendered (measured: #qp 40.6px +
+       the welcome chips), which is what squeezed #msgs to 12px in landscape. One row, here. */
+    "#qp{display:none !important}",
+    "#auraPhoneChips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px;width:100%;max-width:100%;box-sizing:border-box}",
+    "#auraPhoneChips button{padding:8px 11px;font-size:12.5px;max-width:100%;white-space:normal;line-height:1.25}",
+    "}",
+    /* landscape phones: 360px of height cannot hold top bar + core + greeting + chips +
+       composer. The core is decoration on this screen, so it steps out and the chips get
+       a real message area instead of the 12px that was left before. */
+    "@media (max-width:640px) and (max-height:480px){",
+    "#coreslot{display:none !important}",
+    "#wel{padding-bottom:4px !important}",
+    ".dockw>.hint{display:none !important}",
+    "#auraPhoneChips{margin-top:8px}",
+    "#wel h2{font-size:clamp(20px,4.6vh,26px) !important;line-height:1.1 !important}",
     "}"
   ].join("\n");
   var pst = document.createElement("style");
@@ -10931,6 +10981,7 @@ function makeQR(text) {
      "note: standup — ship the HUD fix"   → save a workspace note
      "search the web for mediapipe tasks" → open a search tab
      "system health check"                → disk / memory / processes
+     "find my notes about standup"        → search the notes saved on this device
      "ghost mode"                         → bridge settings card
      "zeus, confirm"                      → approve the pending plan
    =================================================== */
@@ -11051,7 +11102,7 @@ function makeQR(text) {
       .catch(function () { return null; });
   }
 
-  /* ---------------- the four actions ---------------- */
+  /* ---------------- the five actions ---------------- */
   function doOrganize(args, confirmed) {
     var rule = args.rule || "pdf";
     var dir = args.directory || "";
@@ -11120,6 +11171,90 @@ function makeQR(text) {
     return Promise.resolve({ browser: bits });
   }
 
+  /* ---------------- notes: read back what the app wrote ----------------
+     Two writers share aura_notes_v1 and disagree about the shape: the voice module
+     pushes { t, at: <ms> } and a ghost note pushes { title, content, at: <ISO> }.
+     Until now nothing ever read the store back, so both shapes are normalised here
+     and every later reader (search, list, handoff) sees one record:
+     { title, content, at: ISO string }. */
+  function noteAt(v) {
+    if (typeof v === "number" && isFinite(v) && v > 0) return new Date(v).toISOString();
+    var d = new Date(String(v || ""));
+    return isNaN(d.getTime()) ? "" : d.toISOString();
+  }
+
+  function normaliseNote(raw, i) {
+    raw = (raw && typeof raw === "object") ? raw : { t: String(raw == null ? "" : raw) };
+    var body = String(raw.content != null && raw.content !== "" ? raw.content : (raw.t != null ? raw.t : ""));
+    var title = String(raw.title || "").trim();
+    if (!title) title = (body.split(/\n/)[0] || "").trim().slice(0, 60);
+    if (!title) title = "Note " + ((i || 0) + 1);
+    return { title: title.slice(0, 80), content: body, at: noteAt(raw.at) };
+  }
+
+  function allNotes() {
+    var list = [];
+    try { list = JSON.parse(read(NOTES_KEY) || "[]"); } catch (e) { list = []; }
+    if (!Array.isArray(list)) return [];
+    return list.map(normaliseNote).filter(function (n) { return n.content || n.title; });
+  }
+
+  /* words that carry no meaning in "find my notes about the standup" */
+  var NOTE_STOP = /^(?:the|a|an|my|me|notes?|about|on|for|of|and|to|in|is|are|was|find|search|show|list|all|please)$/;
+  function noteTerms(q) {
+    return String(q || "").toLowerCase().split(/[^a-z0-9\u0900-\u097F]+/)
+      .filter(function (w) { return w.length > 1 && !NOTE_STOP.test(w); });
+  }
+
+  /* Title hits outrank body hits; ties go to the newer note. */
+  function searchNotes(q) {
+    var notes = allNotes();
+    var words = noteTerms(q);
+    if (!words.length) return notes.slice(0, 8).map(function (n) { return { title: n.title, content: n.content, at: n.at, score: 0 }; });
+    var out = [];
+    notes.forEach(function (n) {
+      var title = n.title.toLowerCase();
+      var hay = (n.title + "\n" + n.content).toLowerCase();
+      var score = 0;
+      words.forEach(function (w) {
+        if (title.indexOf(w) >= 0) score += 3;
+        else if (hay.indexOf(w) >= 0) score += 1;
+      });
+      if (score > 0) out.push({ title: n.title, content: n.content, at: n.at, score: score });
+    });
+    out.sort(function (a, b) { return b.score - a.score || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0); });
+    return out.slice(0, 8);
+  }
+
+  function snippet(text, q) {
+    var s = String(text || "").replace(/\s+/g, " ").trim();
+    var words = noteTerms(q);
+    for (var i = 0; i < words.length; i++) {
+      var at = s.toLowerCase().indexOf(words[i]);
+      if (at > 40) { s = "…" + s.slice(at - 24); break; }
+    }
+    return s.slice(0, 140);
+  }
+
+  function doNoteSearch(args) {
+    var q = String((args && args.query) || "").trim();
+    var hits = searchNotes(q);
+    window.__auraGhostNotesLast = { query: q, hits: hits };
+    if (!hits.length) {
+      var total = allNotes().length;
+      note(q ? "No note matches “" + q + "” · " + total + " saved on this device"
+             : "No notes saved yet — say “note: …” to make one");
+      return Promise.resolve({ query: q, hits: [] });
+    }
+    if (hits.length === 1) {
+      note("“" + hits[0].title + "” · " + snippet(hits[0].content, q));
+      return Promise.resolve({ query: q, hits: hits });
+    }
+    var lines = hits.slice(0, 3).map(function (h, i) { return (i + 1) + ". " + h.title; }).join(" · ");
+    note((q ? hits.length + " notes match “" + q + "” · " : hits.length + " notes · ") + lines);
+    return Promise.resolve({ query: q, hits: hits });
+  }
+
   /* ---------------- intent parsing ---------------- */
   function pickRule(text) {
     var t = " " + String(text).toLowerCase() + " ";
@@ -11155,6 +11290,18 @@ function makeQR(text) {
 
     if (/\b(organi[sz]e|sort|clean up|saaf karo|saaf)\b/.test(t) && /\b(files?|folder|downloads?|directory)\b/.test(t)) {
       return { kind: "tool", tool: "organize_files", args: { directory: pickDirectory(text), rule: pickRule(t) } };
+    }
+    /* searching notes has to come BEFORE the create-note branch, because "find my
+       notes about X" also contains the word "note" */
+    if ((/\b(notes?|yaad)\b/.test(t) && /\b(find|search|show|list|open|dhoondo|dhundo|dikhao)\b/.test(t)) ||
+        /^\s*(?:my|the|all|saved)?\s*notes?\s*$/.test(t)) {
+      var nq = text
+        .replace(/^.*?\b(find|search|show|list|open|dhoondo|dhundo|dikhao)\b/i, "")
+        .replace(/^\s*(?:my|the|all|saved)\s+/i, "")
+        .replace(/^\s*(?:notes?|yaad)\b/i, "")
+        .replace(/^\s*(?:about|on|for|ke bare me|ke baare mein|wala|wali)\s*/i, "")
+        .trim();
+      return { kind: "tool", tool: "search_notes", args: { query: nq } };
     }
     if (/\b(note|likh|note down|save this)\b/.test(t)) {
       var body = text.match(/^(?:note|save note|save this note)\s*[:\-—]\s*([\s\S]+)$/i);
@@ -11243,6 +11390,10 @@ function makeQR(text) {
       doNote(intent.args).catch(function (e) { note("Note failed: " + e.message); });
       return true;
     }
+    if (intent.tool === "search_notes") {
+      doNoteSearch(intent.args).catch(function (e) { note("Notes search failed: " + e.message); });
+      return true;
+    }
     if (intent.tool === "organize_files") {
       var action = {
         tool: "organize_files",
@@ -11263,6 +11414,12 @@ function makeQR(text) {
     confirm: approve,
     cancel: function () { pending = null; closeCard(); return true; },
     pending: function () { return pending && pending.action; },
+    notes: {
+      all: allNotes,
+      search: searchNotes,
+      last: function () { return window.__auraGhostNotesLast || null; },
+      key: NOTES_KEY
+    },
     bridge: {
       token: bridgeToken,
       save: setBridgeToken,
@@ -11271,7 +11428,7 @@ function makeQR(text) {
       url: BRIDGE
     },
     panel: panel,
-    tools: ["organize_files", "create_workspace_note", "open_and_search_web", "system_health_check"]
+    tools: ["organize_files", "create_workspace_note", "open_and_search_web", "system_health_check", "search_notes"]
   };
 
   /* ---------------- wiring: voice sheet, typed box, buttons ---------------- */
@@ -14428,6 +14585,190 @@ function makeQR(text) {
         lastReply: C.lastReply.slice(-300), socket: !!C.ws, fallback: C.srMode };
     }
   };
+})();
+</script>
+
+<script id="aura-keyboard-fit">
+/* ---------- the composer rides the keyboard (measured 7 Dec) ----------
+   #app is position:fixed;inset:0, so it is the LAYOUT viewport. Android shrinks that
+   one when the keyboard opens and the dock follows on its own. iOS keeps innerHeight
+   and shrinks only visualViewport, so the whole shell stayed 640px tall while 441px
+   was visible: the composer's bottom sat 177px behind the keyboard, and the last
+   message went with it (360x640, keyboard 288px).
+
+   While a text field has focus, the shell is boxed to the visual viewport instead:
+   top = vv.offsetTop, height = vv.height (iOS can pan the visual viewport when an
+   input near the bottom gets focus). Both shrink to the same box on Android, so the
+   two platforms run the same path and nothing double-corrects.
+
+   The thread is re-pinned to the newest message only when it was already at the
+   bottom, so a user reading older messages is not dragged away. */
+(function(){
+  var app = document.getElementById('app');
+  var msgs = document.getElementById('msgs');
+  var vv = window.visualViewport;
+  if(!app || !msgs || !vv) return;
+  var applied = false, raf = 0;
+
+  /* the style this module owns: on a landscape phone the top bar (129px at 640) plus the
+     dock (121px) do not fit in the 198px left above the keyboard. The bar is SQUEEZED to
+     one thin tab row instead of hidden, so navigation stays reachable while typing. */
+  var st = document.createElement('style');
+  st.id = 'auraKeyboardCss';
+  st.textContent = 'body.kb-tight .top{padding:4px 10px!important;gap:8px!important;grid-template-columns:1fr!important;min-height:0!important}' +
+    'body.kb-tight .top .brandl,body.kb-tight .top .topr{display:none!important}' +
+    'body.kb-tight .top .tabs{justify-content:flex-start!important;overflow-x:auto!important;flex-wrap:nowrap!important;padding:0!important;gap:2px!important}' +
+    'body.kb-tight .top .tabs button{padding:7px 10px!important;font-size:12px!important}' +
+    'body.kb-tight .panel{padding-bottom:8px!important}' +
+    'body.kb-tight #card{padding:10px 12px 8px!important}';
+  document.head.appendChild(st);
+
+  function typing(){
+    var a = document.activeElement;
+    if(!a) return false;
+    var t = a.tagName;
+    return (t === 'INPUT' || t === 'TEXTAREA') && !a.disabled && !a.readOnly;
+  }
+  function atBottom(){ return msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120; }
+  /* the reading position is remembered BEFORE the viewport changes: after it, an 82px
+     tall #msgs is 325px from the bottom of a log the user was sitting at the end of, so
+     a post-resize atBottom() would read "false" and leave the newest answer above the fold */
+  var stuck = true;
+  msgs.addEventListener('scroll', function(){ stuck = atBottom(); }, { passive: true });
+  /* the flex child takes its new height a layout later, so the position is written twice */
+  function pin(){
+    msgs.scrollTop = msgs.scrollHeight;
+    requestAnimationFrame(function(){ msgs.scrollTop = msgs.scrollHeight; });
+  }
+  /* Chats, Settings and every other .page scroll on their own, and the browser only
+     scrolls a field into view on FOCUS — not when the shell later shrinks around it.
+     Measured 7 Dec at 360x640: Settings' nameIn sat at 354-400 while the keyboard left
+     352px visible, so the field was 48px behind it. Reveal the focused field after the
+     new height exists; block:'nearest' leaves an already-visible field alone. */
+  function reveal(){
+    var a = document.activeElement;
+    if(!a || !/INPUT|TEXTAREA/.test(a.tagName)) return;
+    var r = a.getBoundingClientRect();
+    var top = vv.offsetTop, bottom = vv.height + vv.offsetTop;
+    if(r.bottom > bottom - 12 || r.top < top + 12){
+      try{ a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+      catch(e){ try{ a.scrollIntoView(); }catch(e2){} }
+    }
+  }
+
+  /* #msgs is not the only thing that moves: the answer text reflows (measured: it grew
+     37px about 400ms after the resize, long after the first two writes), so a short settle
+     loop pins again until the log really is at its end. It stops the moment the reader
+     scrolls away, after 1s, or as soon as the end is reached (usually the second pass). */
+  var settlePass = 0;
+  function settle(){
+    if(!stuck) return;   /* the reader scrolled away: leave them where they are */
+    if(msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight > 2) pin();
+    /* the loop keeps watching even when the end is reached, because the reflow that
+       grows the log arrives later than the resize itself */
+    if(++settlePass < 6) setTimeout(settle, 150);
+  }
+  function afterResize(){
+    settlePass = 0;
+    settle();
+    reveal();
+  }
+  function fit(){
+    raf = 0;
+    var typingNow = typing();
+    var box = Math.round(vv.height + vv.offsetTop);
+    var open = typingNow && box > 80 && box < innerHeight - 40;
+    if(open){
+      app.style.top = Math.round(vv.offsetTop) + 'px';
+      app.style.bottom = 'auto';
+      app.style.height = box + 'px';
+    }else if(applied){
+      app.style.top = ''; app.style.bottom = ''; app.style.height = '';
+    }
+    applied = open;
+    /* Android needs no inline size (its layout viewport already shrank), but still leaves
+       198px at 640x360, where the 129px top bar pushed the dock 64px past the bottom */
+    document.body.classList.toggle('kb-tight', typingNow && box > 80 && box < 300);
+    /* Android still lost 288px of #msgs height, so the thread must follow the newest
+       message down even when the shell needed no resize */
+    if(typingNow) requestAnimationFrame(afterResize);
+  }
+  function soon(){ if(!raf) raf = requestAnimationFrame(fit); }
+
+  ['resize', 'scroll'].forEach(function(n){ vv.addEventListener(n, soon, { passive: true }); });
+  document.addEventListener('focusin', function(e){
+    var t = e.target && e.target.tagName;
+    if(t === 'INPUT' || t === 'TEXTAREA') setTimeout(soon, 60);
+  }, true);
+  document.addEventListener('focusout', function(){ setTimeout(soon, 80); }, true);
+  window.addEventListener('orientationchange', function(){ setTimeout(soon, 150); });
+  soon();
+})();
+</script>
+
+<script id="aura-overlay-a11y">
+/* ---------- overlays behave like dialogs ----------
+   The command palette, camera sheet and docs sheet are `.ov` panels that appear over the
+   page, but focus stayed on whatever was behind them: Tab walked the chat composer while
+   a dialog covered it, and closing dropped focus back to the top of the document. While
+   one is open it is announced as a modal dialog, Tab cycles inside it, and closing returns
+   focus to the control that opened it. */
+(function(){
+  'use strict';
+  var SEL = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  var current = null, opener = null;
+
+  function focusable(el){
+    return [].slice.call(el.querySelectorAll(SEL)).filter(function(n){ return n.getClientRects().length > 0; });
+  }
+  function openOne(){
+    var found = null;
+    [].forEach.call(document.querySelectorAll('.ov.on'), function(o){
+      if(!found && o.getClientRects().length) found = o;
+    });
+    return found;
+  }
+  function enter(el){
+    if(el === current) return;
+    current = el;
+    opener = document.activeElement;
+    el.setAttribute('role', el.getAttribute('role') || 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    var first = focusable(el)[0];
+    if(first) try{ first.focus({ preventScroll: true }); }catch(e){ first.focus(); }
+  }
+  function leave(){
+    if(!current) return;
+    current.removeAttribute('aria-modal');
+    current = null;
+    if(opener && opener.focus) try{ opener.focus({ preventScroll: true }); }catch(e){}
+    opener = null;
+  }
+  function sync(){ var el = openOne(); if(el) enter(el); else leave(); }
+
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Tab' || !current) return;
+    var list = focusable(current);
+    if(!list.length) return;
+    var first = list[0], last = list[list.length - 1];
+    if(e.shiftKey && (document.activeElement === first || !current.contains(document.activeElement))){
+      e.preventDefault(); last.focus();
+    }else if(!e.shiftKey && document.activeElement === last){
+      e.preventDefault(); first.focus();
+    }
+  }, true);
+
+  document.addEventListener('focusin', function(e){
+    if(current && !current.contains(e.target)){
+      var list = focusable(current);
+      if(list[0]) list[0].focus({ preventScroll: true });
+    }
+  }, true);
+
+  [].forEach.call(document.querySelectorAll('.ov'), function(o){
+    new MutationObserver(sync).observe(o, { attributes: true, attributeFilter: ['class'] });
+  });
+  sync();
 })();
 </script>
 </body></html>
