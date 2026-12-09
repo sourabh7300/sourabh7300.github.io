@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="5e4f1cda0a7d"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="6fa9d708e6ed"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -10996,6 +10996,7 @@ function makeQR(text) {
 
   var pending = null;          /* { action, at, run } */
   var card = null;
+  var notesCard = null;          /* the notes result card (find → use / delete) */
 
   /* ---------------- tiny helpers ---------------- */
   function el(id) { return document.getElementById(id); }
@@ -11189,14 +11190,65 @@ function makeQR(text) {
     var title = String(raw.title || "").trim();
     if (!title) title = (body.split(/\n/)[0] || "").trim().slice(0, 60);
     if (!title) title = "Note " + ((i || 0) + 1);
-    return { title: title.slice(0, 80), content: body, at: noteAt(raw.at) };
+    var rec = { title: title.slice(0, 80), content: body, at: noteAt(raw.at) };
+    rec.id = noteId(rec);
+    return rec;
+  }
+
+  /* A note has no id in storage, so one is derived from the record itself: the same
+     note gets the same id after a reload, and a later tool (summarise_note) can name
+     one note without a schema change. Two identical notes written in the same
+     millisecond share an id; that is the only collision, and both are the same text. */
+  function noteId(n) {
+    var s = (n.at || "") + "|" + n.title + "|" + n.content;
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return "n" + h.toString(36);
+  }
+
+  function rawNotes() {
+    var list = [];
+    try { list = JSON.parse(read(NOTES_KEY) || "[]"); } catch (e) { list = []; }
+    return Array.isArray(list) ? list : [];
+  }
+
+  function findNote(id) {
+    return allNotes().filter(function (n) { return n.id === id; })[0] || null;
+  }
+
+  /* Delete keeps every raw record that is not the target, so the two writers keep
+     their own shapes and nothing is rewritten into a third shape. */
+  function removeNote(id) {
+    var raws = rawNotes();
+    var ids = raws.map(normaliseNote);
+    var kept = raws.filter(function (raw, i) { return ids[i].id !== id; });
+    if (kept.length === raws.length) return false;
+    if (!store(NOTES_KEY, JSON.stringify(kept))) return false;
+    if (window.__auraGhostNotesLast && window.__auraGhostNotesLast.hits) {
+      window.__auraGhostNotesLast.hits = window.__auraGhostNotesLast.hits.filter(function (h) { return h.id !== id; });
+    }
+    return true;
+  }
+
+  /* Reuse: the note goes back into the composer as context, never auto-sent. */
+  function useNote(id) {
+    var n = findNote(id);
+    if (!n) return false;
+    var box = el("inp");
+    if (!box) return false;
+    box.value = "My note “" + n.title + "”:\n" + n.content + "\n\n";
+    try {
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      box.focus();
+      if (box.setSelectionRange) box.setSelectionRange(box.value.length, box.value.length);
+    } catch (e) {}
+    note("Note “" + n.title + "” put in the composer");
+    closeNotes();
+    return true;
   }
 
   function allNotes() {
-    var list = [];
-    try { list = JSON.parse(read(NOTES_KEY) || "[]"); } catch (e) { list = []; }
-    if (!Array.isArray(list)) return [];
-    return list.map(normaliseNote).filter(function (n) { return n.content || n.title; });
+    return rawNotes().map(normaliseNote).filter(function (n) { return n.content || n.title; });
   }
 
   /* words that carry no meaning in "find my notes about the standup" */
@@ -11210,7 +11262,7 @@ function makeQR(text) {
   function searchNotes(q) {
     var notes = allNotes();
     var words = noteTerms(q);
-    if (!words.length) return notes.slice(0, 8).map(function (n) { return { title: n.title, content: n.content, at: n.at, score: 0 }; });
+    if (!words.length) return notes.slice(0, 8).map(function (n) { return { id: n.id, title: n.title, content: n.content, at: n.at, score: 0 }; });
     var out = [];
     notes.forEach(function (n) {
       var title = n.title.toLowerCase();
@@ -11220,7 +11272,7 @@ function makeQR(text) {
         if (title.indexOf(w) >= 0) score += 3;
         else if (hay.indexOf(w) >= 0) score += 1;
       });
-      if (score > 0) out.push({ title: n.title, content: n.content, at: n.at, score: score });
+      if (score > 0) out.push({ id: n.id, title: n.title, content: n.content, at: n.at, score: score });
     });
     out.sort(function (a, b) { return b.score - a.score || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0); });
     return out.slice(0, 8);
@@ -11239,6 +11291,7 @@ function makeQR(text) {
   function doNoteSearch(args) {
     var q = String((args && args.query) || "").trim();
     var hits = searchNotes(q);
+    if (hits.length) openNotes(q, hits);
     window.__auraGhostNotesLast = { query: q, hits: hits };
     if (!hits.length) {
       var total = allNotes().length;
@@ -11254,6 +11307,111 @@ function makeQR(text) {
     note((q ? hits.length + " notes match “" + q + "” · " : hits.length + " notes · ") + lines);
     return Promise.resolve({ query: q, hits: hits });
   }
+
+  /* ---------------- the notes card: find → reuse or delete ----------------
+     A search used to answer in one spoken line and stop. A hit is only useful when
+     it can go somewhere, so the card lists the matches with their lines and gives
+     each one two hands: "Use" puts the note back in the composer as context (never
+     sent), "Delete" removes it from this device. Delete is destructive, so it needs
+     a second press inside 3s — the same rule as the Ghost confirmation card. */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function when(iso) {
+    var d = new Date(String(iso || ""));
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+
+  function closeNotes() {
+    if (notesCard && notesCard.parentNode) notesCard.parentNode.removeChild(notesCard);
+    notesCard = null;
+  }
+
+  function paintNotes(q, hits) {
+    if (!notesCard) return;
+    var rows = hits.map(function (h) {
+      return '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.08)">' +
+        '<div style="font:600 12.5px/1.35 Inter,system-ui,sans-serif">' + esc(h.title) + "</div>" +
+        '<div style="font-size:11px;line-height:1.45;color:#8ea1b2;margin:2px 0 6px">' + esc(snippet(h.content, q)) +
+          (when(h.at) ? " · " + esc(when(h.at)) : "") + "</div>" +
+        '<div style="display:flex;gap:6px">' +
+          '<button type="button" data-use="' + h.id + '" style="padding:5px 10px;border-radius:8px;border:0;cursor:pointer;' +
+            'font:700 11.5px Inter,system-ui,sans-serif;color:#04121f;background:linear-gradient(135deg,#48c8ff,#2f7bff)">Use</button>' +
+          '<button type="button" data-del="' + h.id + '" style="padding:5px 10px;border-radius:8px;cursor:pointer;' +
+            'font:600 11.5px Inter,system-ui,sans-serif;color:#cfe9ff;background:transparent;border:1px solid rgba(255,255,255,.18)">Delete</button>' +
+        "</div></div>";
+    }).join("");
+    notesCard.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+        '<b style="font:700 10px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;color:#7fd7ff">' +
+          (q ? "NOTES · " + esc(q.slice(0, 40)) : "NEWEST NOTES") + "</b>" +
+        '<button type="button" id="auraNotesX" style="background:none;border:0;color:#7f8b9a;font-size:15px;cursor:pointer">×</button></div>' +
+      (rows || '<div style="padding:8px 0;color:#8ea1b2">No note matches any more.</div>') +
+      '<div style="margin-top:8px;font:11px/1.4 Inter,system-ui,sans-serif;color:#6f8497">Use puts the note in the composer. Delete removes it from this device.</div>';
+    el("auraNotesX").onclick = closeNotes;
+    Array.prototype.forEach.call(notesCard.querySelectorAll("[data-use]"), function (b) {
+      b.onclick = function () { useNote(b.getAttribute("data-use")); };
+    });
+    Array.prototype.forEach.call(notesCard.querySelectorAll("[data-del]"), function (b) {
+      var armed = 0;
+      b.onclick = function () {
+        if (!armed) {
+          armed = Date.now();
+          b.textContent = "Sure?";
+          b.style.color = "#ff9a9a";
+          b.style.borderColor = "rgba(255,120,120,.55)";
+          setTimeout(function () {
+            if (!armed || Date.now() - armed < 3000) return;
+            armed = 0;
+            b.textContent = "Delete";
+            b.style.color = "#cfe9ff";
+            b.style.borderColor = "rgba(255,255,255,.18)";
+          }, 3100);
+          return;
+        }
+        if (Date.now() - armed > 3000) { armed = 0; b.textContent = "Delete"; return; }
+        armed = 0;
+        var done = removeNote(b.getAttribute("data-del"));
+        note(done ? "Note deleted from this device" : "Could not delete that note");
+        var rest = searchNotes(q);
+        if (rest.length) paintNotes(q, rest); else closeNotes();
+      };
+    });
+  }
+
+  function openNotes(q, hits) {
+    closeCard(); closePanel(); closeNotes();
+    /* Sit above the composer instead of on top of it: its height changes with the
+       viewport and with the keyboard, so the card is placed from the measured box. */
+    var lift = 84;
+    try {
+      var dock = el("card");
+      var dr = dock && dock.getBoundingClientRect();
+      if (dr && dr.height > 0) lift = Math.max(84, Math.round(window.innerHeight - dr.top + 10));
+    } catch (e) {}
+    notesCard = document.createElement("div");
+    notesCard.id = "auraGhostNotes";
+    notesCard.style.cssText =
+      "position:fixed;left:50%;transform:translateX(-50%);z-index:126;width:min(420px,92vw);" +
+      "bottom:" + lift + "px;max-height:calc(100vh - " + (lift + 16) + "px);overflow:auto;" +
+      "padding:13px 15px;border-radius:16px;background:rgba(6,14,24,.97);" +
+      "border:1px solid rgba(120,215,255,.32);box-shadow:0 18px 48px rgba(0,0,0,.5);" +
+      "color:#e9f5ff;font:13px/1.5 Inter,system-ui,sans-serif";
+    document.body.appendChild(notesCard);
+    paintNotes(q, hits);
+  }
+
+  /* Escape closes the card only. Five other handlers listen for Escape on window or
+     document, and the card is the top layer, so one press must close one layer. */
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !notesCard) return;
+    e.stopImmediatePropagation();
+    closeNotes();
+  });
 
   /* ---------------- intent parsing ---------------- */
   function pickRule(text) {
@@ -11417,6 +11575,9 @@ function makeQR(text) {
     notes: {
       all: allNotes,
       search: searchNotes,
+      get: findNote,
+      use: useNote,
+      remove: removeNote,
       last: function () { return window.__auraGhostNotesLast || null; },
       key: NOTES_KEY
     },
