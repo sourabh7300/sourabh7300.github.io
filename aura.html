@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="04fd5677bbb7"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="5fd1697c9f92"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -635,29 +635,126 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
 
     /* polite first: a warm female read, Indian English ahead of US/UK when installed,
        because AURA answers Hinglish in English words */
-    var ORDER_EN = [/microsoft\s+neerja/i, /google\s+uk\s+english\s+female/i,
-                    /microsoft\s+(heera|zira|aria|jenny|eva|natasha)/i,
-                    /samantha|karen|moira|tessa|fiona|serena|victoria|allison|ava/i,
-                    /english\s+(india|united kingdom)/i, /female/i, /google\s+us\s+english/i];
-    var ORDER_HI = [/microsoft\s+(swara|kalpana|neerja)/i, /google\s+hindi/i, /\bhindi\b/i, /lekha/i];
+    /* ONE ACCENT PER LANGUAGE (10 Dec 2026).
+       Owner report: "speaking accent bakwaas hai, har language ke hisaab se badalna
+       chahiye". The old chooser knew two languages and fell back to the first installed
+       voice, so a Tamil, Bengali or Spanish answer came out in an English mouth. Every
+       language below names the voice families installed for it, then the language tags;
+       a language with no installed voice still gets its own tag, never a wrong one. */
+    var LANGS = {
+      hi: { label: "Hindi", names: [/microsoft\s+(swara|kalpana|neerja)/i, /\bhindi\b/i, /google\s+hindi/i, /lekha|swara|kalpana/i], pref: ["hi-in", "hi"], rate: 0.93 },
+      en: { label: "English", names: [/microsoft\s+(neerja|heera|aria|jenny|eva|natasha)/i, /google\s+uk\s+english\s+female/i, /samantha|karen|moira|tessa|fiona|serena|victoria|allison|ava/i, /english\s+(india|united kingdom|australia)/i, /female/i, /google\s+us\s+english/i], pref: ["en-in", "en-gb", "en-us", "en-au", "en"], rate: 0.98 },
+      bn: { label: "Bengali", names: [/bengali|bangla/i], pref: ["bn-in", "bn-bd", "bn"], rate: 0.95 },
+      ta: { label: "Tamil", names: [/tamil/i], pref: ["ta-in", "ta-lk", "ta"], rate: 0.95 },
+      te: { label: "Telugu", names: [/telugu/i], pref: ["te-in", "te"], rate: 0.95 },
+      kn: { label: "Kannada", names: [/kannada/i], pref: ["kn-in", "kn"], rate: 0.95 },
+      ml: { label: "Malayalam", names: [/malayalam/i], pref: ["ml-in", "ml"], rate: 0.95 },
+      mr: { label: "Marathi", names: [/marathi/i], pref: ["mr-in", "mr"], rate: 0.95 },
+      gu: { label: "Gujarati", names: [/gujarati/i], pref: ["gu-in", "gu"], rate: 0.95 },
+      pa: { label: "Punjabi", names: [/punjabi|gurmukhi/i], pref: ["pa-in", "pa-guru", "pa"], rate: 0.95 },
+      ur: { label: "Urdu", names: [/urdu/i], pref: ["ur-in", "ur-pk", "ur"], rate: 0.93 },
+      ar: { label: "Arabic", names: [/arabic/i], pref: ["ar-sa", "ar-eg", "ar"], rate: 0.93 },
+      es: { label: "Spanish", names: [/spanish|espa/i], pref: ["es-es", "es-mx", "es-us", "es"], rate: 0.98 },
+      fr: { label: "French", names: [/french|fran[cç]/i], pref: ["fr-fr", "fr-ca", "fr"], rate: 0.98 },
+      de: { label: "German", names: [/german|deutsch/i], pref: ["de-de", "de-at", "de"], rate: 0.97 },
+      pt: { label: "Portuguese", names: [/portuguese|portugu/i], pref: ["pt-br", "pt-pt", "pt"], rate: 0.98 },
+      it: { label: "Italian", names: [/italian/i], pref: ["it-it", "it"], rate: 0.98 },
+      ru: { label: "Russian", names: [/russian/i], pref: ["ru-ru", "ru"], rate: 0.95 },
+      ja: { label: "Japanese", names: [/japanese|kyoko|o-ren|nanami/i], pref: ["ja-jp", "ja"], rate: 0.98 },
+      ko: { label: "Korean", names: [/korean/i], pref: ["ko-kr", "ko"], rate: 0.98 },
+      zh: { label: "Chinese", names: [/chinese|mandarin|huihui|xiaoxiao|yaoyao|tingting/i], pref: ["zh-cn", "zh-hk", "zh-tw", "zh"], rate: 0.98 },
+      id: { label: "Indonesian", names: [/indonesian|bahasa/i], pref: ["id-id", "id"], rate: 0.98 },
+      tr: { label: "Turkish", names: [/turkish/i], pref: ["tr-tr", "tr"], rate: 0.97 },
+      vi: { label: "Vietnamese", names: [/vietnamese/i], pref: ["vi-vn", "vi"], rate: 0.97 },
+      th: { label: "Thai", names: [/thai/i], pref: ["th-th", "th"], rate: 0.95 },
+      nl: { label: "Dutch", names: [/dutch/i], pref: ["nl-nl", "nl"], rate: 0.98 },
+      pl: { label: "Polish", names: [/polish/i], pref: ["pl-pl", "pl"], rate: 0.96 },
+      he: { label: "Hebrew", names: [/hebrew/i], pref: ["he-il", "he"], rate: 0.95 },
+      el: { label: "Greek", names: [/greek/i], pref: ["el-gr", "el"], rate: 0.95 },
+      sw: { label: "Swahili", names: [/swahili/i], pref: ["sw-ke", "sw"], rate: 0.96 }
+    };
+    /* a script names its language with certainty, so it is checked first */
+    var SCRIPTS = [
+      [/[\u0900-\u097F]/, "hi"], [/[\u0980-\u09FF]/, "bn"], [/[\u0A00-\u0A7F]/, "pa"],
+      [/[\u0A80-\u0AFF]/, "gu"], [/[\u0B80-\u0BFF]/, "ta"], [/[\u0C00-\u0C7F]/, "te"],
+      [/[\u0C80-\u0CFF]/, "kn"], [/[\u0D00-\u0D7F]/, "ml"], [/[\u0600-\u06FF]/, "ur"],
+      [/[\u0590-\u05FF]/, "he"], [/[\u0E00-\u0E7F]/, "th"], [/[\u0370-\u03FF]/, "el"],
+      [/[\u0400-\u04FF]/, "ru"], [/[\u3040-\u30FF]/, "ja"], [/[\uAC00-\uD7AF]/, "ko"],
+      [/[\u4E00-\u9FFF]/, "zh"]
+    ];
+    /* Latin-script languages need words. Only very common ones count, and two of them
+       must appear, so Hinglish ("kaise", "karo", "batao") never reads as Spanish. */
+    var WORDS = [
+      /* Hinglish is Hindi speech in Latin letters. Two markers are enough, and the words
+         are ones English does not use, so an English line never takes the Hindi voice. */
+      ["hi", /\b(hai|hain|kya|kaise|kaisa|nahi|nahin|mujhe|tum|aap|karo|karna|batao|bata|accha|acha|theek|thik|kyun|kyu|kal|aaj|abhi|mera|meri|kitna|kitni|kaun|chahiye|hoga|hogi|raha|rahi|bahut|bohot|kuch|matlab|samjha|samjhao|dekho|bolo|kahan|namaste|shukriya)\b/gi],
+      ["es", /\b(el|los|las|que|como|para|pero|esta|esto|muy|gracias|porque|también|tambien|usted|hay)\b/gi],
+      ["fr", /\b(les|des|une|vous|nous|avec|pour|dans|est|bonjour|merci|pourquoi|aussi)\b/gi],
+      ["de", /\b(der|die|das|und|nicht|ist|ich|sie|mit|für|fur|danke|bitte|warum)\b/gi],
+      ["pt", /\b(não|nao|uma|você|voce|com|para|isso|obrigado|porque|também|tambem)\b/gi],
+      ["it", /\b(che|non|una|sono|con|per|questo|perché|perche|grazie|anche)\b/gi],
+      ["id", /\b(yang|dan|untuk|dengan|tidak|ini|itu|saya|terima|kasih|mengapa)\b/gi],
+      ["tr", /\b(bir|ve|için|icin|değil|degil|bu|ne|nasıl|nasil|teşekkür|tesekkur)\b/gi],
+      ["nl", /\b(het|een|niet|van|met|voor|dit|dat|waarom|bedankt|ook)\b/gi]
+    ];
 
+    function base(lang){
+      var g = String(lang || "").toLowerCase();
+      if(!g) return "";
+      g = g.split(/[-_]/)[0];
+      return LANGS[g] ? g : "";
+    }
+    function saved(){
+      try{ return base(localStorage.getItem("aura_voice_lang")); }catch(e){ return ""; }
+    }
+    /* the language of one line: an explicit language wins, then the script, then the
+       language the owner chose in Settings, then English */
+    function langHint(text, given){
+      var g = base(given);
+      if(g && g !== "en") return g;
+      var t = String(text == null ? "" : text);
+      for(var i = 0; i < SCRIPTS.length; i++) if(SCRIPTS[i][0].test(t)) return SCRIPTS[i][1];
+      for(var w = 0; w < WORDS.length; w++){
+        var m = t.match(WORDS[w][1]);
+        if(m && m.length >= 3) return WORDS[w][0];
+      }
+      return saved() || "en";
+    }
     function pick(lang){
       var list = voices(); if(!list.length) return null;
-      var want = lang === "hi" ? ORDER_HI : ORDER_EN;
-      for(var w = 0; w < want.length; w++){
-        for(var i = 0; i < list.length; i++) if(want[w].test(String(list[i].name || ""))) return list[i];
+      var code = base(lang) || "en";
+      var rule = LANGS[code] || LANGS.en;
+      for(var w = 0; w < rule.names.length; w++){
+        for(var i = 0; i < list.length; i++) if(rule.names[w].test(String(list[i].name || ""))) return list[i];
       }
-      var pref = lang === "hi" ? ["hi-in", "hi"] : ["en-in", "en-gb", "en-us", "en"];
-      for(var p = 0; p < pref.length; p++){
-        for(var j = 0; j < list.length; j++) if(String(list[j].lang || "").toLowerCase().indexOf(pref[p]) === 0) return list[j];
+      for(var p = 0; p < rule.pref.length; p++){
+        for(var j = 0; j < list.length; j++) if(String(list[j].lang || "").toLowerCase().indexOf(rule.pref[p]) === 0) return list[j];
       }
-      return list[0];
+      /* NO WRONG MOUTH: a language with no installed voice keeps its own tag and the
+         device default voice, instead of the English voice pretending it is Tamil */
+      return code === "en" ? list[0] : null;
     }
-
-    function langHint(text, given){
+    /* the tag an utterance must carry: an explicit full tag wins, then the chosen
+       voice's own tag, then the first tag this language is published under */
+    function tagFor(code, given, voice){
       var g = String(given || "");
-      if(/^hi/i.test(g) && /[\u0900-\u097F]/.test(text)) return "hi";
-      return /[\u0900-\u097F]/.test(String(text)) ? "hi" : "en";
+      if(/^[a-z]{2,3}[-_][A-Za-z]{2,4}$/i.test(g)) return g.replace("_", "-");
+      if(voice && voice.lang) return voice.lang;
+      var rule = LANGS[base(code) || "en"] || LANGS.en;
+      var p = rule.pref[0];
+      return p.length > 2 ? p.slice(0, 2) + "-" + p.slice(3).toUpperCase() : p;
+    }
+    function rateFor(code){
+      var savedRate = 0;
+      try{ savedRate = parseFloat(localStorage.getItem("aura_voice_rate")) || 0; }catch(e){}
+      if(savedRate >= 0.6 && savedRate <= 1.4) return savedRate;
+      var rule = LANGS[base(code) || "en"] || LANGS.en;
+      return rule.rate;
+    }
+    function setLang(code){
+      var c = base(code);
+      try{ if(c) localStorage.setItem("aura_voice_lang", c); else localStorage.removeItem("aura_voice_lang"); }catch(e){}
+      return c || "auto";
     }
 
     function clean(text){
@@ -671,15 +768,29 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
         .trim();
     }
 
+    /* a voice reads a whole sentence with a natural fall, and stops dead at a hard
+       220-character cut — the old splitter did the second. Lines are cut at sentence
+       ends now, so a long answer sounds like speech and not like a machine. */
     function parts(text, max){
-      var cap = max || 220, words = String(text).split(" "), out = [], cur = "";
-      for(var i = 0; i < words.length; i++){
-        if((cur + " " + words[i]).trim().length > cap && cur){ out.push(cur.trim()); cur = words[i]; }
-        else cur += " " + words[i];
-        if(out.length >= 5) break;
+      var cap = Math.max(120, max || 260), out = [], cur = "";
+      var sentences = String(text).replace(/([.!?\u0964])\s+/g, "$1\u0001").split("\u0001");
+      for(var s = 0; s < sentences.length; s++){
+        var line = sentences[s].trim();
+        if(!line) continue;
+        if(line.length > cap){
+          var words = line.split(" ");
+          for(var i = 0; i < words.length; i++){
+            if((cur + " " + words[i]).trim().length > cap && cur){ out.push(cur.trim()); cur = words[i]; }
+            else cur += " " + words[i];
+          }
+          if(cur.trim()){ out.push(cur.trim()); cur = ""; }
+          continue;
+        }
+        if((cur + " " + line).trim().length > cap && cur){ out.push(cur.trim()); cur = line; }
+        else cur = (cur ? cur + " " : "") + line;
       }
       if(cur.trim()) out.push(cur.trim());
-      return out;
+      return out.slice(0, 12);
     }
 
     /* A chat answer must never start talking on its own: the reply watcher, the quantum
@@ -717,9 +828,9 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       var queue = list.map(function(part, i){
         var u = new SpeechSynthesisUtterance(part);
         u.__auraEngine = true;
-        u.lang = o.lang || (v ? v.lang : (lang === "hi" ? "hi-IN" : "en-IN"));
+        u.lang = tagFor(lang, o.lang, v);
         if(v) u.voice = v;
-        u.rate = typeof o.rate === "number" ? o.rate : 0.95;
+        u.rate = typeof o.rate === "number" ? o.rate : rateFor(lang);
         u.pitch = typeof o.pitch === "number" ? o.pitch : 1.06;
         u.volume = typeof o.volume === "number" ? o.volume : 1;
         if(i === 0 && typeof o.onstart === "function") u.onstart = o.onstart;
@@ -746,8 +857,8 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
             dropped++;
             var alt = new SpeechSynthesisUtterance(list.join(" ").slice(0, 220));
             alt.__auraEngine = true;
-            alt.lang = "en-IN"; alt.rate = 0.95; alt.pitch = 1.06; alt.volume = typeof o.volume === "number" ? o.volume : 1;
-            var def = voices()[0]; if(def) alt.voice = def;
+            alt.lang = tagFor(lang, o.lang, v); alt.rate = rateFor(lang); alt.pitch = 1.06; alt.volume = typeof o.volume === "number" ? o.volume : 1;
+            var def = pick(lang) || voices()[0]; if(def) alt.voice = def;
             alt.onend = first && first.onend;
             try{ nativeSpeak(alt); lastError = "retried after a silent start"; }catch(e){ lastError = "retry failed"; }
           }, 1700);
@@ -804,10 +915,14 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       pick: pick,
       voices: voices,
       unlock: unlock,
+      setLang: setLang,
+      langOf: function(text, given){ return langHint(text, given); },
       state: function(){
-        var v = pick("en");
+        var code = saved() || "en";
+        var v = pick(code);
         return {
-          supported: !!sp, voices: voices().length, chosen: v ? (v.name + " · " + v.lang) : "",
+          supported: !!sp, voices: voices().length, lang: code,
+          chosen: v ? (v.name + " · " + v.lang) : (code.toUpperCase() + " voice not installed"),
           speaking: !!(sp && sp.speaking), paused: !!(sp && sp.paused),
           spoken: spoken, dropped: dropped, lastError: lastError, muted: auraMuted()
         };
@@ -1781,7 +1896,18 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       turn = { role: "user", content: asked };
     }
     history.push(turn);
+    /* LONG-CHAT STALL (10 Dec 2026): sixteen turns of long answers is a 40–60 KB body,
+       and the provider slowed to 30s+ on it, so a later question sat on a spinner and
+       then gave nothing. The newest turns are kept, old essays are dropped, so turn
+       twenty answers as fast as turn one. */
     if(history.length > 16) history = history.slice(-16);
+    var __hc = 0, __keep = [];
+    for(var __i = history.length - 1; __i >= 0; __i--){
+      var __c = String(history[__i] && history[__i].content == null ? "" : history[__i].content).length;
+      if(__hc + __c > 9000 && __keep.length >= 2) break;
+      __hc += __c; __keep.unshift(history[__i]);
+    }
+    history = __keep;
 
     var plain = asked.replace(/\s+/g, " ").trim();
 
@@ -1904,7 +2030,10 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
             }),
             /* a whole worksheet needs real time — 42s cut it off mid-answer and the turn
                reported "image brain busy" for a text file */
-            signal: sig || AbortSignal.timeout(hasFile ? 75000 : 45000)
+            /* a stalled turn used to hold the visitor for 45s and then retry for another
+               45s. A text turn now gives up at 26s, so the retry lands while the visitor
+               is still waiting instead of after they have left. */
+            signal: sig || AbortSignal.timeout(hasFile ? 70000 : 26000)
           });
           if(!r.ok){
             var why = "", ej = null;
@@ -1951,7 +2080,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
         /* key bank drained: the backend says how long the cooldown is, so one short
            wait and a single retry is cheaper than claiming the engine is down */
         if(e && e.status === 503 && e.keysLive === 0){
-          await new Promise(function(r){ setTimeout(r, 4000); });
+          await new Promise(function(r){ setTimeout(r, 2500); });
           try{ return await post(msgs, onDelta, hasImage); }catch(e4){ firstErr = e4; }
         }
         /* an image turn already waited out a slow vision lane — retrying it just makes
@@ -2032,6 +2161,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       var msg = String((e && e.message) || e);
       /* a 502 with a readable reason (image brain out of quota, model busy) is an
          answer to show, not a dead backend to blame */
+      if(e && e.status === 504) return "\u26a0\ufe0f " + (msg || "That answer took too long and I stopped it") + "\nAsk again in one short line — it usually lands in a few seconds.";
       if(e && e.status === 502 && msg && !/^HTTP/.test(msg)) return "\u26a0\ufe0f " + msg;
       if(e && e.status === 503) return "\u26a0\ufe0f " + (msg || "All brains busy") + (e.hint ? "\n" + e.hint : "") + "\nBackend: " + BASE;
       if(pack && pack.images && pack.images.length) return "\u26a0\ufe0f Image brain is busy right now (" + msg + ").\nRemove the image and ask again, or try in a moment — text answers still work.";
@@ -8349,9 +8479,17 @@ function makeQR(text) {
         var t0 = Date.now();
         var opts = { cache: 'no-store' };
         try{ if(typeof hdrs === 'function') opts.headers = hdrs(); }catch(e){}
-        fetch(BASE + '/health', opts)
-          .then(function(r){ if(!r.ok) throw new Error('status ' + r.status); return r.json(); })
-          .then(function(j){
+        var health = fetch(BASE + '/health', opts)
+          .then(function(r){ if(!r.ok) throw new Error('status ' + r.status); return r.json(); });
+        /* the capability ledger answers "why did that not work?" without devtools.
+           It carries counts and variable names only, never a key value. A missing
+           endpoint is not an error here: the row still shows the health line. */
+        var caps = fetch(BASE + '/v1/capabilities', { cache: 'no-store' })
+          .then(function(r){ return r.ok ? r.json() : null; })
+          .catch(function(){ return null; });
+        Promise.all([health, caps])
+          .then(function(res){
+            var j = res[0] || {}, c = res[1] || null;
             var n = function(v, d){ return (v === null || v === undefined) ? d : v; };
             var text = [
               'engine online',
@@ -8360,6 +8498,11 @@ function makeQR(text) {
               'vision ' + (j.vision ? 'on' : 'off'),
               'crashes ' + n(j.crashes, '?')
             ].join(' \u00b7 ');
+            if(c && c.total){
+              text += ' \u00b7 caps ' + c.live + '/' + c.total;
+              var miss = (c.caps || []).filter(function(x){ return !x.live; })[0];
+              if(miss) text += ' \u00b7 needs ' + miss.need;
+            }
             var secs = Math.round((Date.now() - t0) / 100) / 10;
             setLine(text + ' \u00b7 ' + secs + 's', false);
           })
