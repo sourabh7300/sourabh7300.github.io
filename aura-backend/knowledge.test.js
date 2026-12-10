@@ -56,6 +56,15 @@ console.log("\nknowledge: it stays out of everything else");
 ok("a coding question is not answered here", K.answer("What is a Python decorator?") === null);
 ok("a question about AURA itself is not answered here", K.answer("AURA kaise kaam karta hai?") === null);
 ok("a greeting is not answered here", K.answer("hello") === null);
+/* a dataset word alone must not turn a normal question into a business pitch */
+ok("a science question is not a business question", K.answer("what is solar energy") === null);
+ok("a price question about a service is not a business launch", K.answer("gym membership cost in delhi") === null);
+ok("a shopping question is not a business launch", K.answer("solar panel price") === null);
+ok("a study question is not a business launch", K.answer("best coaching for upsc") === null);
+ok("a budget for a phone is not a budget for a business", K.answer("best phone under 30000") === null);
+ok("a home loan question is not a business scheme question", K.answer("how much loan can I get for a home") === null);
+ok("a career question is not a business cost answer", K.answer("freelancing kaise start kare") === null);
+ok("the same noun still answers when the ask IS a business ask", (K.answer("tiffin business profit") || {}).kind === "idea");
 ok("an empty question is not answered here", K.answer("") === null);
 
 console.log("\nknowledge: static reference table");

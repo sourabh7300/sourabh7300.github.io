@@ -327,9 +327,24 @@ function answer(question) {
   const wantsMoney = BUDGET_HINT.test(q);
   const funding = FUNDING_RE.test(q);
   const biz = BIZ_RE.test(q);
+  const scheme = funding ? findScheme(q) : null;
+  /* ASKED ONLY WHEN ASKED (10 Dec 2026). Owner report: "koi bhi baat par IdeaVeda wala
+     startup bina bole hello dene lagta hai … koi word pakad leta hai". One shared word
+     was enough: "what is solar energy", "gym membership cost in delhi", "solar panel
+     price" and "best coaching for upsc" all returned a business model instead of the
+     answer they asked for. A dataset answer now needs business intent — a business noun,
+     or a budget/cost question that is not about a thing you buy. */
+  const intent = INTENT_RE.test(q);
+  const consumer = CONSUMER_RE.test(q);
+  const words = q.split(/\s+/).filter(Boolean).length;
+  /* "cloud kitchen in Pune" is a straight fit question; "gym membership cost in delhi"
+     is not, and the consumer word tells the two apart */
+  const shortCityAsk = !!cityIn(q) && words <= 6 && !consumer;
+  const wantsBiz = intent || (wantsMoney && !consumer) || shortCityAsk;
+  const namedScheme = scheme && /mudra|pmegp|cgtmse|nabard|stand.?up|surya|pmfme|startup india|food processing/i.test(q);
 
-  if (funding && !idea) return { kind: "funding", text: fundingAnswer(q) };
-  if (funding && idea && /loan|funding|scheme|subsidy|capital/i.test(q)) return { kind: "funding", text: fundingAnswer(q) };
+  if (!wantsBiz && !namedScheme) return null;
+  if (funding) return { kind: "funding", text: fundingAnswer(q) };
   if (idea) return { kind: "idea", idea: idea.id, text: ideaAnswer(idea, q) };
   if (wantsMoney) {
     const b = budgetAnswer(q);
@@ -342,6 +357,11 @@ function answer(question) {
   return null;
 }
 
+/* a business answer needs a business ask: the noun, or a cost/budget question */
+const INTENT_RE = /\b(business|businesses|startup|start-up|dhandha|franchise|scheme|subsidy|funding|business idea|venture)\b|kitna (paisa|capital|investment|kharch)|paisa (lagta|lagega|lagna|lage)|kharcha|profit margin|success rate|break.?even|unit economics|cost to (start|open|run)|investment/i;
+/* things people buy or study about: these words mean the question is not about starting
+   a business, even when the same noun appears in the dataset */
+const CONSUMER_RE = /\b(membership|price|bill|energy|panel|fee|fees|salary|warranty|specs?|review|recipe|homework|exam|syllabus|phone|iphone|laptop|car|bike|ticket|tickets|subscription|admission|course)\b/i;
 const BUDGET_HINT = /\b(under|ke andar|budget|kitna paisa|kitne me|kitne mein|invest)\b|[\u20b9]?\s*\d+\s*(k|l|lakh|lakhs|cr|crore)\b/i;
 
 module.exports = {
