@@ -34,6 +34,14 @@ const s2 = S.stamp(tmp);
 fs.writeFileSync(path.join(tmp, "c.js"), "const c = 3;\n");
 ok("a new module gives a new stamp", S.stamp(tmp) !== s2);
 
+console.log("\nline endings are not content");
+const crlf = path.join(tmp, "crlf.js");
+fs.writeFileSync(crlf, "const x = 1;\r\nconst y = 2;\r\n");
+const withCrlf = S.stamp(tmp);
+fs.writeFileSync(crlf, "const x = 1;\nconst y = 2;\n");
+ok("CRLF and LF give the same stamp", S.stamp(tmp) === withCrlf);
+ok("hashBytes folds CRLF", S.hashBytes(Buffer.from("a\r\nb")).toString() === "a\nb");
+
 console.log("\nlive build: match and drift are named");
 ok("the same stamp is a match", C.compare("abc", { srcBuild: "abc", started: "t" }).match === true);
 ok("an older live stamp is drift", C.compare("abc", { srcBuild: "old" }).match === false);

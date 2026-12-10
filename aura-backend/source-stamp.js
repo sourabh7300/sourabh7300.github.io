@@ -23,16 +23,23 @@ function fileList(dir) {
     .sort();
 }
 
+/* line endings are not content: Windows writes CRLF, git stores LF, and Render
+   checks out the LF copy. Hashing raw bytes made the live stamp differ from the
+   repo when only the ending differed (found 10 Dec 2026 by publish-all). */
+function hashBytes(buf) {
+  return Buffer.from(String(buf).replace(/\r\n/g, "\n"));
+}
+
 function stamp(dir) {
   const root = dir || __dirname;
   const h = crypto.createHash("sha256");
   for (const f of fileList(root)) {
     h.update(f);
     h.update("\0");
-    h.update(fs.readFileSync(path.join(root, f)));
+    h.update(hashBytes(fs.readFileSync(path.join(root, f))));
     h.update("\0");
   }
   return h.digest("hex").slice(0, 16);
 }
 
-module.exports = { stamp, fileList };
+module.exports = { stamp, fileList, hashBytes };
