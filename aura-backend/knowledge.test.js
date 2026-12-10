@@ -58,6 +58,19 @@ ok("a question about AURA itself is not answered here", K.answer("AURA kaise kaa
 ok("a greeting is not answered here", K.answer("hello") === null);
 ok("an empty question is not answered here", K.answer("") === null);
 
+console.log("\nknowledge: static reference table");
+ok("an Indian state capital comes from the table", /Mumbai is the capital of Maharashtra/.test(String((K.answer("capital of Maharashtra") || {}).text || "")));
+ok("a Hinglish capital question works too", /Patna is the capital of Bihar/.test(String((K.answer("Bihar ki rajdhani kya hai") || {}).text || "")));
+ok("a country capital is not guessed", /Bern is the capital of Switzerland/.test(String((K.answer("what is the capital of Switzerland") || {}).text || "")));
+ok("a capital-gains question is not answered by the table", K.referenceAnswer("capital gains tax on shares") === null);
+ok("the state count is stated with both numbers", /28 states and 8 union territories/.test(String((K.answer("how many states in India") || {}).text || "")));
+ok("a length conversion is exact enough", /6\.21 miles/.test(String((K.answer("10 km in miles") || {}).text || "")));
+ok("a weight conversion works in the other direction", /2\.2 pounds/.test(String((K.answer("1 kg to pounds") || {}).text || "")));
+ok("temperature is not treated as a linear factor", /100 C is 212 F/.test(String((K.answer("100 celsius to fahrenheit") || {}).text || "")));
+ok("february follows the leap year", /February has 29 days in 2024/.test(String((K.answer("how many days in february 2024") || {}).text || "")));
+ok("a plain february has 28 days", /February has 28 days/.test(String((K.answer("days in february") || {}).text || "")));
+ok("a sentence with a number is not a conversion", K.referenceAnswer("meeting in 2 minutes") === null);
+
 console.log("\nknowledge: money formatting");
 ok("lakh formatting", K.money(360000) === "\u20b93.6 lakh", K.money(360000));
 ok("thousand formatting", K.money(60000) === "\u20b960k", K.money(60000));

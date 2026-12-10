@@ -28,6 +28,131 @@ function money(n) {
   return "\u20b9" + v;
 }
 
+/* ============ STATIC REFERENCE TABLE (10 Dec 2026) ============
+   Owner ask: "isko aur data do, sab cheez ka knowledge". These are fixed facts that do
+   not change with time and were checked by hand: capitals, unit factors, month lengths.
+   Nothing here is generated, and nothing here carries a date or a market number, so it
+   cannot go stale. The Swiss "Bern" style answer is better than a model's guess, and it
+   costs no tokens.
+
+   Rule: this lane answers ONLY a direct question about one of these rows. Anything else
+   returns null and the normal brain answers. */
+const NAME_CAPITAL = [
+  ["Andhra Pradesh", "Amaravati"], ["Arunachal Pradesh", "Itanagar"], ["Assam", "Dispur"],
+  ["Bihar", "Patna"], ["Chhattisgarh", "Raipur"], ["Goa", "Panaji"],
+  ["Gujarat", "Gandhinagar"], ["Haryana", "Chandigarh"], ["Himachal Pradesh", "Shimla"],
+  ["Jharkhand", "Ranchi"], ["Karnataka", "Bengaluru"], ["Kerala", "Thiruvananthapuram"],
+  ["Madhya Pradesh", "Bhopal"], ["Maharashtra", "Mumbai"], ["Manipur", "Imphal"],
+  ["Meghalaya", "Shillong"], ["Mizoram", "Aizawl"], ["Nagaland", "Kohima"],
+  ["Odisha", "Bhubaneswar"], ["Orissa", "Bhubaneswar"], ["Punjab", "Chandigarh"],
+  ["Rajasthan", "Jaipur"], ["Sikkim", "Gangtok"], ["Tamil Nadu", "Chennai"],
+  ["Telangana", "Hyderabad"], ["Tripura", "Agartala"], ["Uttar Pradesh", "Lucknow"],
+  ["Uttarakhand", "Dehradun"], ["West Bengal", "Kolkata"],
+  ["Delhi", "New Delhi"], ["Jammu and Kashmir", "Srinagar in summer and Jammu in winter"],
+  ["Ladakh", "Leh"], ["Chandigarh", "Chandigarh"], ["Puducherry", "Puducherry"],
+  ["Andaman and Nicobar Islands", "Port Blair"],
+  ["Dadra and Nagar Haveli and Daman and Diu", "Daman"], ["Lakshadweep", "Kavaratti"],
+  ["India", "New Delhi"], ["United States", "Washington, D.C."], ["USA", "Washington, D.C."],
+  ["America", "Washington, D.C."], ["United Kingdom", "London"], ["UK", "London"],
+  ["France", "Paris"], ["Germany", "Berlin"], ["Italy", "Rome"], ["Spain", "Madrid"],
+  ["Portugal", "Lisbon"], ["Netherlands", "Amsterdam"], ["Belgium", "Brussels"],
+  ["Switzerland", "Bern"], ["Austria", "Vienna"], ["Sweden", "Stockholm"],
+  ["Norway", "Oslo"], ["Denmark", "Copenhagen"], ["Finland", "Helsinki"],
+  ["Poland", "Warsaw"], ["Russia", "Moscow"], ["Ukraine", "Kyiv"], ["Turkey", "Ankara"],
+  ["China", "Beijing"], ["Japan", "Tokyo"], ["South Korea", "Seoul"],
+  ["North Korea", "Pyongyang"], ["Thailand", "Bangkok"], ["Vietnam", "Hanoi"],
+  ["Indonesia", "Jakarta"], ["Malaysia", "Kuala Lumpur"], ["Singapore", "Singapore"],
+  ["Philippines", "Manila"], ["Pakistan", "Islamabad"], ["Bangladesh", "Dhaka"],
+  ["Sri Lanka", "Sri Jayawardenepura Kotte"], ["Nepal", "Kathmandu"], ["Bhutan", "Thimphu"],
+  ["Myanmar", "Naypyidaw"], ["Afghanistan", "Kabul"], ["Iran", "Tehran"],
+  ["Iraq", "Baghdad"], ["Saudi Arabia", "Riyadh"], ["United Arab Emirates", "Abu Dhabi"],
+  ["UAE", "Abu Dhabi"], ["Qatar", "Doha"], ["Egypt", "Cairo"],
+  ["South Africa", "Pretoria"], ["Kenya", "Nairobi"], ["Nigeria", "Abuja"],
+  ["Ghana", "Accra"], ["Ethiopia", "Addis Ababa"], ["Brazil", "Brasilia"],
+  ["Argentina", "Buenos Aires"], ["Chile", "Santiago"], ["Mexico", "Mexico City"],
+  ["Canada", "Ottawa"], ["Australia", "Canberra"], ["New Zealand", "Wellington"]
+];
+const CAPITAL_RE = /\bcapital\b|\brajdhani\b/i;
+/* the number in front of a unit must be a real number, so "in 2 minutes" never converts */
+const CONV = [
+  { from: ["km", "kilometre", "kilometer", "kilometres", "kilometers"], to: ["mi", "mile", "miles"], f: 0.621371, out: "miles" },
+  { from: ["mi", "mile", "miles"], to: ["km", "kilometre", "kilometer", "kilometres", "kilometers"], f: 1.609344, out: "km" },
+  { from: ["kg", "kilo", "kilos", "kilogram", "kilograms"], to: ["lb", "lbs", "pound", "pounds"], f: 2.204623, out: "pounds" },
+  { from: ["lb", "lbs", "pound", "pounds"], to: ["kg", "kilo", "kilos", "kilogram", "kilograms"], f: 0.4535924, out: "kg" },
+  { from: ["cm", "centimetre", "centimeter", "centimetres", "centimeters"], to: ["in", "inch", "inches"], f: 0.3937008, out: "inches" },
+  { from: ["in", "inch", "inches"], to: ["cm", "centimetre", "centimeter", "centimetres"], f: 2.54, out: "cm" },
+  { from: ["m", "metre", "meter", "metres", "meters"], to: ["ft", "foot", "feet"], f: 3.28084, out: "feet" },
+  { from: ["ft", "foot", "feet"], to: ["m", "metre", "meter", "metres", "meters"], f: 0.3048, out: "metres" },
+  { from: ["l", "litre", "liter", "litres", "liters"], to: ["gal", "gallon", "gallons"], f: 0.2641721, out: "US gallons" },
+  { from: ["gal", "gallon", "gallons"], to: ["l", "litre", "liter", "litres", "liters"], f: 3.785412, out: "litres" }
+];
+const MONTH_DAYS = { january: 31, february: 28, march: 31, april: 30, may: 31, june: 30, july: 31, august: 31, september: 30, october: 31, november: 30, december: 31 };
+
+function fmt(n, dp) {
+  const v = Math.round(n * Math.pow(10, dp || 0)) / Math.pow(10, dp || 0);
+  return String(v);
+}
+
+function capitalAnswer(q) {
+  if (!CAPITAL_RE.test(q)) return null;
+  const t = " " + norm(q) + " ";
+  /* the longest name wins, so "Andhra Pradesh" is not read as "Pradesh" or "India" */
+  let hit = null;
+  for (const [name, cap] of NAME_CAPITAL) {
+    if (!t.includes(" " + norm(name) + " ")) continue;
+    if (!hit || name.length > hit[0].length) hit = [name, cap];
+  }
+  if (!hit) return null;
+  return { kind: "reference", text: hit[1] + " is the capital of " + hit[0] + "." };
+}
+
+function countAnswer(q) {
+  const t = norm(q);
+  if (!/(how many|kitne|kitni|number of|total)\b/.test(t)) return null;
+  if (/\bstates?\b|\brajya\b|\brajye\b/.test(t) && /\bindia\b|\bhindustan\b|\bbharat\b/.test(t)) {
+    return { kind: "reference", text: "India has 28 states and 8 union territories. The union territories are Delhi, Jammu and Kashmir, Ladakh, Chandigarh, Puducherry, Andaman and Nicobar Islands, Dadra and Nagar Haveli and Daman and Diu, and Lakshadweep." };
+  }
+  if (/\bunion territories\b|\bkendrashasit\b/.test(t) && /\bindia\b|\bbharat\b/.test(t)) {
+    return { kind: "reference", text: "India has 8 union territories: Delhi, Jammu and Kashmir, Ladakh, Chandigarh, Puducherry, Andaman and Nicobar Islands, Dadra and Nagar Haveli and Daman and Diu, and Lakshadweep." };
+  }
+  return null;
+}
+
+function convertAnswer(q) {
+  const t = norm(q);
+  if (/\bdays?\b|\bdin\b/.test(t)) {
+    const month = Object.keys(MONTH_DAYS).find(m => t.includes(m));
+    if (month) {
+      const yr = (t.match(/\b(\d{4})\b/) || [])[1];
+      const leap = yr ? ((Number(yr) % 4 === 0 && Number(yr) % 100 !== 0) || Number(yr) % 400 === 0) : false;
+      const d = month === "february" && leap ? 29 : MONTH_DAYS[month];
+      return { kind: "reference", text: month.charAt(0).toUpperCase() + month.slice(1) + " has " + d + " days" + (month === "february" && leap ? " in " + yr + " (leap year)." : ".") };
+    }
+  }
+  /* temperature first: the factors below are linear, temperature is not */
+  const tm = t.match(/(-?\d+(?:\.\d+)?)\s*(?:c|celsius|centigrade)\s*(?:to|in|me|kitne|equals?)?\s*(?:f|fahrenheit)\b/);
+  if (tm) {
+    const c = Number(tm[1]);
+    return { kind: "reference", text: fmt(c) + " C is " + fmt(c * 9 / 5 + 32, 1) + " F." };
+  }
+  const tf = t.match(/(-?\d+(?:\.\d+)?)\s*(?:f|fahrenheit)\s*(?:to|in|me|kitne|equals?)?\s*(?:c|celsius|centigrade)\b/);
+  if (tf) {
+    const f = Number(tf[1]);
+    return { kind: "reference", text: fmt(f) + " F is " + fmt((f - 32) * 5 / 9, 1) + " C." };
+  }
+  const num = t.match(/(-?\d+(?:\.\d+)?)\s*([a-z]+)\s*(?:to|in|me|kitne|into|equals?|barabar)\s*([a-z]+)/);
+  if (!num) return null;
+  const value = Number(num[1]), from = num[2], to = num[3];
+  const row = CONV.find(c => c.from.includes(from) && c.to.includes(to));
+  if (!row) return null;
+  const out = value * row.f;
+  return { kind: "reference", text: fmt(value) + " " + from + " is " + fmt(out, out < 10 ? 2 : 1) + " " + row.out + "." };
+}
+
+function referenceAnswer(q) {
+  return capitalAnswer(q) || countAnswer(q) || convertAnswer(q);
+}
+
 const STOP = new Set(["the", "and", "for", "with", "ka", "ki", "ke", "me", "mein", "hai", "ho", "kya", "kaun", "kitna", "kitni", "how", "much", "what", "which", "business", "idea", "start", "startup", "cost", "rate", "india"]);
 
 function tokens(s) {
@@ -193,6 +318,10 @@ function answer(question) {
   const q = String(question || "").trim();
   if (!q || q.length > 400) return null;
   if (SELF_RE.test(q)) return null;
+  /* fixed facts first: "capital" is in the funding word list, so a capital question must
+     be answered here before the scheme lookup ever sees it */
+  const ref = referenceAnswer(q);
+  if (ref) return ref;
 
   const idea = findIdea(q);
   const wantsMoney = BUDGET_HINT.test(q);
@@ -217,6 +346,7 @@ const BUDGET_HINT = /\b(under|ke andar|budget|kitna paisa|kitne me|kitne mein|in
 
 module.exports = {
   answer,
+  referenceAnswer,
   findIdea: (q) => findIdea(q),
   findScheme: (q) => findScheme(q),
   ideas: () => IDEAS,

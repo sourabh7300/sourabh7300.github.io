@@ -102,35 +102,46 @@ const CASES = [
   }]
 ];
 
-L.reset();
-
-const byArea = {};
-const rows = [];
-for (const [area, name, run] of CASES) {
-  let ok = false;
-  try { ok = !!run(); } catch (e) { ok = false; }
-  if (!byArea[area]) byArea[area] = { pass: 0, total: 0 };
-  byArea[area].total++;
-  if (ok) byArea[area].pass++;
-  rows.push({ area, name, ok });
-}
-
-const pass = rows.filter(r => r.ok).length;
-const total = rows.length;
-const percent = Math.round((pass / total) * 100);
-const grade = percent >= 95 ? "A+" : percent >= 90 ? "A" : percent >= 80 ? "B" : "C";
-
-if (process.argv.includes("--json")) {
-  console.log(JSON.stringify({ suite: "aura-product-layer", pass, total, percent, grade, floor: FLOOR, areas: byArea }, null, 2));
-} else {
-  console.log("AURA product-layer benchmark");
-  console.log("(identity, script, grounding, evidence, memory — no weights)");
-  for (const area of Object.keys(byArea)) {
-    const a = byArea[area];
-    console.log("  " + area.padEnd(13) + a.pass + "/" + a.total + "  " + Math.round((a.pass / a.total) * 100) + "%");
-    for (const r of rows) if (r.area === area && !r.ok) console.log("    ✗ " + r.name);
+/* one run, so the CLI, /v1/scorecard and a test read the same cases. The ring is
+   reset first: the memory cases write into it, and a second run must not see the
+   first run's entries. */
+function run() {
+  L.reset();
+  const byArea = {};
+  const rows = [];
+  for (const [area, name, test] of CASES) {
+    let ok = false;
+    try { ok = !!test(); } catch (e) { ok = false; }
+    if (!byArea[area]) byArea[area] = { pass: 0, total: 0 };
+    byArea[area].total++;
+    if (ok) byArea[area].pass++;
+    rows.push({ area, name, ok });
   }
-  console.log("\nscore: " + pass + "/" + total + " · " + percent + "% · grade " + grade + " · floor " + FLOOR + "%");
+  const pass = rows.filter(r => r.ok).length;
+  const total = rows.length;
+  const percent = Math.round((pass / total) * 100);
+  const grade = percent >= 95 ? "A+" : percent >= 90 ? "A" : percent >= 80 ? "B" : "C";
+  return {
+    suite: "aura-product-layer", pass, total, percent, grade, floor: FLOOR,
+    areas: byArea, failed: rows.filter(r => !r.ok).map(r => r.area + ": " + r.name)
+  };
 }
 
-process.exit(percent >= FLOOR ? 0 : 1);
+module.exports = { run, FLOOR };
+
+if (require.main === module) {
+  const r = run();
+  if (process.argv.includes("--json")) {
+    console.log(JSON.stringify(r, null, 2));
+  } else {
+    console.log("AURA product-layer benchmark");
+    console.log("(identity, script, grounding, evidence, memory — no weights)");
+    for (const area of Object.keys(r.areas)) {
+      const a = r.areas[area];
+      console.log("  " + area.padEnd(13) + a.pass + "/" + a.total + "  " + Math.round((a.pass / a.total) * 100) + "%");
+    }
+    for (const f of r.failed) console.log("    ✗ " + f);
+    console.log("\nscore: " + r.pass + "/" + r.total + " · " + r.percent + "% · grade " + r.grade + " · floor " + r.floor + "%");
+  }
+  process.exit(r.percent >= r.floor ? 0 : 1);
+}
