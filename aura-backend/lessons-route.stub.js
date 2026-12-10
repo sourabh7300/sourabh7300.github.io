@@ -8,6 +8,9 @@
                              reached the model prompt)
      "FIX THE ANSWER" note → the repair lane's answer
      anything else         → a derailed draft that names a model (the guard must catch it)
+
+   Groq chat calls are answered as an SSE stream, because the streaming lane reads
+   `body.getReader()` and not JSON.
 */
 "use strict";
 const fs = require("fs");
@@ -20,12 +23,30 @@ function log(obj) {
 function reply(text) {
   return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }), text: async () => "" };
 }
+/* the shape the streaming lane reads: two deltas, then [DONE] */
+function sse(text) {
+  const frame = (s) => "data: " + JSON.stringify({ choices: [{ delta: { content: s } }] }) + "\n\n";
+  const parts = [text.slice(0, 12), text.slice(12), null];
+  const body = new ReadableStream({
+    start(c) {
+      const enc = new TextEncoder();
+      for (const p of parts) c.enqueue(enc.encode(p === null ? "data: [DONE]\n\n" : frame(p)));
+      c.close();
+    }
+  });
+  return { ok: true, status: 200, body, json: async () => ({}), text: async () => "" };
+}
 
 globalThis.fetch = async function (url, opts) {
   const u = String(typeof url === "string" ? url : (url && url.url) || "");
   const body = String((opts && opts.body) || "");
   if (u.includes("/v1beta/models?") || u.includes("/v1beta/models?key=")) {
     return { ok: true, status: 200, json: async () => ({ models: [{ name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] }] }) };
+  }
+  if (u.includes("api.groq.com/openai/v1/chat/completions")) {
+    const hasLesson = body.includes("CORRECTION FROM AN EARLIER ANSWER");
+    log({ kind: "stream", hasLesson });
+    return sse(hasLesson ? "Main AURA hoon, Sourabh ka assistant." : "Main hoon Nemotron, NVIDIA ka model.");
   }
   if (u.includes(":generateContent")) {
     const hasLesson = body.includes("CORRECTION FROM AN EARLIER ANSWER");

@@ -1,3 +1,4 @@
+const { dbg } = require("./debug");
 /* ============================================================
    SOCIAL LANE (6 Dec 2026) — owner ask: "aura ko youtube ka gyan, social media ke saare
    platform search kar sake aur details le sake".
@@ -209,7 +210,7 @@ async function youtubeDetails(url, deps) {
       const o = await deps.json("https://www.youtube.com/oembed?format=json&url=" +
         encodeURIComponent("https://www.youtube.com/watch?v=" + id));
       if (o) { out.title = oneLine(o.title, 160); out.author = oneLine(o.author_name, 80); out.thumb = o.thumbnail_url || ""; }
-    } catch (e) {}
+    } catch (e) { dbg(e); }
   }
   if (deps.text) {
     try {
@@ -238,7 +239,7 @@ async function youtubeDetails(url, deps) {
         if (t1 || metaTitle) out.title = out.title || oneLine(un(t1 || metaTitle), 160);
         if (d1 || metaDesc) out.description = oneLine(un(d1 || metaDesc), 400);
       }
-    } catch (e) {}
+    } catch (e) { dbg(e); }
   }
   return (out.title || out.views || out.duration) ? out : null;
 }
@@ -362,7 +363,7 @@ async function details(url, deps) {
         description: oneLine(top.snippet || top.extract || "", 400),
         note: "headline and summary only"
       };
-    } catch (e) {}
+    } catch (e) { dbg(e); }
   }
   return null;
 }

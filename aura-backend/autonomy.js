@@ -1,3 +1,4 @@
+const { dbg } = require("./debug");
 /* ============================================================
    KRATOS AUTOPILOT — the squad works 24/7, even when AURA is closed.
 
@@ -863,7 +864,7 @@ function createAutopilot(deps) {
       state.reports.push({ day: day, at: Date.now(), text: clampText(report, 3000), cycle: state.cycle || "" });
       if (state.reports.length > 40) state.reports = state.reports.slice(-40);
       log(state, "kratos", "✓ cycle complete — report signed");
-      if (d.onReport) { try { await d.onReport(state.reports[state.reports.length - 1], state); } catch (e) {} }
+      if (d.onReport) { try { await d.onReport(state.reports[state.reports.length - 1], state); } catch (e) { dbg(e); } }
       /* 90s apart, not 15s: a cycle that ships a commit needs the host time to build
          and deploy it before the next one lands, otherwise deploys supersede each
          other forever (that is the “deploy takes ages and never finishes” report). */
@@ -877,7 +878,7 @@ function createAutopilot(deps) {
       return { ok: true, cycle: cycle, report: state.reports[state.reports.length - 1], state: state };
     } finally {
       memory.running = false;
-      try { await persist(state); } catch (e) {}
+      try { await persist(state); } catch (e) { dbg(e); }
     }
   }
 
@@ -1193,7 +1194,7 @@ function createAutopilot(deps) {
         log(state, "kratos", "⏸ " + mission.id + " live check failed (" + mst.liveFails + "/3) — next attempt in " + cfg.liveRetryMinutes + " min, not in a loop");
       }
       let rolled = false;
-      try { if (d.commit) { await d.commit(baseSrc, "AURA autopilot: auto-revert " + mission.id + " (live check failed) [skip ci]"); rolled = true; } } catch (e) {}
+      try { if (d.commit) { await d.commit(baseSrc, "AURA autopilot: auto-revert " + mission.id + " (live check failed) [skip ci]"); rolled = true; } } catch (e) { dbg(e); }
       if (rolled && state.ships.length && state.ships[state.ships.length - 1].sha === sha) state.ships.pop();
       const r = "live verification failed after publish (" + (live.reason || "not served") + ")" + (rolled ? " — auto-reverted to the previous source" : " — auto-revert could not run");
       /* when the live lane itself is the fault, the mission keeps the block wording

@@ -1,3 +1,4 @@
+const { dbg } = require("./debug");
 /* ============ RAG MEMORY — the documents she actually remembers ============
    Until now "my documents" lived in the browser's localStorage: re-upload on every
    device, no similarity search (substring matching), no citations the server could
@@ -245,7 +246,7 @@ function createRag(opts) {
     const b = await warm(owner);
     const had = b.files.delete(id);
     const doc = fileDoc(owner, id);
-    if (doc) { try { await doc.delete(); } catch (e) {} }
+    if (doc) { try { await doc.delete(); } catch (e) { dbg(e); } }
     return had;
   }
 
@@ -257,7 +258,7 @@ function createRag(opts) {
       try {
         const snap = await inst.collection("aura_rag").doc(ownerKey(owner)).collection("files").listDocuments();
         await Promise.all(snap.map(d => d.delete().catch(() => {})));
-      } catch (e) {}
+      } catch (e) { dbg(e); }
     }
     return true;
   }

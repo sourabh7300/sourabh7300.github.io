@@ -1,3 +1,4 @@
+const { dbg } = require("./debug");
 /* ============ PYTHON TOOL — a real interpreter on a short leash ============
    The agent loop could search and calculate, but it could not COMPUTE: no loops,
    no libraries, no "plot this / test this function / crunch these numbers". This
@@ -31,9 +32,9 @@ function windowsCandidates() {
       for (const name of fs.readdirSync(root)) {
         if (!/^pythoncore-|^Python3/i.test(name)) continue;
         const exe = path.join(root, name, "python.exe");
-        try { if (fs.existsSync(exe)) out.push({ bin: exe, args: [] }); } catch (e) {}
+        try { if (fs.existsSync(exe)) out.push({ bin: exe, args: [] }); } catch (e) { dbg(e); }
       }
-    } catch (e) {}
+    } catch (e) { dbg(e); }
   }
   return out.concat([{ bin: "python", args: [] }, { bin: "python3", args: [] }, { bin: "py", args: ["-3"] }]);
 }
@@ -73,7 +74,7 @@ function probe() {
         let done = false, out = "";
         try {
           const p = spawn(cand.bin, [...cand.args, "-I", "-c", "print('" + MARK + "')"], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-          const t = setTimeout(() => { try { p.kill("SIGKILL"); } catch (e) {} if (!done) { done = true; resolve(false); } }, 5000);
+          const t = setTimeout(() => { try { p.kill("SIGKILL"); } catch (e) { dbg(e); } if (!done) { done = true; resolve(false); } }, 5000);
           p.stdout.on("data", d => { out += d.toString("utf8"); });
           p.on("error", () => { clearTimeout(t); if (!done) { done = true; resolve(false); } });
           p.on("close", code => { clearTimeout(t); if (!done) { done = true; resolve(code === 0 && out.includes(MARK)); } });
@@ -121,7 +122,7 @@ async function runPython(code, opts) {
       };
       const timer = setTimeout(() => {
         timedOut = true;
-        try { p.kill("SIGKILL"); } catch (e) {}
+        try { p.kill("SIGKILL"); } catch (e) { dbg(e); }
         /* the child may have spawned helpers; on POSIX take the group down too */
         finish(false, { timedOut: true, stderr: clipped((err || "") + "\ntimed out after " + timeout + "ms") });
       }, timeout);
