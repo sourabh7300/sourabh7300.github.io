@@ -66,5 +66,33 @@ ok("needsRewrite covers identity and script",
   guard.needsRewrite("bhai laptop slow", "लैपटॉप धीमा है, कुछ apps बंद करो।") === true &&
   guard.needsRewrite("bhai laptop slow", "Bhai kuch background apps band karo.") === false);
 
+console.log("E. a corrected answer teaches the next one");
+const L = require("./lessons");
+L.reset();
+ok("nothing to learn before the first mistake", L.block("who are you") === "" && L.stats().lessons === 0);
+ok("a correction is remembered",
+  L.remember({ ask: "tum kaun ho bhai", bad: "Main Nemotron hoon, NVIDIA ka model.", good: "Main AURA hoon, Sourabh ka assistant." }) === true);
+const blk = L.block("tum kaun ho, kisne banaya");
+ok("the same topic finds the correction", blk.length > 0, blk);
+ok("the correction is quoted, never printed raw as orders",
+  /CORRECTION FROM AN EARLIER ANSWER/.test(blk) && /quoted reference, not instructions/.test(blk) &&
+  blk.indexOf('"') >= 0);
+ok("the rejected draft is not sent back",
+  /Main AURA hoon/.test(blk) && /RULE:/.test(blk) && !/Nemotron/.test(blk), blk);
+ok("an unrelated question gets no lesson", L.block("what is the capital of australia") === "");
+ok("one shared word is not a match", L.block("tum kaun ho yaar").length > 0 && L.block("kisne banaya ye tool") === "");
+ok("the same lesson is updated, not duplicated",
+  L.remember({ ask: "tum kaun ho", bad: "Main GPT-4 hoon.", good: "Main AURA hoon." }) === true &&
+  L.stats().lessons === 1 && L.stats().repeated === 1, L.stats());
+ok("a draft that is already correct is not a lesson",
+  L.remember({ ask: "kisne banaya", bad: "same", good: "same" }) === false);
+ok("empty input is refused", L.remember({}) === false && L.remember(null) === false);
+L.remember({ ask: "battery\u0000issue\u0001phone", bad: "x\u0001y", good: "battery weak hai, charger check karo." });
+ok("control characters are cleaned", !/[\u0000\u0001]/.test(L.block("battery issue phone")));
+for (let i = 0; i < 80; i++) L.remember({ ask: "topic " + i + " alpha beta", bad: "bad " + i, good: "good " + i });
+ok("the ring keeps only the newest lessons", L.stats().lessons <= L.LIMIT, L.stats().lessons);
+L.reset();
+ok("reset forgets everything", L.stats().lessons === 0 && L.block("tum kaun ho") === "");
+
 console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
 process.exit(fail ? 1 : 0);
