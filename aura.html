@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="6fa9d708e6ed"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="04fd5677bbb7"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -1864,6 +1864,19 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
           "The project is live at https://sourabh7300.github.io/aura/ and the code is public on GitHub. " +
           "You do NOT know his employers, companies, funding, user numbers, degrees, salaries or dates, so say you do not know instead of guessing." });
       }
+      /* NOTES HANDOFF (9 Dec 2026): a follow-up to a note the user just opened sends
+         that note as structured data. The backend quotes it as user data; the page
+         never writes prompt text from a note. */
+      var notePatch = null;
+      try {
+        var gnotes = window.AuraGhost && window.AuraGhost.notes && window.AuraGhost.notes.followUp
+          ? window.AuraGhost.notes.followUp(plain) : [];
+        if (gnotes && gnotes.length) {
+          notePatch = gnotes.slice(0, 3).map(function (n) {
+            return { id: n.id, title: n.title, at: n.at, content: String(n.content || "").slice(0, 1200) };
+          });
+        }
+      } catch (e) { notePatch = null; }
       msgs = msgs.concat(history);
       /* A long prompt plus a busy key used to end as a 55s abort that read as
          "engine unreachable". One retry with the same payload, and a second with
@@ -1886,6 +1899,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
               model: "openai/gpt-oss-120b",
               messages: list,
               user_state: auraUserState(),
+              notes: notePatch,
               max_tokens: capTok, temperature: 0.45
             }),
             /* a whole worksheet needs real time — 42s cut it off mid-answer and the turn
@@ -11242,6 +11256,12 @@ function makeQR(text) {
       box.focus();
       if (box.setSelectionRange) box.setSelectionRange(box.value.length, box.value.length);
     } catch (e) {}
+    /* the used note leads the follow-up context, so the next question quotes it */
+    var last = window.__auraGhostNotesLast;
+    if (last && last.hits) {
+      last.hits = [n].concat(last.hits.filter(function (h) { return h.id !== n.id; })).slice(0, 3);
+      last.at = Date.now();
+    }
     note("Note “" + n.title + "” put in the composer");
     closeNotes();
     return true;
@@ -11292,7 +11312,7 @@ function makeQR(text) {
     var q = String((args && args.query) || "").trim();
     var hits = searchNotes(q);
     if (hits.length) openNotes(q, hits);
-    window.__auraGhostNotesLast = { query: q, hits: hits };
+    window.__auraGhostNotesLast = { query: q, hits: hits, at: Date.now() };
     if (!hits.length) {
       var total = allNotes().length;
       note(q ? "No note matches “" + q + "” · " + total + " saved on this device"
@@ -11412,6 +11432,28 @@ function makeQR(text) {
     e.stopImmediatePropagation();
     closeNotes();
   });
+
+  /* A question that follows a note has to reach the model with the note. The last
+     search is the only record of what the user looked at, so a follow-up within ten
+     minutes carries its top three hits. A plain question with no link to those notes
+     stays a plain question. */
+  var NOTE_FOLLOW = /\b(it|its|that|this|these|those|same|uska|uski|usme|usmein|wahi|woh|yeh|isko|usko|kyu|kyun|why|what did i|decide|decided|summary|summarise|summarize|remind|next step|told me|likha tha)\b/i;
+  function followUpNotes(text) {
+    var last = window.__auraGhostNotesLast;
+    if (!last || !last.hits || !last.hits.length || !last.at) return [];
+    if (Date.now() - last.at > 10 * 60 * 1000) return [];
+    var t = String(text || "").trim();
+    if (!t || t.length > 400) return [];
+    if (/^\s*(?:note|likh|save this)\b/i.test(t)) return [];
+    if (/\b(notes?|yaad)\b/i.test(t) && /\b(find|search|show|list|open|dhoondo|dhundo|dikhao)\b/i.test(t)) return [];
+    if (/\b(organi[sz]e|sort|health check|ghost mode|search the web)\b/i.test(t)) return [];
+    var words = noteTerms(t);
+    var linked = last.hits.slice(0, 3).some(function (n) {
+      var hay = (n.title + " " + n.content).toLowerCase();
+      return words.some(function (w) { return w.length > 3 && hay.indexOf(w) >= 0; });
+    });
+    return (NOTE_FOLLOW.test(t) || linked) ? last.hits.slice(0, 3) : [];
+  }
 
   /* ---------------- intent parsing ---------------- */
   function pickRule(text) {
@@ -11578,6 +11620,7 @@ function makeQR(text) {
       get: findNote,
       use: useNote,
       remove: removeNote,
+      followUp: followUpNotes,
       last: function () { return window.__auraGhostNotesLast || null; },
       key: NOTES_KEY
     },
