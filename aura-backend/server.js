@@ -4623,7 +4623,11 @@ async function studyTurn(messages, req, body) {
     if (used > 2) {
       return { text: "You have used two hints on this question. Reply 1-4 with your best pick, or \"samjhao\" and I will explain the idea step by step.", poll: { id: live.id, done: false, topic: live.topic, level: live.level }, header: "hint" };
     }
-    const text = await studyTalk("hint", STUDY.contextOfPoll(live), ask, req, STUDY.hintLine(live));
+    const raw = await studyTalk("hint", STUDY.contextOfPoll(live), ask, req, STUDY.hintLine(live));
+    /* every hint carries the same header, so the page can paint it as a card: the model
+       writes the words, the shape stays ours */
+    const body = String(raw || "").replace(/^Hint\s*[:·-]\s*/i, "");
+    const text = "Hint · " + (live.poll.concept || live.topic) + "\n\n" + body;
     return { text, poll: { id: live.id, done: false, topic: live.topic, level: live.level }, header: "hint" };
   }
   /* EXPLAIN — the slow walk through the idea, on the last answer or the open question */

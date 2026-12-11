@@ -95,7 +95,7 @@ ok("the same poll cannot be graded twice", S.grade(id, 1) === null);
 ok("the miss is remembered", S.weak()[0].topic === "photosynthesis" && S.weak()[0].missed === 1, S.weak());
 ok("the memory line reaches the next prompt", /photosynthesis/.test(S.block()), S.block());
 ok("the last answer is kept for the explain lane", !!S.lastFor("1.2.3.4") && S.contextOfGrade(S.lastFor("1.2.3.4")).answer === 1);
-ok("a hint line names the concept, not the answer", /light reactions/.test(S.hintLine(S.pendingFor("1.2.3.4") || { poll: p1, topic: "photosynthesis" })));
+ok("a hint line repeats the question, not the answer", /which molecule is split/i.test(S.hintLine(S.pendingFor("1.2.3.4") || { poll: p1, topic: "photosynthesis" })));
 ok("the fallback explanation uses the stored reason", /photosystem II/.test(S.explainFallback(S.contextOfGrade(wrong))));
 ok("the talk prompt repeats the question and holds the topic", /Stay on this exact question/.test(S.talkPrompt("explain", S.contextOfGrade(wrong), "samjhao")[1].content) && /photosystem II/.test(S.talkPrompt("explain", S.contextOfGrade(wrong), "samjhao")[1].content));
 ok("the streak counts this topic", S.streakOf("photosynthesis").total >= 1, S.streakOf("photosynthesis"));
@@ -161,6 +161,7 @@ async function ask(text, pollId) {
     const hint = await ask("hint", poll.json.poll.id);
     ok("a hint is answered by the study lane", hint.study === "hint", hint.study);
     ok("the hint does not repeat the options as an answer key", /Hint/.test(hint.content) && !/The answer is/.test(hint.content), hint.content);
+    ok("the hint starts with the card header", /^Hint · /.test(hint.content), hint.content.slice(0, 40));
     ok("the poll stays open after a hint", hint.json && hint.json.poll && hint.json.poll.done === false, hint.json && hint.json.poll);
 
     const graded = await ask("2", poll.json.poll.id);

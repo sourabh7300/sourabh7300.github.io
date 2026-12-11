@@ -361,9 +361,11 @@ function feedback(g) {
   return lines.join("\n");
 }
 
+/* the body only: the server adds the "Hint · concept" header, so every hint has the same
+   shape and the page can paint it as a card */
 function hintLine(p) {
   const opts = p.poll.options.map((o, i) => (i + 1) + ") " + o).join("  ");
-  return "Hint · " + p.poll.concept + "\n\nThe question asks: " + p.poll.question + "\n\nOptions: " + opts +
+  return "The question asks: " + p.poll.question + "\n\nOptions: " + opts +
     "\n\nRead it once more and look for the option that names the cause, not a result. Reply 1-4 when you pick. " +
     "Want the whole idea first? Reply \"samjhao\".";
 }
