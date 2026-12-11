@@ -185,7 +185,8 @@ function parsePoll(raw) {
   }
   answer = Number(answer);
   if (!(answer >= 0 && answer <= 3)) return null;
-  const explanation = clean(obj.explanation, 700);
+  /* one full stop, not "adequate.." — the model doubles it when it ends on an abbreviation */
+  const explanation = clean(obj.explanation, 700).replace(/\.{2,}$/, ".");
   if (explanation.length < 15) return null;
   /* a live poll shipped an explanation that argued with itself ("550? Wait — ..."), so a
      working-out or a self-correction is rejected and the retry asks for the clean reason */
