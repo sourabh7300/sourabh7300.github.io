@@ -211,7 +211,9 @@ function talkPrompt(kind, ctx, ask) {
     };
   return [
     { role: "system", content: cfg.marker + " " + cfg.sys + "\n\n" + where },
-    { role: "user", content: "Learner says: " + clean(ask, 300) }
+    /* the question is repeated in the user turn: one live explanation drifted to a
+       different topic when the context sat only in the system block (11 Dec) */
+    { role: "user", content: "Stay on this exact question. Do not change the topic.\n\n" + where + "\n\nLearner says: " + clean(ask, 300) }
   ];
 }
 

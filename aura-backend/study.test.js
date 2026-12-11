@@ -89,6 +89,7 @@ ok("the memory line reaches the next prompt", /photosynthesis/.test(S.block()), 
 ok("the last answer is kept for the explain lane", !!S.lastFor("1.2.3.4") && S.contextOfGrade(S.lastFor("1.2.3.4")).answer === 1);
 ok("a hint line names the concept, not the answer", /light reactions/.test(S.hintLine(S.pendingFor("1.2.3.4") || { poll: p1, topic: "photosynthesis" })));
 ok("the fallback explanation uses the stored reason", /photosystem II/.test(S.explainFallback(S.contextOfGrade(wrong))));
+ok("the talk prompt repeats the question and holds the topic", /Stay on this exact question/.test(S.talkPrompt("explain", S.contextOfGrade(wrong), "samjhao")[1].content) && /photosystem II/.test(S.talkPrompt("explain", S.contextOfGrade(wrong), "samjhao")[1].content));
 ok("the streak counts this topic", S.streakOf("photosynthesis").total >= 1, S.streakOf("photosynthesis"));
 ok("stats count the answered polls", S.stats().answered === 2 && S.stats().correct === 1, S.stats());
 const id2 = S.openPoll(p1, { topic: "photosynthesis", level: "college", ip: "1.2.3.4" });
