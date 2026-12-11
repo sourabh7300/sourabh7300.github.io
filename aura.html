@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="fd79004af2f7"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="279749249f0e"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -95,6 +95,7 @@ body.cine .app,body.cine .ov{pointer-events:none}
 .study .sh .tm.low{color:#ff9a6a}
 .study .bar{display:block;height:3px;min-height:3px;padding:0;border:0;border-radius:3px;background:rgba(255,255,255,.07);margin:12px 0 16px;overflow:hidden}
 .study .bar i{display:block;width:100%;height:100%;flex:none;background:linear-gradient(90deg,#3fd2ff,#7a5cff);transform-origin:0 50%;transition:transform 1s linear}
+.study .lead{margin:0 0 12px;font:400 13.5px/1.6 var(--fn);color:var(--dim);letter-spacing:.01em}
 .study .q{margin:0 0 14px;font:400 17.5px/1.55 var(--fs);color:var(--tx);letter-spacing:.01em}
 .study .opts{display:grid;gap:8px}
 .study .opt{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;padding:11px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.02);color:var(--tx);font:400 14px/1.45 var(--fn);cursor:pointer;transition:background .15s,border-color .15s}
@@ -444,7 +445,8 @@ function studyPaint(el,text,hist){
   try{
     if(!el||!text)return false;
     let made=false;
-    if(/^Study poll · /.test(text))made=studyPollCard(el,text,hist);
+    const at=String(text).indexOf("Study poll · ");
+    if(at>=0)made=studyPollCard(el,String(text).slice(at),hist,String(text).slice(0,at).trim());
     else if(/^(Correct\.|Not quite\.)/.test(text))made=studyResultCard(el,text);
     else if(/^Hint · /.test(text))made=studyHintCard(el,text);
     if(made)el.classList.add("studymsg");
@@ -452,7 +454,7 @@ function studyPaint(el,text,hist){
   }catch(e){}
   return false;
 }
-function studyPollCard(el,text,hist){
+function studyPollCard(el,text,hist,lead){
   const head=(text.split("\n")[0]||"").match(/^Study poll · (\S+) · (.+)$/);
   if(!head)return false;
   const opts=[];String(text).replace(/^([1-4])\) (.+)$/gm,(m,n,t)=>{opts.push({n:n,t:t.trim()});return m});
@@ -462,10 +464,11 @@ function studyPollCard(el,text,hist){
   const firstOpt=lines.findIndex(l=>/^1\) /.test(l));
   const q=lines.slice(lines.findIndex(l=>/^Time:/.test(l))+1,firstOpt).join(" ");
   if(!q)return false;
-  el.lastChild.innerHTML='<div class="study"><div class="sh"><span class="lv"></span><span class="cp"></span><span class="tm"></span></div>'+
+  el.lastChild.innerHTML='<div class="study">'+(lead?'<p class="lead"></p>':'')+'<div class="sh"><span class="lv"></span><span class="cp"></span><span class="tm"></span></div>'+
     '<div class="bar"><i></i></div><p class="q"></p><div class="opts"></div>'+
     '<div class="act"><button class="chip" data-s="hint">Hint</button><button class="chip" data-s="samjhao">Explain the idea</button></div></div>';
   const card=el.lastChild.firstChild;
+  if(lead&&card.querySelector(".lead"))card.querySelector(".lead").textContent=lead;
   card.querySelector(".lv").textContent=head[1];
   card.querySelector(".cp").textContent=head[2];
   card.querySelector(".q").textContent=q;
@@ -505,6 +508,9 @@ function studyResultCard(el,text){
   const lines=String(text).split("\n").slice(1);
   const take=re=>{const l=lines.find(x=>re.test(x))||"";return l.trim()};
   const meta=[take(/^You used /),take(/^This topic:/)].filter(Boolean).join(" · ");
+  const tSolved=String(text).match(/Solved in (\d+)s of (\d+)s/);
+  const tLate=String(text).match(/You took (\d+)s\. The timer was (\d+)s/);
+  const tmText=tSolved?tSolved[1]+"s of "+tSolved[2]+"s":(tLate?tLate[1]+"s · late":"");
   const body=lines.filter(l=>!/^(Solved in |You took |You used |This topic:|Want it slower\?)/.test(l)).join("\n").trim();
   if(!body)return false;
   el.lastChild.innerHTML='<div class="study res '+(ok?"ok":"no")+'"><div class="sh"><span class="lv"></span><span class="tm"></span></div>'+
@@ -512,7 +518,7 @@ function studyResultCard(el,text){
     '<button class="chip" data-s="easy">Easier question</button><button class="chip" data-s="aur ek">Next question</button></div></div>';
   const card=el.lastChild.firstChild;
   card.querySelector(".lv").textContent=ok?"Correct":"Not quite";
-  card.querySelector(".tm").textContent=(take(/^Solved in /)||take(/^You took /)).replace(/ of \d+s\.$/,"");
+  card.querySelector(".tm").textContent=tmText;
   card.querySelector(".body").textContent=body;
   card.querySelector(".meta").textContent=meta;
   card.querySelectorAll(".chip").forEach(c=>{c.onclick=()=>send(c.dataset.s)});
@@ -3967,6 +3973,9 @@ function makeQR(text) {
              lastElementChild is that bar and rendering into it duplicated the answer */
           var span = last.querySelector(":scope > span") || last.children[1];
           if(!span || !span.textContent) return;
+          /* a rendered card (study poll, hint, result) is not a half-typed answer: writing
+             the raw reply into it wiped the card a second after it appeared (11 Dec) */
+          if(span.querySelector(".study")) return;
           if(!window.__auraLastReply) return;
           var want = String(window.__auraLastReply);
           if(span.__t0 === undefined) span.__t0 = Date.now();
