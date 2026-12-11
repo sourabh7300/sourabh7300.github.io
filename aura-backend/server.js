@@ -36,6 +36,10 @@ try { KB = require("./knowledge"); } catch (e) { KB = null; }
    the next question on the same topic starts from the fixed shape instead of the fault */
 let LESSONS = null;
 try { LESSONS = require("./lessons"); } catch (e) { LESSONS = null; }
+/* study polls (study.js) — the model writes the question, this module checks the answer
+   key, grades the reply and keeps what the learner missed */
+let STUDY = null;
+try { STUDY = require("./study"); } catch (e) { STUDY = null; }
 /* one source of truth for who AURA is; the card, the endpoint and the prompt use it */
 const IDENTITY = require("./identity");
 /* social lane (social.js) — YouTube / Reddit / X / Instagram / TikTok / Facebook /
@@ -4570,6 +4574,93 @@ app.post("/api/quantum", async (req, res) => {
   }
 });
 
+/* STUDY TURN (11 Dec 2026, owner ask: "AURA polls conduct kar sake, padhai me kaam aaye")
+   A poll request builds one question through the model ladder, then this code checks the
+   answer key and stores it. A short reply (1-4 or A-D) is graded here, without a model,
+   so the marked answer is always the stored one. Returns null for every other question,
+   so normal chat is untouched. */
+async function studyPollFromModel(topic, level, req) {
+  if (!STUDY) return null;
+  const msgs = STUDY.prompt(topic, level, STUDY.block());
+  const tryOne = (t) => (t ? STUDY.parsePoll(t) : null);
+  try { const p = tryOne(await geminiChat(msgs, 700, 0.5, req)); if (p) return p; } catch (e) { dbg(e); }
+  try { const p = tryOne(await llm1(msgs, 700, req)); if (p) return p; } catch (e) { dbg(e); }
+  return null;
+}
+
+/* the model writes a hint or a slow explanation; the fallback is deterministic, so the
+   learner always gets an answer even when every key is cooling */
+async function studyTalk(kind, ctx, ask, req, fallback) {
+  const msgs = STUDY.talkPrompt(kind, ctx, ask);
+  const grab = t => { const s = String(t == null ? "" : t).trim(); return s.length > 20 ? s : ""; };
+  try { const s = grab(await geminiChat(msgs, 800, 0.4, req)); if (s) return s; } catch (e) { dbg(e); }
+  try { const s = grab(await llm1(msgs, 800, req)); if (s) return s; } catch (e) { dbg(e); }
+  return fallback;
+}
+
+async function studyTurn(messages, req, body) {
+  if (!STUDY) return null;
+  const ask = lastUserMsg(messages);
+  const ip = String(req.ip || "anon");
+  const pid = String((body && body.poll_id) || "").trim();
+  const choice = STUDY.choiceOf(ask);
+  if (choice >= 0) {
+    const target = pid || ((STUDY.pendingFor(ip) || {}).id || "");
+    const g = target ? STUDY.grade(target, choice) : null;
+    if (g) return { text: STUDY.feedback(g), poll: { id: g.id, done: true, topic: g.topic, level: g.level }, header: "answer" };
+  }
+  const live = (pid && STUDY.pendingById(pid)) || STUDY.pendingFor(ip);
+  /* HINT — a nudge before the attempt, never the answer */
+  if (STUDY.hintAsk(ask) && live) {
+    const used = STUDY.addHint(live.id);
+    if (used > 2) {
+      return { text: "You have used two hints on this question. Reply 1-4 with your best pick, or \"samjhao\" and I will explain the idea step by step.", poll: { id: live.id, done: false, topic: live.topic, level: live.level }, header: "hint" };
+    }
+    const text = await studyTalk("hint", STUDY.contextOfPoll(live), ask, req, STUDY.hintLine(live));
+    return { text, poll: { id: live.id, done: false, topic: live.topic, level: live.level }, header: "hint" };
+  }
+  /* EXPLAIN — the slow walk through the idea, on the last answer or the open question */
+  if (STUDY.explainAsk(ask)) {
+    const g = STUDY.lastFor(ip);
+    /* after an answer: only when the line does not name a new subject; with an open
+       poll the learner is clearly still inside that question */
+    const inside = !STUDY.talkTopic(ask);
+    const ctx = live ? STUDY.contextOfPoll(live) : (g && inside ? STUDY.contextOfGrade(g) : null);
+    if (ctx) {
+      const text = await studyTalk("explain", ctx, ask, req, STUDY.explainFallback(ctx));
+      const poll = live ? { id: live.id, done: false, topic: live.topic, level: live.level } : null;
+      return { text, poll, header: "explain" };
+    }
+  }
+  /* EASY — one rung down on the same subject, so a hard poll still moves forward */
+  if (STUDY.easyAsk(ask)) {
+    const topic = STUDY.lastTopic(ip);
+    if (topic) {
+      const was = (STUDY.lastFor(ip) || {}).level || "college";
+      const level = was === "phd" ? "college" : "school";
+      const poll = await studyPollFromModel(topic, level, req);
+      if (poll) {
+        const id = STUDY.openPoll(poll, { topic, level, ip });
+        return { text: STUDY.formatPoll(poll, level), poll: { id, topic, level, done: false }, header: "poll" };
+      }
+      return { text: STUDY.failLine(topic, level), poll: null, header: "failed" };
+    }
+  }
+  if (!STUDY.isAsk(ask)) return null;
+  const level = STUDY.levelOf(ask);
+  let topic = STUDY.topicOf(ask);
+  if (!topic) topic = STUDY.lastTopic(ip) || "";
+  if (!topic) {
+    /* "aur ek" with no earlier poll is ordinary talk, not a request */
+    if (/\b(aur\s+ek|ek\s+aur|another question|next question)\b/i.test(ask)) return null;
+    return { text: STUDY.needTopic(), poll: null, header: "empty" };
+  }
+  const poll = await studyPollFromModel(topic, level, req);
+  if (!poll) return { text: STUDY.failLine(topic, level), poll: null, header: "failed" };
+  const id = STUDY.openPoll(poll, { topic, level, ip });
+  return { text: STUDY.formatPoll(poll, level), poll: { id, topic, level, done: false }, header: "poll" };
+}
+
 app.post("/v1/chat/completions", async (req, res) => {
   /* A CHAT TURN MUST ALWAYS END (10 Dec 2026). Owner report: "ek time ke baad reply
      dena band kar deti hai". A slow model ladder plus a slow search can hold the socket
@@ -4577,8 +4668,12 @@ app.post("/v1/chat/completions", async (req, res) => {
      answer at all. One timer closes the turn with a readable line; every later write
      from the handler is dropped because the turn is already answered. */
   const __body = req.body || {};
-  /* a streaming turn owns the socket for as long as it types, so it gets a long guard */
-  const __limit = __body.stream ? 180000 : 50000;
+  /* a streaming turn owns the socket for as long as it types, so it gets a long guard.
+     The two env knobs exist so a test can drive this path in a second instead of a
+     minute; production leaves them unset and keeps 50s / 180s. */
+  const __limit = __body.stream
+    ? (parseInt(process.env.CHAT_STREAM_DEADLINE_MS, 10) || 180000)
+    : (parseInt(process.env.CHAT_DEADLINE_MS, 10) || 50000);
   const __t0 = Date.now();
   const __jsonBound = res.json.bind(res);
   let __answered = false;
@@ -4588,7 +4683,7 @@ app.post("/v1/chat/completions", async (req, res) => {
     dbg(new Error("chat watchdog closed the turn after " + (Date.now() - __t0) + "ms"));
     try { res.statusCode = 504; } catch (e) {}
     try {
-      __jsonBound({ error: "That answer took longer than 50 seconds, so I stopped it.", slow: true, ms: Date.now() - __t0, hint: "Ask the same thing in one short line." });
+      __jsonBound({ error: "That answer took longer than " + Math.round(__limit / 1000) + " seconds, so I stopped it.", slow: true, ms: Date.now() - __t0, hint: "Ask the same thing in one short line." });
     } catch (e) { dbg(e); }
   }, __limit);
   res.json = (payload) => {
@@ -4603,6 +4698,15 @@ app.post("/v1/chat/completions", async (req, res) => {
   if (!Array.isArray(messages) || !messages.length) {
     return res.status(400).json({ error: "messages[] required" });
   }
+  /* a poll request and a poll answer never wait for search or the model ladder */
+  try {
+    const __study = await studyTurn(messages, req, body);
+    if (__study) {
+      try { res.setHeader("X-Aura-Study", __study.header || "poll"); } catch (e) { dbg(e); }
+      if (req.__role !== "maker" && req.__role !== "ceo") countAnswer(req);
+      return res.json({ choices: [{ message: { content: __study.text } }], model: "study poll", poll: __study.poll || null });
+    }
+  } catch (e) { dbg(e); }
   /* a one-word continuation ("teams in it") is resolved against the previous turn
      BEFORE any model sees it — that is what stops the topic from drifting */
   messages = withProductFacts(injectFollowUp(messages));
