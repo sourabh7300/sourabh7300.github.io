@@ -4581,10 +4581,17 @@ app.post("/api/quantum", async (req, res) => {
    so normal chat is untouched. */
 async function studyPollFromModel(topic, level, req) {
   if (!STUDY) return null;
-  const msgs = STUDY.prompt(topic, level, STUDY.block());
+  /* A college or PhD explanation is long, and a thinking model can spend a small budget
+     before it writes the JSON, which cut the answer and lost the poll. The budget is
+     larger now, and a short-mode retry follows: one clean poll beats a sad "failed". */
+  const mem = STUDY.block();
+  const full = STUDY.prompt(topic, level, mem);
+  const brief = STUDY.prompt(topic, level, mem, true);
+  const budget = level === "phd" ? 1800 : 1400;
   const tryOne = (t) => (t ? STUDY.parsePoll(t) : null);
-  try { const p = tryOne(await geminiChat(msgs, 700, 0.5, req)); if (p) return p; } catch (e) { dbg(e); }
-  try { const p = tryOne(await llm1(msgs, 700, req)); if (p) return p; } catch (e) { dbg(e); }
+  try { const p = tryOne(await geminiChat(full, budget, 0.4, req)); if (p) return p; } catch (e) { dbg(e); }
+  try { const p = tryOne(await geminiChat(brief, budget, 0.3, req)); if (p) return p; } catch (e) { dbg(e); }
+  try { const p = tryOne(await llm1(full, budget, req)); if (p) return p; } catch (e) { dbg(e); }
   return null;
 }
 

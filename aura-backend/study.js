@@ -152,8 +152,12 @@ function parsePoll(raw) {
   if (new Set(options.map(o => o.toLowerCase())).size !== 4) return null;
   let answer = obj.answer;
   if (typeof answer === "string") {
-    const s = answer.trim().toUpperCase();
-    answer = /^[A-D]$/.test(s) ? s.charCodeAt(0) - 65 : Number(s) - 1;
+    /* models answer "B", "B) Water", "2" or the option text itself — all four are
+       read here, because one rejected shape turned a good poll into "failed" (11 Dec) */
+    const s = answer.trim(), up = s.toUpperCase();
+    if (/^[A-D]$/.test(up) || /^[A-D]\b/.test(up)) answer = up.charCodeAt(0) - 65;
+    else if (/^\d\b/.test(s)) answer = Number(s.charAt(0)) - 1;
+    else answer = options.findIndex(o => o.toLowerCase() === s.toLowerCase());
   }
   answer = Number(answer);
   if (!(answer >= 0 && answer <= 3)) return null;
@@ -167,7 +171,7 @@ function parsePoll(raw) {
 const TEACH = "The explanation teaches the reason, not just the fact. Name the principle, show the step, " +
   "and define every term or symbol a newcomer may not know. No markdown, no code fences.";
 
-function prompt(topic, level, memoryBlock) {
+function prompt(topic, level, memoryBlock, brief) {
   const rule = LEVELS[level] || LEVELS.college;
   const sys = "You write ONE multiple-choice study question. Level: " + rule.label + ". " + rule.ask + "\n" +
     "Reply with one JSON object and nothing else: {\"question\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":0,\"explanation\":\"...\",\"concept\":\"...\"}\n" +
@@ -175,6 +179,7 @@ function prompt(topic, level, memoryBlock) {
     TEACH + " " +
     "The learner has " + rule.seconds + " seconds, so the question must be answerable in that time by someone who knows the idea.\n" +
     (memoryBlock ? memoryBlock + "\n" : "") +
+    (brief ? "SHORT MODE: question under 140 characters, explanation exactly two short sentences, concept under four words.\n" : "") +
     "If the topic is unclear, pick the most standard textbook reading of it. Never answer with a question about yourself.";
   return [
     { role: "system", content: sys },

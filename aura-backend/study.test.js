@@ -51,6 +51,9 @@ const p1 = S.parsePoll(JSON.stringify(good));
 ok("a clean poll passes", !!p1 && p1.options.length === 4 && p1.answer === 1);
 ok("a fenced poll passes", !!S.parsePoll("```json\n" + JSON.stringify(good) + "\n```"));
 ok("a letter answer becomes an index", S.parsePoll(JSON.stringify(Object.assign({}, good, { answer: "B" }))).answer === 1);
+ok("a letter with the option text still becomes an index", S.parsePoll(JSON.stringify(Object.assign({}, good, { answer: "B) Water" }))).answer === 1);
+ok("an answer given as the option text is found", S.parsePoll(JSON.stringify(Object.assign({}, good, { answer: "Water" }))).answer === 1);
+ok("a number as text becomes an index", S.parsePoll(JSON.stringify(Object.assign({}, good, { answer: "2" }))).answer === 1);
 ok("three options are rejected", S.parsePoll(JSON.stringify(Object.assign({}, good, { options: good.options.slice(0, 3) }))) === null);
 ok("duplicate options are rejected", S.parsePoll(JSON.stringify(Object.assign({}, good, { options: ["Water", "Water", "Glucose", "ATP"] }))) === null);
 ok("an answer outside the options is rejected", S.parsePoll(JSON.stringify(Object.assign({}, good, { answer: 7 }))) === null);
@@ -62,6 +65,7 @@ ok("the poll asks for a number", /Reply with 1, 2, 3 or 4/.test(fmt));
 ok("the poll names the level", /college/.test(fmt));
 ok("the poll shows the timer", /Time: 75 seconds\./.test(fmt), fmt);
 ok("the poll offers a hint", /reply "hint"/i.test(fmt), fmt);
+ok("brief mode asks for a short question", /SHORT MODE/.test(S.prompt("x", "college", "", true)[0].content));
 
 console.log("C. grading and memory");
 S.reset();
