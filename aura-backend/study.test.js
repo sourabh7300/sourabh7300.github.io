@@ -66,6 +66,7 @@ ok("three options are rejected", S.parsePoll(JSON.stringify(Object.assign({}, go
 ok("duplicate options are rejected", S.parsePoll(JSON.stringify(Object.assign({}, good, { options: ["Water", "Water", "Glucose", "ATP"] }))) === null);
 ok("an answer outside the options is rejected", S.parsePoll(JSON.stringify(Object.assign({}, good, { answer: 7 }))) === null);
 ok("an answer with no explanation is rejected", S.parsePoll(JSON.stringify(Object.assign({}, good, { explanation: "" }))) === null);
+ok("an explanation that argues with itself is rejected", S.parsePoll(JSON.stringify(Object.assign({}, good, { explanation: "The result is 550. Wait — the runoff is 550. However it could be 650." }))) === null);
 ok("plain prose is rejected", S.parsePoll("Here is your question: which one?") === null);
 const fmt = S.formatPoll(p1, "college");
 ok("the poll shows four numbered options", (fmt.match(/^\d\) /gm) || []).length === 4, fmt);

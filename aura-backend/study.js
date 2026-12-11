@@ -187,6 +187,9 @@ function parsePoll(raw) {
   if (!(answer >= 0 && answer <= 3)) return null;
   const explanation = clean(obj.explanation, 700);
   if (explanation.length < 15) return null;
+  /* a live poll shipped an explanation that argued with itself ("550? Wait — ..."), so a
+     working-out or a self-correction is rejected and the retry asks for the clean reason */
+  if (/\b(wait\b\s*[,.;:—–-]|hmm\b|let me\s+(re|check|think)|actually\s*[,.;:])/i.test(explanation)) return null;
   const concept = clean(obj.concept || "", 80) || "this topic";
   return { question, options, answer, explanation, concept };
 }
@@ -194,6 +197,7 @@ function parsePoll(raw) {
 /* the teaching rule every poll and every explanation must obey */
 const TEACH = "The explanation teaches the reason, not just the fact. Name the principle, show the step, " +
   "and define every term or symbol a newcomer may not know. Say which step most learners slip on. " +
+  "Write the final reason only: one to three sentences, no working-out, no self-correction, no \"wait\". " +
   "No markdown, no code fences.";
 
 function prompt(topic, level, memoryBlock, brief) {
