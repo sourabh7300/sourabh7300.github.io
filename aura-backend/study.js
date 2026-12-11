@@ -51,12 +51,18 @@ const TOPICS = ["physics", "chemistry", "biology", "mathematics", "computer scie
 
 const ASK_RE = /(\b(quiz|poll|test)\s+(me|us|my)\b)|(\bquiz\s+me\s+on\b)|(\b(sawal|sawaal|questions?)\s+(poocho|pucho|pochho|do|de)\b)|(\bmujhse\s+(sawal|sawaal|question)s?\s+(poocho|pucho|pooch|puch)\b)|(\bpractice\s+questions?\b)|(\bstudy\s+mode\b)|(\b(ask|test)\s+me\s+(a|one|some)\s+question\b)|(\bek\s+(sawal|sawaal)\s+poocho\b)|(\baur\s+ek\b)|(\bek\s+aur\b)/i;
 const LEVEL_STRIP = /\b(college|school|ph\.?d|doctorate|university|research|class\s*\d+|level|difficulty|hard|easy|basic|beginner|advanced|cbse|ncert)\b/gi;
-const FILLER = /\b(please|plz|bhai|yaar|abhi|ab|now|question|sawal|sawaal|quiz|poll|test)\b/gi;
+const FILLER = /\b(please|plz|bhai|yaar|abhi|ab|now|question|sawal|sawaal|quiz|poll|test|practice|revise|revision|exam|prepare|preparation|padhna|padhai|seekhna|samajh|samjha|nahi|nhi|aaya|aya|clear|confused|confusing|stuck|doubt|phir|fir)\b/gi;
 
 /* "hint" asks for a nudge, never for the answer */
 const HINT_RE = /^\s*(hint|clue|sanket|ishara)\s*(do|de|de\s*do|chahiye|plz|please)?\s*$/i;
 /* "samjhao" asks for the slow walk through the idea, after an attempt or on an open poll */
 const EXPLAIN_RE = /(\bsamjha(o|do|iye|ye|na|kar|karo)?\b)|(\bsamajh\s+(nahi|nhi)\b)|(\bexplain\b)|(\bdetail(s)?\s+(me|in)\b)|(\bstep[- ]by[- ]step\b)|(\bsimple\s+(words|language|bhasha)\b)|(\baasan\s+(bhasha|words)\b)|(\baur\s+batao\b)|(\bkyun\s+(aisa|ye|yah)\b)/i;
+/* a learner who says this is stuck: one small poll is a better answer than a longer
+   paragraph, and the poll's own feedback explains the step */
+const CONFUSED_RE = /(\bsamajh\s+(nahi|nhi)\b)|(\bconfus(e|ed|ing)\b)|(\bdoubt\b)|(\bstuck\b)|(\bphir\s+se\b)|(\bfir\s+se\b)|(\bclear\s+nahi\b)|(\bnot\s+clear\b)|(\bhard\s+to\s+(follow|get)\b)/i;
+/* learning intent without a question: practice, revision, an exam ahead */
+const PRACTICE_RE = /(\bpractice\b)|(\brevis(e|ion)\b)|(\btest\s+me\b)|(\bexam\b)|(\bpadh(n?a|ai|na)\b)|(\bseekh(n?a|na)\b)|(\bprepar(e|ation)\b)/i;
+
 /* "easy" asks for a lower rung, never for a topic called "simple interest" */
 const EASY_RE = /^(\s*(easy|aasan|simple)\s*)$|(\b(aur|thoda|zyada|thora)\s+(easy|aasan|simple)\b)|(\b(easy|aasan|simple)\s+(karo|kar|kar\s*do|do|de|de\s*do|version|wala|question|sawal|quiz|poll|level|banao)\b)/i;
 
@@ -95,6 +101,20 @@ function explainAsk(text) {
 
 function easyAsk(text) {
   return EASY_RE.test(String(text || ""));
+}
+
+function confusedAsk(text) {
+  return CONFUSED_RE.test(String(text || ""));
+}
+
+function practiceAsk(text) {
+  return PRACTICE_RE.test(String(text || ""));
+}
+
+/* a confused learner with a question in hand gets the slow explanation; with nothing in
+   hand, one small poll is the way in */
+function coachPoll(text, hasContext) {
+  return confusedAsk(text) && !hasContext;
 }
 
 /* what is left of a talk line once the talk words are removed: "explain photosynthesis"
@@ -173,7 +193,8 @@ function parsePoll(raw) {
 
 /* the teaching rule every poll and every explanation must obey */
 const TEACH = "The explanation teaches the reason, not just the fact. Name the principle, show the step, " +
-  "and define every term or symbol a newcomer may not know. No markdown, no code fences.";
+  "and define every term or symbol a newcomer may not know. Say which step most learners slip on. " +
+  "No markdown, no code fences.";
 
 function prompt(topic, level, memoryBlock, brief) {
   const rule = LEVELS[level] || LEVELS.college;
@@ -399,7 +420,7 @@ function reset() { open.clear(); memory.length = 0; last.clear(); done.clear(); 
 module.exports = {
   LEVELS, TOPICS, LIMIT, TTL,
   clean, levelOf, isAsk, isAnswer, choiceOf, topicOf, secondsOf, talkTopic,
-  hintAsk, explainAsk, easyAsk,
+  hintAsk, explainAsk, easyAsk, confusedAsk, practiceAsk, coachPoll,
   parsePoll, prompt, talkPrompt, formatPoll, openPoll, grade,
   pendingFor, pendingById, addHint, lastFor, doneFor, lastTopic,
   contextOfPoll, contextOfGrade, streakOf,

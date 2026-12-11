@@ -42,6 +42,14 @@ ok("\"samjhao\" is read as explain", S.explainAsk("samjhao") && S.explainAsk("ex
 ok("a plain question is not explain talk", S.explainAsk("what is photosynthesis") === false);
 ok("\"easy\" asks for a lower rung", S.easyAsk("easy") && S.easyAsk("thoda easy karo"));
 ok("a topic with the word simple is not an easy ask", S.easyAsk("quiz me on simple interest") === false);
+ok("\"samajh nahi aaya\" is a confused learner", S.confusedAsk("samajh nahi aaya") && S.confusedAsk("I am stuck on this"));
+ok("a plain question is not confusion", S.confusedAsk("what is photosynthesis") === false);
+ok("confusion with no question in hand asks a poll", S.coachPoll("samajh nahi aaya", false) === true);
+ok("confusion with a question in hand explains it", S.coachPoll("samajh nahi aaya", true) === false);
+ok("\"practice\" is a learning goal", S.practiceAsk("practice on water cycle") && S.practiceAsk("exam preparation"));
+ok("a plain question is not practice", S.practiceAsk("what is photosynthesis") === false);
+ok("confusion words leave the topic behind", S.topicOf("samajh nahi aaya") === "", S.topicOf("samajh nahi aaya"));
+ok("practice words leave the topic behind", S.topicOf("practice on water cycle") === "water cycle", S.topicOf("practice on water cycle"));
 ok("talk words leave a subject behind", S.talkTopic("samjhao") === "" && S.talkTopic("explain photosynthesis") === "photosynthesis", S.talkTopic("explain photosynthesis"));
 ok("each level has its own timer", S.secondsOf("college") === 75 && S.secondsOf("phd") > S.secondsOf("college"), [S.secondsOf("college"), S.secondsOf("phd")]);
 
@@ -169,6 +177,12 @@ async function ask(text, pollId) {
 
     const easy = await ask("easy");
     ok("\"easy\" opens a lower-level poll", easy.study === "poll" && /school/.test(easy.content), easy.content.slice(0, 120));
+
+    const confused = await ask("samajh nahi aaya");
+    ok("a confused learner with an open poll gets the slow explanation", confused.study === "explain", confused.study);
+
+    const practice = await ask("practice on water cycle");
+    ok("a practice goal starts a poll", practice.study === "poll" && /Practice on water cycle/.test(practice.content), practice.content.slice(0, 90));
 
     const plain = await ask("what is photosynthesis");
     ok("an ordinary question stays on the normal lane", plain.study === null, plain.study);

@@ -4641,6 +4641,38 @@ async function studyTurn(messages, req, body) {
       return { text, poll, header: "explain" };
     }
   }
+  /* CONFUSED — "samajh nahi aaya" is a request for one small question, not a longer
+     paragraph: a poll on the same subject, one rung down, then the feedback teaches */
+  if (STUDY.coachPoll(ask, !!(live || STUDY.lastFor(ip)))) {
+    const topic = STUDY.topicOf(ask) || STUDY.lastTopic(ip);
+    if (topic) {
+      const was = (STUDY.lastFor(ip) || {}).level || "college";
+      const level = was === "phd" ? "college" : "school";
+      const poll = await studyPollFromModel(topic, level, req);
+      if (poll) {
+        const id = STUDY.openPoll(poll, { topic, level, ip });
+        return {
+          text: "Let's make it concrete. One small question on " + topic + ", then I explain the exact step people miss.\n\n" + STUDY.formatPoll(poll, level),
+          poll: { id, topic, level, done: false }, header: "poll"
+        };
+      }
+    }
+  }
+  /* PRACTICE — a learning goal with no question yet: start the practice now */
+  if (STUDY.practiceAsk(ask)) {
+    const topic = STUDY.topicOf(ask) || STUDY.lastTopic(ip);
+    if (topic) {
+      const level = STUDY.levelOf(ask);
+      const poll = await studyPollFromModel(topic, level, req);
+      if (poll) {
+        const id = STUDY.openPoll(poll, { topic, level, ip });
+        return {
+          text: "Practice on " + topic + ". Answer this one, and I grade it and explain the reason.\n\n" + STUDY.formatPoll(poll, level),
+          poll: { id, topic, level, done: false }, header: "poll"
+        };
+      }
+    }
+  }
   /* EASY — one rung down on the same subject, so a hard poll still moves forward */
   if (STUDY.easyAsk(ask)) {
     const topic = STUDY.lastTopic(ip);
