@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="5fd1697c9f92"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="da120bb64808"><meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -84,6 +84,32 @@ body.cine .app,body.cine .ov{pointer-events:none}
 
 #core3d{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}body.actcore #core3d{z-index:48}
 .coreslot{width:100%;flex:none;height:clamp(150px,33vh,350px);pointer-events:none}.chatw.has .coreslot{display:none}.m.a{text-shadow:0 1px 14px rgba(0,0,0,.85)}
+/* STUDY POLL CARD (11 Dec 2026): the poll is a card, not a wall of text. Level chip,
+   live timer bar, one row per option, and the three follow-ups as chips. */
+.m.studymsg{width:min(560px,92vw);max-width:min(560px,92vw)}
+.study{display:block;margin:2px 0;width:100%;max-width:min(560px,100%);border:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,rgba(32,32,35,.96),rgba(23,23,26,.96));border-radius:18px;padding:16px 18px 14px;font-family:var(--fn);box-shadow:0 24px 60px -42px #000;white-space:normal;text-shadow:none}
+.study .sh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:600 10.5px/1 var(--fn);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.study .sh .lv{border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:4px 9px;color:var(--tx);background:rgba(255,255,255,.05);letter-spacing:.1em}
+.study .sh .cp{color:var(--dim);letter-spacing:.06em;text-transform:none;font-weight:500;font-size:12px}
+.study .sh .tm{margin-left:auto;font-variant-numeric:tabular-nums;letter-spacing:.04em;text-transform:none;font-weight:500;font-size:12px}
+.study .sh .tm.low{color:#ff9a6a}
+.study .bar{display:block;height:3px;min-height:3px;padding:0;border:0;border-radius:3px;background:rgba(255,255,255,.07);margin:12px 0 16px;overflow:hidden}
+.study .bar i{display:block;width:100%;height:100%;flex:none;background:linear-gradient(90deg,#3fd2ff,#7a5cff);transform-origin:0 50%;transition:transform 1s linear}
+.study .q{margin:0 0 14px;font:400 17.5px/1.55 var(--fs);color:var(--tx);letter-spacing:.01em}
+.study .opts{display:grid;gap:8px}
+.study .opt{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;padding:11px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.02);color:var(--tx);font:400 14px/1.45 var(--fn);cursor:pointer;transition:background .15s,border-color .15s}
+.study .opt:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.3)}
+.study .opt .n{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font:600 11px var(--fn);color:var(--ac);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.study .opt.lock{pointer-events:none;opacity:.5}
+.study .opt.pick{border-color:var(--ac);background:rgba(255,255,255,.09);opacity:1}
+.study .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.study .chip{font:500 12px var(--fn);color:var(--dim);background:transparent;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;cursor:pointer;transition:color .15s,border-color .15s}
+.study .chip:hover{color:var(--tx);border-color:rgba(255,255,255,.34)}
+.study.res.ok{box-shadow:inset 3px 0 0 #5bce8f}
+.study.res.no{box-shadow:inset 3px 0 0 #ffb06a}
+.study .body{margin:12px 0 0;font:400 14.5px/1.65 var(--fn);color:var(--tx);white-space:pre-wrap}
+.study .meta{margin:11px 0 0;font:400 12px/1.7 var(--fn);color:var(--dim);letter-spacing:.02em}
+@media(max-width:520px){.study{padding:14px 14px 12px;border-radius:16px}.study .q{font-size:16.5px}}
 #act{position:fixed;inset:0;z-index:56;pointer-events:none;opacity:0;transition:opacity .5s;font-family:var(--fn)}#act.on{opacity:1}
 #act .a-top{position:absolute;top:7vh;left:0;right:0;text-align:center}#act small{display:block;font:500 12px var(--fn);letter-spacing:.5em;color:var(--ac);padding-left:.5em}#act .a-top b{display:block;margin-top:10px;font:500 clamp(18px,2.2vw,28px) var(--fs);color:#fff;letter-spacing:.08em}
 #act .a-l,#act .a-r{position:absolute;top:50%;transform:translateY(-50%);font:12px/2.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;color:#b7c5cc;text-transform:uppercase;max-width:30vw}#act .a-l{left:4.5vw}#act .a-r{right:4.5vw;text-align:right}
@@ -408,7 +434,103 @@ function spark(c,arr){const x=c.getContext('2d'),w=c.width,h=c.height;x.clearRec
 setInterval(()=>{const m=metrics();$$('[data-k]').forEach(e=>e.textContent=m[e.dataset.k]);fpsArr.push(fps);if(fpsArr.length>60)fpsArr.shift();spark($('#spk'),fpsArr);if(tab=='sys'){spark($('#bigspk'),fpsArr);coreStat();$('#spkv').textContent=Math.round(fps)+' fps'}$('#clk').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const mt=$('#meter');if(mt){const v=parseFloat(mt.style.getPropertyValue('--v'))||10;mt.style.setProperty('--v',Math.max(10,v-4)+'%')}},500);
 /* ---------- chat ---------- */
 const msgs=$('#msgs');let convo=[],chats=store.get('chats',[]);
-function addMsg(role,text,noSave){const d=document.createElement('div');d.className='m '+(role=='u'?'u':'a');d.innerHTML=`<b>${T[mode][role=='u'?'you':'bot']}</b><span></span>`;d.lastChild.textContent=text;msgs.append(d);msgs.scrollTop=1e9;$('#chatw').classList.add('has');$('#wel').style.display='none';if(!noSave)convo.push({r:role,t:text});return d}
+function addMsg(role,text,noSave){const d=document.createElement('div');d.className='m '+(role=='u'?'u':'a');d.innerHTML=`<b>${T[mode][role=='u'?'you':'bot']}</b><span></span>`;d.lastChild.textContent=text;msgs.append(d);msgs.scrollTop=1e9;$('#chatw').classList.add('has');$('#wel').style.display='none';if(role=='a'&&text){try{studyPaint(d,text,!!noSave)}catch(e){}}
+if(!noSave)convo.push({r:role,t:text});return d}
+/* STUDY CARDS (11 Dec 2026): the server writes the poll, the hint and the result as plain
+   text so every device and every chat history can read it. Here the same text becomes a
+   card: level chip, live timer, clickable options, and the follow-up chips. The page
+   never shows the answer key — the click only sends "2", and the server grades it. */
+function studyPaint(el,text,hist){
+  try{
+    if(!el||!text)return false;
+    let made=false;
+    if(/^Study poll · /.test(text))made=studyPollCard(el,text,hist);
+    else if(/^(Correct\.|Not quite\.)/.test(text))made=studyResultCard(el,text);
+    else if(/^Hint · /.test(text))made=studyHintCard(el,text);
+    if(made)el.classList.add("studymsg");
+    return made;
+  }catch(e){}
+  return false;
+}
+function studyPollCard(el,text,hist){
+  const head=(text.split("\n")[0]||"").match(/^Study poll · (\S+) · (.+)$/);
+  if(!head)return false;
+  const opts=[];String(text).replace(/^([1-4])\) (.+)$/gm,(m,n,t)=>{opts.push({n:n,t:t.trim()});return m});
+  if(opts.length!==4)return false;
+  const tm=String(text).match(/Time: (\d+) seconds/);const limit=tm?+tm[1]:60;
+  const lines=String(text).split("\n").map(l=>l.trim()).filter(Boolean);
+  const firstOpt=lines.findIndex(l=>/^1\) /.test(l));
+  const q=lines.slice(lines.findIndex(l=>/^Time:/.test(l))+1,firstOpt).join(" ");
+  if(!q)return false;
+  el.lastChild.innerHTML='<div class="study"><div class="sh"><span class="lv"></span><span class="cp"></span><span class="tm"></span></div>'+
+    '<div class="bar"><i></i></div><p class="q"></p><div class="opts"></div>'+
+    '<div class="act"><button class="chip" data-s="hint">Hint</button><button class="chip" data-s="samjhao">Explain the idea</button></div></div>';
+  const card=el.lastChild.firstChild;
+  card.querySelector(".lv").textContent=head[1];
+  card.querySelector(".cp").textContent=head[2];
+  card.querySelector(".q").textContent=q;
+  const box=card.querySelector(".opts");
+  opts.forEach(o=>{
+    const b=document.createElement("button");b.className="opt";b.type="button";
+    b.innerHTML='<span class="n"></span><span></span>';
+    b.firstChild.textContent=o.n;b.lastChild.textContent=o.t;
+    if(hist){b.classList.add("lock");b.setAttribute("aria-disabled","true")}
+    else b.onclick=()=>{
+      if(card.dataset.answered)return;card.dataset.answered="1";
+      if(el._studyTimer)clearInterval(el._studyTimer);
+      box.querySelectorAll(".opt").forEach(x=>x.classList.add("lock"));
+      b.classList.remove("lock");b.classList.add("pick");
+      send(o.n);
+    };
+    box.appendChild(b);
+  });
+  card.querySelectorAll(".chip").forEach(c=>{c.onclick=()=>send(c.dataset.s)});
+  const tmEl=card.querySelector(".tm"),bar=card.querySelector(".bar i");
+  if(hist){tmEl.textContent=limit+"s";if(bar)bar.style.transform="scaleX(1)";return true}
+  const t0=Date.now();
+  const tick=()=>{
+    if(!el.isConnected||el!==msgs.lastElementChild){clearInterval(el._studyTimer);return}
+    const left=Math.max(0,limit-Math.round((Date.now()-t0)/1000));
+    const mm=Math.floor(left/60),ss=String(left%60).padStart(2,"0");
+    tmEl.textContent=left?mm+":"+ss:"time over";
+    tmEl.classList.toggle("low",left<=10);
+    if(bar)bar.style.transform="scaleX("+(left/limit)+")";
+    if(!left)clearInterval(el._studyTimer);
+  };
+  tick();el._studyTimer=setInterval(tick,1000);
+  return true;
+}
+function studyResultCard(el,text){
+  const ok=/^Correct\./.test(text);
+  const lines=String(text).split("\n").slice(1);
+  const take=re=>{const l=lines.find(x=>re.test(x))||"";return l.trim()};
+  const meta=[take(/^You used /),take(/^This topic:/)].filter(Boolean).join(" · ");
+  const body=lines.filter(l=>!/^(Solved in |You took |You used |This topic:|Want it slower\?)/.test(l)).join("\n").trim();
+  if(!body)return false;
+  el.lastChild.innerHTML='<div class="study res '+(ok?"ok":"no")+'"><div class="sh"><span class="lv"></span><span class="tm"></span></div>'+
+    '<div class="body"></div><p class="meta"></p><div class="act"><button class="chip" data-s="samjhao">Explain slowly</button>'+
+    '<button class="chip" data-s="easy">Easier question</button><button class="chip" data-s="aur ek">Next question</button></div></div>';
+  const card=el.lastChild.firstChild;
+  card.querySelector(".lv").textContent=ok?"Correct":"Not quite";
+  card.querySelector(".tm").textContent=(take(/^Solved in /)||take(/^You took /)).replace(/ of \d+s\.$/,"");
+  card.querySelector(".body").textContent=body;
+  card.querySelector(".meta").textContent=meta;
+  card.querySelectorAll(".chip").forEach(c=>{c.onclick=()=>send(c.dataset.s)});
+  return true;
+}
+function studyHintCard(el,text){
+  const first=String(text).split("\n")[0]||"";
+  const concept=first.replace(/^Hint · /,"");
+  const body=String(text).split("\n").slice(1).join("\n").trim();
+  if(!body)return false;
+  el.lastChild.innerHTML='<div class="study"><div class="sh"><span class="lv">Hint</span><span class="cp"></span></div>'+
+    '<div class="body"></div><div class="act"><button class="chip" data-s="samjhao">Explain slowly</button></div></div>';
+  const card=el.lastChild.firstChild;
+  card.querySelector(".cp").textContent=concept;
+  card.querySelector(".body").textContent=body;
+  card.querySelectorAll(".chip").forEach(c=>{c.onclick=()=>send(c.dataset.s)});
+  return true;
+}
 async function typeInto(el,text){const sp=mode=='zeus'?22:12;for(let i=1;i<=text.length;i+=2){el.textContent=text.slice(0,i);msgs.scrollTop=1e9;if(state=='speaking')coreVoicePulse(.12);await sleep(sp)}el.textContent=text}
 function diag(){const m=metrics();return(mode=='zeus'?'Olympus ki report: ':'Diagnostics: ')+`link ${m.up} · render ${m.fps} · memory ${m.mem} · power ${m.pw} · display ${m.dsp} · uptime ${m.ut} · frame load ${m.ld}.`}
 function reply(q){const l=q.toLowerCase(),z=mode=='zeus';
@@ -422,7 +544,7 @@ if(/\bcode\b|python|script|program/.test(l)){setTimeout(()=>goTab('code'),1000);
 if(/^(hi|hello|hey)\b/.test(l))return z?'Ready. What are we building?':'Hello. Reasoning ready. Voice, code, vision and web search are active.';
 return z?`"${q}". Understood. (Demo reply. Connect your engine through window.AURA_HOOKS.send and I will answer for real.)`:`I heard: "${q}". (Demo reply. Connect your engine with window.AURA_HOOKS.send to get real answers.)`}
 async function send(q){q=q.trim();if(!q)return;ac();const cm=parseCmd(q);if(cm){addMsg('u',q);$('#inp').value='';if(cm==mode){const r=cm=='zeus'?'ZEUS is already active.':'AURA is already active.';const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;setState('idle')}else activate(cm);return}addMsg('u',q);$('#inp').value='';setState('thinking');$('#think').classList.add('on');SFX.tick();if(mode=='zeus'){SFX.zap();FLU.surge=.9}
-await sleep(500+Math.random()*500);let r;try{r=await(window.AURA_HOOKS.send?window.AURA_HOOKS.send(q,mode):reply(q))}catch(e){r='Engine error: '+e.message}$('#think').classList.remove('on');setState('speaking');const el=addMsg('a','');await typeInto(el.lastChild,r);convo[convo.length-1].t=r;saveChat();setState('idle');slog(`<b>CHAT</b> ${q.slice(0,40)}`)}
+await sleep(500+Math.random()*500);let r;try{r=await(window.AURA_HOOKS.send?window.AURA_HOOKS.send(q,mode):reply(q))}catch(e){r='Engine error: '+e.message}$('#think').classList.remove('on');setState('speaking');const el=addMsg('a','');if(!studyPaint(el,r))await typeInto(el.lastChild,r);convo[convo.length-1].t=r;saveChat();setState('idle');slog(`<b>CHAT</b> ${q.slice(0,40)}`)}
 $('#send').onclick=()=>send($('#inp').value);$('#inp').onkeydown=e=>{if(e.key=='Enter')send(e.target.value)};
 
 function saveChat(){if(!curChat){curChat={id:Date.now(),title:convo[0].t.slice(0,48)};chats.unshift(curChat)}curChat.msgs=convo.slice();curChat.ts=Date.now();store.set('chats',chats.slice(0,40))}
@@ -643,7 +765,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
        a language with no installed voice still gets its own tag, never a wrong one. */
     var LANGS = {
       hi: { label: "Hindi", names: [/microsoft\s+(swara|kalpana|neerja)/i, /\bhindi\b/i, /google\s+hindi/i, /lekha|swara|kalpana/i], pref: ["hi-in", "hi"], rate: 0.93 },
-      en: { label: "English", names: [/microsoft\s+(neerja|heera|aria|jenny|eva|natasha)/i, /google\s+uk\s+english\s+female/i, /samantha|karen|moira|tessa|fiona|serena|victoria|allison|ava/i, /english\s+(india|united kingdom|australia)/i, /female/i, /google\s+us\s+english/i], pref: ["en-in", "en-gb", "en-us", "en-au", "en"], rate: 0.98 },
+      en: { label: "English", names: [/microsoft\s+(neerja|heera|aria|jenny|eva|natasha|zira|hazel|susan|linda|sonia|libby|michelle)/i, /google\s+uk\s+english\s+female/i, /samantha|karen|moira|tessa|fiona|serena|victoria|allison|ava/i, /english\s+(india|united kingdom|australia)/i, /female/i, /google\s+us\s+english/i], pref: ["en-in", "en-gb", "en-us", "en-au", "en"], rate: 0.98 },
       bn: { label: "Bengali", names: [/bengali|bangla/i], pref: ["bn-in", "bn-bd", "bn"], rate: 0.95 },
       ta: { label: "Tamil", names: [/tamil/i], pref: ["ta-in", "ta-lk", "ta"], rate: 0.95 },
       te: { label: "Telugu", names: [/telugu/i], pref: ["te-in", "te"], rate: 0.95 },
@@ -687,7 +809,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
     var WORDS = [
       /* Hinglish is Hindi speech in Latin letters. Two markers are enough, and the words
          are ones English does not use, so an English line never takes the Hindi voice. */
-      ["hi", /\b(hai|hain|kya|kaise|kaisa|nahi|nahin|mujhe|tum|aap|karo|karna|batao|bata|accha|acha|theek|thik|kyun|kyu|kal|aaj|abhi|mera|meri|kitna|kitni|kaun|chahiye|hoga|hogi|raha|rahi|bahut|bohot|kuch|matlab|samjha|samjhao|dekho|bolo|kahan|namaste|shukriya)\b/gi],
+      ["hi", /\b(hai|hain|kya|kaise|kaisa|nahi|nahin|mujhe|tum|aap|karo|karna|batao|bata|accha|acha|theek|thik|kyun|kyu|kal|aaj|abhi|mera|meri|kitna|kitni|kaun|chahiye|hoga|hogi|raha|rahi|bahut|bohot|kuch|matlab|samjha|samjhao|dekho|bolo|kahan|namaste|shukriya|ki|ke|ka|ko|pe|bhi|woh|yeh|gaya|gayi|hone|liye|saath|zyada|thoda|baat|bhai|dost)\b/gi],
       ["es", /\b(el|los|las|que|como|para|pero|esta|esto|muy|gracias|porque|también|tambien|usted|hay)\b/gi],
       ["fr", /\b(les|des|une|vous|nous|avec|pour|dans|est|bonjour|merci|pourquoi|aussi)\b/gi],
       ["de", /\b(der|die|das|und|nicht|ist|ich|sie|mit|für|fur|danke|bitte|warum)\b/gi],
@@ -716,23 +838,60 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       for(var i = 0; i < SCRIPTS.length; i++) if(SCRIPTS[i][0].test(t)) return SCRIPTS[i][1];
       for(var w = 0; w < WORDS.length; w++){
         var m = t.match(WORDS[w][1]);
-        if(m && m.length >= 3) return WORDS[w][0];
+        /* HINGLISH IS TWO WORDS (10 Dec 2026): the list asked for three markers, but a
+           normal Hinglish line ("bhai yeh theek hai") carries two, so it fell through to
+           English and an American mouth read the Hindi words. Other languages keep the
+           higher bar: their single common word ("hay", "est") appears in English too. */
+        if(m && m.length >= (WORDS[w][0] === "hi" ? 2 : 3)) return WORDS[w][0];
       }
       return saved() || "en";
     }
+    /* A FEMALE VOICE FIRST (10 Dec 2026): on a plain Windows box the installed list is
+       David, Mark, Zira, and name order is install order, so the prefix pass handed every
+       English answer to a man. A male-only voice is used only when it is all there is. */
+    var MALE = /(david|mark|george|james|ryan|guy|male|prabhat|hemant|ravi)/i;
+    var FEMALE = /(zira|hazel|susan|linda|heera|neerja|kalpana|swara|lekha|aria|jenny|eva|samantha|karen|moira|tessa|fiona|serena|victoria|allison|ava|sonia|libby|michelle|female|woman)/i;
     function pick(lang){
       var list = voices(); if(!list.length) return null;
       var code = base(lang) || "en";
       var rule = LANGS[code] || LANGS.en;
+      /* THE ACCENT TAG DECIDES FIRST (10 Dec 2026): with Zira (en-US) and Heera (en-IN)
+         both installed, the name list returned Zira because Windows listed her first, so
+         an Indian persona answered in an American voice. Each language lists its accent
+         order, and that order is asked first; a female voice of the same tag wins. */
+      for(var p = 0; p < rule.pref.length; p++){
+        var m = null;
+        for(var j = 0; j < list.length; j++){
+          if(String(list[j].lang || "").toLowerCase().indexOf(rule.pref[p]) !== 0) continue;
+          var nm = String(list[j].name || "");
+          if(FEMALE.test(nm) && !MALE.test(nm)) return list[j];
+          if(!m) m = list[j];
+        }
+        if(m) return m;
+      }
+      /* then the voice families the table names, for tags that do not match */
       for(var w = 0; w < rule.names.length; w++){
         for(var i = 0; i < list.length; i++) if(rule.names[w].test(String(list[i].name || ""))) return list[i];
       }
-      for(var p = 0; p < rule.pref.length; p++){
-        for(var j = 0; j < list.length; j++) if(String(list[j].lang || "").toLowerCase().indexOf(rule.pref[p]) === 0) return list[j];
+      for(var f = 0; f < list.length; f++){
+        var fn = String(list[f].name || "");
+        if(FEMALE.test(fn) && !MALE.test(fn) && String(list[f].lang || "").toLowerCase().indexOf(code) === 0) return list[f];
       }
       /* NO WRONG MOUTH: a language with no installed voice keeps its own tag and the
          device default voice, instead of the English voice pretending it is Tamil */
       return code === "en" ? list[0] : null;
+    }
+    /* THE NEAREST INDIAN MOUTH (10 Dec 2026): a device with no Hindi voice used to read
+       Hinglish with whatever the default was, which on Windows is an American man. Hindi
+       words in Roman letters read well in an Indian English voice, so Hinglish takes en-IN
+       when the device has one. Devanagari keeps its own tag: only a Hindi voice can read it. */
+    function nearest(lang, text){
+      if(!lang || lang === "en") return null;
+      var t = String(text || "");
+      if(!/[A-Za-z]/.test(t) || /[\u0900-\u097F]/.test(t)) return null;
+      var list = voices();
+      for(var i = 0; i < list.length; i++) if(/^en[-_]in/i.test(String(list[i].lang || ""))) return list[i];
+      return null;
     }
     /* the tag an utterance must carry: an explicit full tag wins, then the chosen
        voice's own tag, then the first tag this language is published under */
@@ -823,7 +982,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       try{ if(nativeResume) nativeResume(); }catch(e){}
 
       var lang = langHint(said, o.lang);
-      var v = pick(lang);
+      var v = pick(lang) || nearest(lang, said);
       var list = parts(said, o.max);
       var queue = list.map(function(part, i){
         var u = new SpeechSynthesisUtterance(part);
@@ -917,6 +1076,7 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
       unlock: unlock,
       setLang: setLang,
       langOf: function(text, given){ return langHint(text, given); },
+      nearest: nearest,
       state: function(){
         var code = saved() || "en";
         var v = pick(code);
@@ -2026,6 +2186,9 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
               messages: list,
               user_state: auraUserState(),
               notes: notePatch,
+              /* STUDY POLLS (11 Dec 2026): the id of the question AURA asked last, so the
+                 server grades the reply against the stored answer key, not a guess */
+              poll_id: window.__auraPollId || "",
               max_tokens: capTok, temperature: 0.45
             }),
             /* a whole worksheet needs real time — 42s cut it off mid-answer and the turn
@@ -2047,6 +2210,11 @@ started=true;busy=false;app.classList.remove('hold');B.classList.add('reveal');F
             throw err;
           }
           var j = await r.json();
+          /* a study poll is graded by the server on the next turn, so its id is kept */
+          try{
+            if(j && j.poll && j.poll.id) window.__auraPollId = j.poll.done ? "" : j.poll.id;
+            else if(j && j.poll === null) window.__auraPollId = "";
+          }catch(e){}
           var t = String((((j.choices || [])[0] || {}).message || {}).content || "").trim();
           if(!t) throw new Error("empty reply");
           return t;
