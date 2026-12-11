@@ -95,6 +95,7 @@ ok("stats count the answered polls", S.stats().answered === 2 && S.stats().corre
 const id2 = S.openPoll(p1, { topic: "photosynthesis", level: "college", ip: "1.2.3.4" });
 ok("a right reply is marked right", S.grade(id2, 1).correct === true);
 ok("a right reply on the same topic clears the miss", S.block() === "", S.block());
+ok("the graded poll is found by its id", !!S.doneFor(id2) && S.doneFor(id2).correct === true);
 ok("lastTopic survives the graded poll", S.lastTopic("1.2.3.4") === "photosynthesis", S.lastTopic("1.2.3.4"));
 S.reset();
 ok("reset clears the lane", S.stats().answered === 0 && S.stats().polls === 0);
@@ -162,7 +163,7 @@ async function ask(text, pollId) {
 
     const again = await ask("2", poll.json.poll.id);
     ok("a closed poll is not graded twice", again.study !== "answer", again.study);
-    const explain = await ask("samjhao");
+    const explain = await ask("samjhao", poll.json.poll.id);
     ok("\"samjhao\" reaches the explain lane", explain.study === "explain", explain.study);
     ok("the explanation walks in steps", /Step 1/.test(explain.content), explain.content);
 

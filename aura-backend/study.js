@@ -63,6 +63,8 @@ const EASY_RE = /^(\s*(easy|aasan|simple)\s*)$|(\b(aur|thoda|zyada|thora)\s+(eas
 const open = new Map();       /* id -> { id, poll, topic, level, ip, at, limit, hints } */
 const memory = [];            /* { topic, concept, level, correct, at } */
 const last = new Map();       /* ip -> last graded answer, for "samjhao" */
+const done = new Map();       /* poll id -> graded answer: the page keeps the id, so the
+                                 slow explanation works even when the ip does not match */
 
 function clean(text, cap) {
   return String(text == null ? "" : text)
@@ -131,6 +133,8 @@ function prune(now) {
   while (memory.length > MEM_LIMIT) memory.shift();
   for (const [ip, g] of last) if (now - g.at > TALK_TTL) last.delete(ip);
   while (last.size > LIMIT) last.delete(last.keys().next().value);
+  for (const [id, g] of done) if (now - g.at > TALK_TTL) done.delete(id);
+  while (done.size > LIMIT) done.delete(done.keys().next().value);
 }
 
 function parsePoll(raw) {
@@ -263,6 +267,7 @@ function grade(id, choice) {
   };
   g.streak = streakOf(p.topic);
   last.set(p.ip, g);
+  done.set(g.id, g);
   while (last.size > LIMIT) last.delete(last.keys().next().value);
   return g;
 }
@@ -288,6 +293,13 @@ function addHint(id) {
   if (!p) return 0;
   p.hints = (p.hints || 0) + 1;
   return p.hints;
+}
+
+function doneFor(id) {
+  const g = done.get(String(id || ""));
+  if (!g) return null;
+  if (Date.now() - g.at > TALK_TTL) { done.delete(String(id || "")); return null; }
+  return g;
 }
 
 function lastFor(ip) {
@@ -382,14 +394,14 @@ function stats() {
   };
 }
 
-function reset() { open.clear(); memory.length = 0; last.clear(); }
+function reset() { open.clear(); memory.length = 0; last.clear(); done.clear(); }
 
 module.exports = {
   LEVELS, TOPICS, LIMIT, TTL,
   clean, levelOf, isAsk, isAnswer, choiceOf, topicOf, secondsOf, talkTopic,
   hintAsk, explainAsk, easyAsk,
   parsePoll, prompt, talkPrompt, formatPoll, openPoll, grade,
-  pendingFor, pendingById, addHint, lastFor, lastTopic,
+  pendingFor, pendingById, addHint, lastFor, doneFor, lastTopic,
   contextOfPoll, contextOfGrade, streakOf,
   feedback, hintLine, explainFallback, needTopic, failLine,
   weak, block, stats, remember, reset

@@ -4628,7 +4628,9 @@ async function studyTurn(messages, req, body) {
   }
   /* EXPLAIN — the slow walk through the idea, on the last answer or the open question */
   if (STUDY.explainAsk(ask)) {
-    const g = STUDY.lastFor(ip);
+    /* the page keeps the poll id after grading, so the id is the first key: the ip can
+       differ per request behind a proxy, and a miss here sent "samjhao" to normal chat */
+    const g = STUDY.doneFor(pid) || STUDY.lastFor(ip);
     /* after an answer: only when the line does not name a new subject; with an open
        poll the learner is clearly still inside that question */
     const inside = !STUDY.talkTopic(ask);
