@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Privacy Policy — AURA</title>
+<meta name="description" content="How AURA handles camera, microphone, prompts, local storage and deletion requests.">
+<meta name="theme-color" content="#00F0FF">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+<style>
+:root{--bg:#05050A;--tx:#ece9e6;--dim:#9a9794;--ac:#00F0FF;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{background:radial-gradient(85% 60% at 50% 0%,#0b1018,var(--bg) 60%);color:var(--tx);font:15.5px/1.7 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:36px 20px 64px}
+.wrap{width:min(760px,100%);margin:0 auto}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.mark{width:34px;height:34px;color:var(--ac);filter:drop-shadow(0 0 12px rgba(0,240,255,.45))}
+.mark svg{width:100%;height:100%;display:block}
+.brand{font:600 20px/1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+.brand small{display:block;font:500 11px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:4px}
+h1{font:600 30px/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.015em;margin-bottom:8px}
+.meta{color:var(--dim);font-size:13.5px}
+.card{border:1px solid var(--line);border-radius:20px;background:rgba(24,24,27,.86);padding:24px 24px 20px;margin-top:20px}
+h2{font:600 17px/1.35 Inter,sans-serif;margin-bottom:10px;color:#fff}
+p{color:#d8d5d2;margin-top:10px}
+ul{margin:10px 0 0 18px;color:#d8d5d2}
+li{margin-top:7px}
+b{color:#fff;font-weight:600}
+a{color:var(--ac)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:500;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.foot{margin-top:24px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid rgba(0,240,255,.5);background:rgba(0,240,255,.1);color:var(--ac);border-radius:999px;padding:9px 18px;font:500 13.5px Inter,sans-serif;text-decoration:none}
+.btn:hover{background:var(--ac);color:#00131c}
+.foot span{color:#6e6b69;font-size:12.5px}
+code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,255,.06);padding:2px 6px;border-radius:6px}
+@media(max-width:520px){body{padding:22px 14px 48px}h1{font-size:24px}.card{padding:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/>
+      </svg>
+    </div>
+    <div class="brand">AURA<small>Multimodal AI Assistant</small></div>
+  </div>
+
+  <h1>Privacy Policy</h1>
+  <p class="meta">Last updated: 12 December 2026 · Applies to the AURA web app, the installed PWA, and the AURA Windows and Android builds.</p>
+
+  <div class="card">
+    <h2>1. Who we are</h2>
+    <p>AURA is built and operated by <b>Sourabh Singh</b>, the developer of this app. The web app is served from <code>https://sourabh7300.github.io/aura/</code>. The AI backend runs on Render at <code>https://aura-backend-jomj.onrender.com</code>. Contact: <a href="mailto:aashoksingh577@gmail.com">aashoksingh577@gmail.com</a>.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. Camera and microphone</h2>
+    <ul>
+      <li><b>Permission is asked, never assumed.</b> The camera and the microphone start only after you press the vision button, the mic button, or allow the browser prompt.</li>
+      <li><b>Vision frames</b> are read to answer the question you asked. A frame is sent to the backend only for that turn. We do not record, store or keep a gallery of your camera frames on our servers.</li>
+      <li><b>Voice</b> is handled in your browser by the Web Speech API. The speech-to-text and text-to-speech step runs with the browser or operating system provider, under their own privacy terms. AURA receives the recognised text, not an audio recording.</li>
+      <li>You can revoke both permissions at any time in your browser or OS settings. The app keeps working with text only.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>3. AI processing and third parties</h2>
+    <p>To answer you, AURA sends your prompt — and a camera frame or an uploaded document excerpt when your question needs it — to the AURA backend on Render. The backend calls these AI providers:</p>
+    <table>
+      <tr><th>Provider</th><th>What it receives</th><th>Why</th></tr>
+      <tr><td>Groq</td><td>Your prompt text and the small chat context</td><td>Fast answer generation</td></tr>
+      <tr><td>Google Gemini</td><td>Your prompt text, a vision frame, or a document excerpt</td><td>Reasoning, vision and document reading</td></tr>
+      <tr><td>Tavily (optional)</td><td>The search query only</td><td>Live web results with sources</td></tr>
+      <tr><td>Render</td><td>Hosting of the backend</td><td>Runs the API and holds the keys privately</td></tr>
+    </table>
+    <p>API keys live in the hosting dashboard, never in the app or this repository. Those providers process the request under their own terms. AURA does not sell your data and does not use it for advertising.</p>
+    <p>Answers are generated by an AI model and can be wrong. Check important facts, especially medical, legal or financial ones.</p>
+  </div>
+
+  <div class="card">
+    <h2>4. Local storage on your device</h2>
+    <p>AURA works better when it remembers, so it keeps a small amount of data in your browser or app storage:</p>
+    <ul>
+      <li><b>Skill Memory and preferences</b> — your name, language, persona (Aura or Zeus), theme and settings.</li>
+      <li><b>Chat history</b> — saved locally so your conversations reopen.</li>
+      <li><b>Study memory</b> — the topics you practised and which ones you missed, used to pick the next question.</li>
+      <li><b>Offline app shell</b> — a cached copy of the pages, so the app opens without internet.</li>
+    </ul>
+    <p>This data stays on your device. Clearing site data or app storage removes it. The Settings page has a <b>Forget everything</b> control for the in-app memory.</p>
+  </div>
+
+  <div class="card">
+    <h2>5. What we do not collect</h2>
+    <ul>
+      <li>No account and no password are needed for the public app.</li>
+      <li>No contact list, no photos library, no location tracking.</li>
+      <li>No background camera or microphone use. Both run only while a feature is open.</li>
+      <li>No sale or rent of personal data.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>6. Data deletion</h2>
+    <p>You can remove your data in three ways:</p>
+    <ul>
+      <li><b>On the device:</b> Settings → <b>Forget everything</b>, or clear site data for <code>sourabh7300.github.io</code> in your browser. On Windows or Android, clear the app data from the system settings.</li>
+      <li><b>Server-side:</b> the backend keeps only short-lived request state and operational counters. Signed-in accounts can call the privacy purge route from Settings to delete server-side records.</li>
+      <li><b>By email:</b> write to <a href="mailto:aashoksingh577@gmail.com">aashoksingh577@gmail.com</a> with the subject “AURA data deletion”. We delete the related records within 30 days and reply when it is done.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>7. Children</h2>
+    <p>AURA is not directed to children under 13. The camera and microphone should not be used by a child without an adult present.</p>
+  </div>
+
+  <div class="card">
+    <h2>8. Security</h2>
+    <p>Traffic between the app and the backend uses HTTPS. API keys stay on the server. No system is perfectly secure, so do not share sensitive personal data, passwords or documents you would not want processed by an AI provider.</p>
+  </div>
+
+  <div class="card">
+    <h2>9. Changes to this policy</h2>
+    <p>If the data practices change, this page is updated and the date at the top changes. A major change is also noted in the app release notes.</p>
+  </div>
+
+  <div class="card">
+    <h2>10. Contact</h2>
+    <p>Questions about privacy: <a href="mailto:aashoksingh577@gmail.com">aashoksingh577@gmail.com</a> · Developer: Sourabh Singh · GitHub: <a href="https://github.com/sourabh7300/aura">sourabh7300/aura</a>.</p>
+  </div>
+
+  <div class="foot">
+    <a class="btn" href="./aura.html">Open AURA</a>
+    <a class="btn" href="./offline.html">Offline page</a>
+    <span>© 2026 Sourabh Singh</span>
+  </div>
+</div>
+</body>
+</html>

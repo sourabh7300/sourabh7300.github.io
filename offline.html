@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AURA — offline</title>
+<meta name="theme-color" content="#00F0FF">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+<style>
+:root{--bg:#05050A;--tx:#ece9e6;--dim:#8f8c89;--ac:#00F0FF;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{background:radial-gradient(90% 70% at 50% 0%,#0b1018,var(--bg) 62%);color:var(--tx);font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:28px;min-height:100vh}
+.card{width:min(520px,100%);border:1px solid var(--line);border-radius:22px;background:rgba(24,24,27,.9);padding:30px 28px 26px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.mark{width:44px;height:44px;color:var(--ac);filter:drop-shadow(0 0 14px rgba(0,240,255,.5));margin-bottom:18px}
+.mark svg{width:100%;height:100%;display:block}
+h1{font:600 24px/1.25 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+p{color:var(--dim);margin-top:12px}
+b{color:var(--tx);font-weight:500}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+button,a.btn{border:1px solid rgba(0,240,255,.5);background:rgba(0,240,255,.1);color:var(--ac);border-radius:999px;padding:10px 20px;font:500 14px inherit;text-decoration:none;cursor:pointer;transition:.2s}
+button:hover,a.btn:hover{background:var(--ac);color:#00131c}
+a.plain{color:var(--dim);font-size:13px;text-decoration:underline;align-self:center}
+small{display:block;margin-top:22px;color:#6e6b69;font-size:12px}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="3.2"/>
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/>
+    </svg>
+  </div>
+  <h1>AURA is offline</h1>
+  <p>The app shell is saved on this device, but the network is not reachable right now. <b>Chat, vision and voice need the internet</b> because the answer comes from the AURA backend.</p>
+  <p>Saved conversations still open. Your local preferences are untouched.</p>
+  <div class="row">
+    <button type="button" onclick="location.reload()">Try again</button>
+    <a class="btn" href="./aura.html">Open saved app</a>
+    <a class="plain" href="./privacy-policy.html">Privacy Policy</a>
+  </div>
+  <small>AURA · built by Sourabh Singh</small>
+</main>
+<script>
+/* A reconnect reloads the app once, so the user does not have to press anything. */
+window.addEventListener("online", function () { location.replace("./aura.html"); });
+</script>
+</body>
+</html>
