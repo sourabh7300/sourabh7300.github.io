@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="279749249f0e"><meta name="theme-color" content="#000000">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>AURA · ZEUS — Inner Interface</title><meta name="aura-build" content="279749249f0e"><meta name="theme-color" content="#00F0FF"><meta name="color-scheme" content="dark"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icons/icon-192.png"><link rel="apple-touch-icon" href="./assets/icons/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <style>:root{--fs:'Newsreader','Tiempos Text',Georgia,serif;--fn:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--tx:#ece9e6;--dim:#8f8c89;--line:rgba(255,255,255,.12);--card:rgba(27,27,29,.88);--f2:'Inter',system-ui,sans-serif;
@@ -110,6 +110,7 @@ body.cine .app,body.cine .ov{pointer-events:none}
 .study.res.no{box-shadow:inset 3px 0 0 #ffb06a}
 .study .body{margin:12px 0 0;font:400 14.5px/1.65 var(--fn);color:var(--tx);white-space:pre-wrap}
 .study .meta{margin:11px 0 0;font:400 12px/1.7 var(--fn);color:var(--dim);letter-spacing:.02em}
+.study .steps{display:grid;gap:9px;margin:13px 0 0}.study .st{display:flex;gap:10px;align-items:flex-start;font:400 14px/1.6 var(--fn);color:var(--tx)}.study .st .sn{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font:600 11px var(--fn);color:var(--ac);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);margin-top:1px}
 @media(max-width:520px){.study{padding:14px 14px 12px;border-radius:16px}.study .q{font-size:16.5px}}
 #act{position:fixed;inset:0;z-index:56;pointer-events:none;opacity:0;transition:opacity .5s;font-family:var(--fn)}#act.on{opacity:1}
 #act .a-top{position:absolute;top:7vh;left:0;right:0;text-align:center}#act small{display:block;font:500 12px var(--fn);letter-spacing:.5em;color:var(--ac);padding-left:.5em}#act .a-top b{display:block;margin-top:10px;font:500 clamp(18px,2.2vw,28px) var(--fs);color:#fff;letter-spacing:.08em}
@@ -195,6 +196,7 @@ body.cine .app,body.cine .ov{pointer-events:none}
 <div class="card2"><h4>Personality</h4><p class="muted">Plays the activation sequence and switches the whole interface. You can also say or type "activate zeus".</p><div class="msw" id="msw2"><i></i><button data-m="aura">AURA</button><button data-m="zeus">ZEUS</button></div><div class="persc"><div><b>AURA</b><small>Calm, precise and thoughtful</small></div><div><b>ZEUS</b><small>Decisive, bold, maximum output</small></div></div></div>
 <div class="card2"><h4>Voice and sound</h4><div class="row"><div><b>Voice replies</b><p>Speak under an answer reads it aloud</p></div><button class="tg on" id="tv"></button></div><div class="row"><div><b>Voice speed</b></div><input type="range" id="vr" min="6" max="16" value="10"></div><div class="row"><div><b>Voice pitch</b></div><input type="range" id="vp" min="2" max="18" value="10"></div><div class="row"><div><b>UI sounds</b><p>Soft ticks and effects</p></div><button class="tg on" id="ts"></button></div><div class="btnrow"><button class="b" id="tt">▶ Test voice</button></div></div>
 <div class="card2"><h4>Appearance and language</h4><div class="row"><div><b>Accent colour</b><p>For the current personality</p></div><div class="sw" id="sws"></div></div><div class="row"><div><b>Language</b><p>Speech recognition language</p></div><button class="b" id="lg">English</button></div><div class="row"><div><b>Display</b><p>Full screen for a cleaner view</p></div><button class="b" id="fs">Fullscreen</button></div></div>
+<div class="card2"><h4>Legal</h4><div class="row"><div><b>Privacy Policy</b><p>How the camera, the microphone and your prompts are handled</p></div><a href="./privacy-policy.html" target="_blank" rel="noopener" style="border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;color:var(--tx);text-decoration:none">Open</a></div></div>
 </div></div></section>
 </main>
 <aside class="rail" id="rail"><div id="rkv"></div><canvas id="spk" width="300" height="46"></canvas><b id="eng">auto</b><b id="stt">idle</b><b id="mdn">AURA</b><b id="wk">off</b><b id="dp">off</b><b id="ag">off</b><i id="meter"></i></aside>
@@ -449,6 +451,7 @@ function studyPaint(el,text,hist){
     if(at>=0)made=studyPollCard(el,String(text).slice(at),hist,String(text).slice(0,at).trim());
     else if(/^(Correct\.|Not quite\.)/.test(text))made=studyResultCard(el,text);
     else if(/^Hint · /.test(text))made=studyHintCard(el,text);
+    else if(/^Explain · /.test(text))made=studyExplainCard(el,text);
     if(made)el.classList.add("studymsg");
     return made;
   }catch(e){}
@@ -515,7 +518,8 @@ function studyResultCard(el,text){
   if(!body)return false;
   el.lastChild.innerHTML='<div class="study res '+(ok?"ok":"no")+'"><div class="sh"><span class="lv"></span><span class="tm"></span></div>'+
     '<div class="body"></div><p class="meta"></p><div class="act"><button class="chip" data-s="samjhao">Explain slowly</button>'+
-    '<button class="chip" data-s="easy">Easier question</button><button class="chip" data-s="aur ek">Next question</button></div></div>';
+    '<button class="chip" data-s="easy">Easier question</button>'+(ok?'':'<button class="chip" data-s="next step">Practice missed step</button>')+
+    '<button class="chip" data-s="aur ek">Next question</button></div></div>';
   const card=el.lastChild.firstChild;
   card.querySelector(".lv").textContent=ok?"Correct":"Not quite";
   card.querySelector(".tm").textContent=tmText;
@@ -534,6 +538,44 @@ function studyHintCard(el,text){
   const card=el.lastChild.firstChild;
   card.querySelector(".cp").textContent=concept;
   card.querySelector(".body").textContent=body;
+  card.querySelectorAll(".chip").forEach(c=>{c.onclick=()=>send(c.dataset.s)});
+  return true;
+}
+/* EXPLAIN CARD (12 Dec 2026): "samjhao" reaches the page as "Explain · concept" plus
+   numbered steps, the same shape as a hint, so every device and every history entry can
+   read it. The page paints one row per step and keeps the closing line under the rows.
+   The header and the step shape come from the server; the page only paints them. */
+function studyExplainCard(el,text){
+  const first=String(text).split("\n")[0]||"";
+  const concept=first.replace(/^Explain · /,"");
+  const body=String(text).split("\n").slice(1).join("\n").trim();
+  if(!body)return false;
+  const steps=[],rest=[];
+  /* a real model writes "Step 1 – ..." with an en dash, then a paragraph under the row.
+     The step regex takes every dash form, and the lines after a step join that step until
+     the next one; a question at the end stays in the tail (12 Dec, live test). */
+  body.split("\n").map(l=>l.trim()).filter(Boolean).forEach(l=>{
+    const m=l.match(/^Step\s*(\d+)\s*[:.)\-\u2013\u2014]\s*(.+)$/i);
+    if(m)steps.push({n:m[1],t:m[2]});
+    else if(/^(why the other|wrong\s*:|wrong option|does this make)/i.test(l)||l.indexOf("?")>=0)rest.push(l);
+    else if(steps.length)steps[steps.length-1].t+=" "+l;
+    else rest.push(l);
+  });
+  el.lastChild.innerHTML='<div class="study"><div class="sh"><span class="lv">Explain</span><span class="cp"></span></div>'+
+    '<div class="steps"></div><div class="body"></div>'+
+    '<div class="act"><button class="chip" data-s="aur ek">Next question</button></div></div>';
+  const card=el.lastChild.firstChild;
+  card.querySelector(".cp").textContent=concept;
+  const box=card.querySelector(".steps");
+  steps.forEach(s=>{
+    const row=document.createElement("div");row.className="st";
+    row.innerHTML='<span class="sn"></span><span></span>';
+    row.firstChild.textContent=s.n;row.lastChild.textContent=s.t;
+    box.appendChild(row);
+  });
+  if(!steps.length)box.remove();
+  const tail=card.querySelector(".body");
+  if(rest.length)tail.textContent=rest.join("\n\n");else tail.remove();
   card.querySelectorAll(".chip").forEach(c=>{c.onclick=()=>send(c.dataset.s)});
   return true;
 }
