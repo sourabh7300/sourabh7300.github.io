@@ -13,18 +13,24 @@
      5. answer "hint" before an attempt and "samjhao" after it, in small steps.
 
    The model only writes the question and the teaching text. The answer key is checked
-   here, never trusted from the text, so a wrong "correct" line cannot be shipped. Memory
-   lives in the process, like lessons.js: a restart forgets, no user text leaves the server
-   except the topic the learner typed.
+   here, never trusted from the text, so a wrong "correct" line cannot be shipped.
+   The graded answers also go to a small JSON file on disk (study-memory.json beside
+   this file, or the path in AURA_STUDY_FILE), so a restart keeps the missed topics.
+   The file holds the topic, the concept, the level, right/wrong and the time only:
+   no chat text and no answer key is written.
 
    No network, no dependencies, so this file is unit-testable on its own.
    ============================================================================ */
 "use strict";
 
+const fs = require("fs");
+const path = require("path");
+
 const LIMIT = 200;                 /* open polls kept */
 const MEM_LIMIT = 300;             /* graded answers kept */
 const TTL = 2 * 60 * 60 * 1000;    /* a poll waits two hours for an answer */
 const TALK_TTL = 30 * 60 * 1000;   /* "samjhao" still fits the last answer for 30 min */
+const KEEP_MS = 90 * 24 * 60 * 60 * 1000; /* a saved answer older than 90 days is dropped */
 
 const LEVELS = {
   school: {
@@ -66,11 +72,63 @@ const PRACTICE_RE = /(\bpractice\b)|(\brevis(e|ion)\b)|(\btest\s+me\b)|(\bexam\b
 /* "easy" asks for a lower rung, never for a topic called "simple interest" */
 const EASY_RE = /^(\s*(easy|aasan|simple)\s*)$|(\b(aur|thoda|zyada|thora)\s+(easy|aasan|simple)\b)|(\b(easy|aasan|simple)\s+(karo|kar|kar\s*do|do|de|de\s*do|version|wala|question|sawal|quiz|poll|level|banao)\b)/i;
 
+/* "next step" asks for one question on the exact step the last answer missed */
+const STEP_RE = /\b(next\s+step|agla\s+step|agla\s+sawal|missed\s+step|missing\s+step|wahi\s+step|usi\s+step|step\s+(dobara|phir))\b/i;
+
 const open = new Map();       /* id -> { id, poll, topic, level, ip, at, limit, hints } */
 const memory = [];            /* { topic, concept, level, correct, at } */
 const last = new Map();       /* ip -> last graded answer, for "samjhao" */
 const done = new Map();       /* poll id -> graded answer: the page keeps the id, so the
                                  slow explanation works even when the ip does not match */
+
+/* MEMORY ON DISK (12 Dec 2026): a restart used to forget every miss, so practice always
+   started cold. Two hundred small rows are a few kilobytes, so the answers are saved as
+   JSON after every grade. A read-only disk or a bad file never breaks a grade: the
+   in-process memory still answers, and the file is tried again on the next write. */
+function storePath() {
+  return process.env.AURA_STUDY_FILE || path.join(__dirname, "study-memory.json");
+}
+
+function forget() { open.clear(); memory.length = 0; last.clear(); done.clear(); }
+
+function forgetFile() {
+  try { fs.unlinkSync(storePath()); } catch (e) { /* no file is fine */ }
+}
+
+/* write to a temp file, then rename: a crash mid-write cannot leave half a file */
+function persist() {
+  try {
+    const file = storePath();
+    const rows = memory.slice(-MEM_LIMIT);
+    const tmp = file + "." + process.pid + ".tmp";
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify({ saved: Date.now(), memory: rows }), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    return rows.length;
+  } catch (e) { return 0; }
+}
+
+/* only rows from the last 90 days are kept, so the file cannot grow without a bound */
+function load() {
+  let rows;
+  try {
+    const raw = JSON.parse(fs.readFileSync(storePath(), "utf8"));
+    rows = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.memory) ? raw.memory : []);
+  } catch (e) { return 0; }
+  const cut = Date.now() - KEEP_MS;
+  let n = 0;
+  for (const r of rows) {
+    if (!r || !Number.isFinite(r.at) || r.at < cut) continue;
+    memory.push({
+      topic: clean(r.topic, 80), concept: clean(r.concept, 80),
+      level: LEVELS[r.level] ? r.level : "college", correct: !!r.correct, at: r.at
+    });
+    n++;
+  }
+  memory.sort((a, b) => a.at - b.at);
+  while (memory.length > MEM_LIMIT) memory.shift();
+  return n;
+}
 
 function clean(text, cap) {
   return String(text == null ? "" : text)
@@ -105,6 +163,13 @@ function easyAsk(text) {
 
 function confusedAsk(text) {
   return CONFUSED_RE.test(String(text || ""));
+}
+
+/* a short ask only: a real question that happens to hold the words "next step" must
+   stay on the normal lane */
+function nextStepAsk(text) {
+  const t = String(text || "").trim();
+  return t.length <= 40 && t.indexOf("?") < 0 && STEP_RE.test(t);
 }
 
 function practiceAsk(text) {
@@ -201,7 +266,7 @@ const TEACH = "The explanation teaches the reason, not just the fact. Name the p
   "Write the final reason only: one to three sentences, no working-out, no self-correction, no \"wait\". " +
   "No markdown, no code fences.";
 
-function prompt(topic, level, memoryBlock, brief) {
+function prompt(topic, level, memoryBlock, brief, focus) {
   const rule = LEVELS[level] || LEVELS.college;
   const sys = "You write ONE multiple-choice study question. Level: " + rule.label + ". " + rule.ask + "\n" +
     "Reply with one JSON object and nothing else: {\"question\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":0,\"explanation\":\"...\",\"concept\":\"...\"}\n" +
@@ -210,6 +275,7 @@ function prompt(topic, level, memoryBlock, brief) {
     "The learner has " + rule.seconds + " seconds, so the question must be answerable in that time by someone who knows the idea.\n" +
     (memoryBlock ? memoryBlock + "\n" : "") +
     (brief ? "SHORT MODE: question under 140 characters, explanation exactly two short sentences, concept under four words.\n" : "") +
+    (focus ? "TEST THIS EXACT STEP: " + focus + "\nThe new question must test this step, and the explanation must name it.\n" : "") +
     "If the topic is unclear, pick the most standard textbook reading of it. Never answer with a question about yourself.";
   return [
     { role: "system", content: sys },
@@ -234,9 +300,15 @@ function talkPrompt(kind, ctx, ask) {
     }
     : {
       marker: "STUDY EXPLAIN",
-      sys: "You are a patient tutor. Explain this question in small numbered steps (Step 1, Step 2, ...). " +
-        "Define every term in plain words. Add one everyday analogy. Then say why each wrong option is wrong, " +
-        "one line each. Keep the level: " + lv + ". No markdown headings, no code fences. " +
+      /* a live model wrote five long paragraphs with bullet lists inside one step (12 Dec),
+         which the step card cannot show well. The shape is now fixed in words: short steps,
+         one per line, and the wrong options on their own "Wrong:" lines. */
+      sys: "You are a patient tutor. Explain this question in 3 to 5 numbered steps. " +
+        "Start each step on a new line as \"Step N: \", and keep each step to one short sentence under 25 words. " +
+        "Define each term in plain words inside its step. Put the everyday analogy in its own step. " +
+        "No bullet lists, no bold, no headings, no code fences. " +
+        "Then one line \"Why the other options are wrong\" and one line per wrong option that starts with \"Wrong: \". " +
+        "Keep the level: " + lv + ". " +
         "End with one short check question so the learner can say what is still unclear."
     };
   return [
@@ -267,6 +339,7 @@ function openPoll(poll, meta) {
 
 function remember(entry) {
   memory.push({ topic: clean(entry.topic, 80), concept: clean(entry.concept, 80), level: entry.level || "college", correct: !!entry.correct, at: Date.now() });
+  persist();
   while (memory.length > MEM_LIMIT) memory.shift();
 }
 
@@ -422,15 +495,19 @@ function stats() {
   };
 }
 
-function reset() { open.clear(); memory.length = 0; last.clear(); done.clear(); }
+function reset() { forget(); forgetFile(); }
 
 module.exports = {
   LEVELS, TOPICS, LIMIT, TTL,
   clean, levelOf, isAsk, isAnswer, choiceOf, topicOf, secondsOf, talkTopic,
-  hintAsk, explainAsk, easyAsk, confusedAsk, practiceAsk, coachPoll,
+  hintAsk, explainAsk, easyAsk, confusedAsk, practiceAsk, nextStepAsk, coachPoll,
   parsePoll, prompt, talkPrompt, formatPoll, openPoll, grade,
   pendingFor, pendingById, addHint, lastFor, doneFor, lastTopic,
   contextOfPoll, contextOfGrade, streakOf,
   feedback, hintLine, explainFallback, needTopic, failLine,
-  weak, block, stats, remember, reset
+  weak, block, stats, remember, reset,
+  load, forget, persist, storePath, KEEP_MS
 };
+
+/* a restart reads the saved answers before the first request arrives */
+load();

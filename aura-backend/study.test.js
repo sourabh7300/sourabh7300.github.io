@@ -9,8 +9,13 @@
    Run: node study.test.js        (no keys, no network, ~5 s)
 */
 "use strict";
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const path = require("path");
+const os = require("os");
+const fsm = require("fs");
+/* a test must not touch the real study-memory.json, so the file is set before the module
+   loads: the module reads its saved answers on require now */
+process.env.AURA_STUDY_FILE = path.join(os.tmpdir(), "aura-study-test-" + process.pid + ".json");
 
 const S = require("./study");
 
@@ -47,6 +52,9 @@ ok("a plain question is not confusion", S.confusedAsk("what is photosynthesis") 
 ok("confusion with no question in hand asks a poll", S.coachPoll("samajh nahi aaya", false) === true);
 ok("confusion with a question in hand explains it", S.coachPoll("samajh nahi aaya", true) === false);
 ok("\"practice\" is a learning goal", S.practiceAsk("practice on water cycle") && S.practiceAsk("exam preparation"));
+ok("\"next step\" asks for the missed step", S.nextStepAsk("next step") && S.nextStepAsk("wahi step poocho"));
+ok("a real question about a next step stays normal", S.nextStepAsk("what is the next step of mitosis?") === false);
+ok("the step poll names the step in the prompt", /TEST THIS EXACT STEP: photosystem II/.test(S.prompt("photosynthesis", "college", "", false, "photosystem II: water is split")[0].content));
 ok("a plain question is not practice", S.practiceAsk("what is photosynthesis") === false);
 ok("confusion words leave the topic behind", S.topicOf("samajh nahi aaya") === "", S.topicOf("samajh nahi aaya"));
 ok("practice words leave the topic behind", S.topicOf("practice on water cycle") === "water cycle", S.topicOf("practice on water cycle"));
@@ -109,8 +117,33 @@ ok("lastTopic survives the graded poll", S.lastTopic("1.2.3.4") === "photosynthe
 S.reset();
 ok("reset clears the lane", S.stats().answered === 0 && S.stats().polls === 0);
 
+console.log("C2. the missed topics stay on disk");
+S.remember({ topic: "osmosis", concept: "water potential", level: "college", correct: false });
+ok("a graded answer writes the memory file", fsm.existsSync(process.env.AURA_STUDY_FILE));
+const saved = JSON.parse(fsm.readFileSync(process.env.AURA_STUDY_FILE, "utf8"));
+ok("the file holds the topic, not the chat", /osmosis/.test(JSON.stringify(saved)) && !/question/i.test(JSON.stringify(saved)));
+S.forget();
+ok("forget drops the process copy", S.stats().answered === 0);
+ok("load brings the miss back", S.load() === 1 && /osmosis/.test(S.block()), [S.stats(), S.block()]);
+fsm.writeFileSync(process.env.AURA_STUDY_FILE, "not json");
+const kept = S.stats().answered;
+ok("a broken file loads as empty", S.load() === 0 && S.stats().answered === kept);
+S.reset();
+ok("reset removes the memory file", !fsm.existsSync(process.env.AURA_STUDY_FILE));
+/* the real proof: a second process is a restart, and it must read the same file */
+const freshFile = path.join(os.tmpdir(), "aura-study-restart-" + process.pid + ".json");
+const freshEnv = Object.assign({}, process.env, { AURA_STUDY_FILE: freshFile });
+const probe = "const S=require('./study');const b=S.block();" +
+  "if(b)console.log('READ '+b);else{S.remember({topic:'titration',concept:'equivalence point',level:'college',correct:false});console.log('WROTE '+S.stats().answered)}";
+const w = spawnSync(process.execPath, ["-e", probe], { cwd: __dirname, env: freshEnv, encoding: "utf8" });
+ok("a grade in one process writes the file", /^WROTE 1/.test(String(w.stdout || "").trim()) && fsm.existsSync(freshFile), w.stdout + w.stderr);
+const r = spawnSync(process.execPath, ["-e", probe], { cwd: __dirname, env: freshEnv, encoding: "utf8" });
+ok("a fresh process still knows the miss", /^READ .*titration/.test(String(r.stdout || "").trim()), r.stdout + r.stderr);
+try { fsm.unlinkSync(freshFile); } catch (e) { /* no file */ }
+
 /* ---------------- D. the real route ---------------- */
 const PORT = 8897;
+const ROUTE_FILE = path.join(os.tmpdir(), "aura-study-route-" + process.pid + ".json");
 async function waitUp(ms) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
@@ -141,7 +174,7 @@ async function ask(text, pollId) {
   const child = spawn(process.execPath, ["-r", "./study-route.stub.js", "server.js"], {
     cwd: __dirname,
     env: Object.assign({}, process.env, {
-      PORT: String(PORT), GEMINI_API_KEY: "test-key",
+      PORT: String(PORT), GEMINI_API_KEY: "test-key", AURA_STUDY_FILE: ROUTE_FILE,
       AURA_DEBUG: "", VISITOR_DAILY_CAP: "0", SQUAD_AUTOPILOT: "0", SQUAD_AUTO: "0"
     }),
     stdio: ["ignore", "pipe", "pipe"]
@@ -176,9 +209,17 @@ async function ask(text, pollId) {
     const explain = await ask("samjhao", poll.json.poll.id);
     ok("\"samjhao\" reaches the explain lane", explain.study === "explain", explain.study);
     ok("the explanation walks in steps", /Step 1/.test(explain.content), explain.content);
+    ok("the explanation carries the card header", /^Explain · light reactions/.test(explain.content), explain.content.slice(0, 40));
 
     const easy = await ask("easy");
     ok("\"easy\" opens a lower-level poll", easy.study === "poll" && /school/.test(easy.content), easy.content.slice(0, 120));
+
+    /* the owner asked for one click on the missed step after a wrong answer */
+    const miss = await ask("1", easy.json.poll.id);
+    ok("a wrong reply is graded for the step lane", miss.study === "answer" && /^Not quite\./.test(miss.content), miss.content.slice(0, 40));
+    const step = await ask("next step", easy.json.poll.id);
+    ok("\"next step\" asks the missed step", step.study === "poll" && /One step back/.test(step.content), step.content.slice(0, 90));
+    ok("the step poll is still a full poll", (step.content.match(/^\d\) /gm) || []).length === 4, step.content);
 
     const confused = await ask("samajh nahi aaya");
     ok("a confused learner with an open poll gets the slow explanation", confused.study === "explain", confused.study);
@@ -190,6 +231,7 @@ async function ask(text, pollId) {
     ok("an ordinary question stays on the normal lane", plain.study === null, plain.study);
   } finally {
     try { child.kill(); await new Promise(r => { child.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
+    try { fsm.unlinkSync(ROUTE_FILE); } catch (e) { /* no file */ }
   }
   console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
   process.exit(fail ? 1 : 0);
