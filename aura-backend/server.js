@@ -118,7 +118,10 @@ const VISION_MODEL = process.env.VISION_MODEL || atob("Z2VtaW5pLTMuNi1mbGFzaA=="
    is exactly why Lucid kept saying “high demand”. So the list below is only a
    SEED: geminiModels() asks the API which models this key can actually use and
    caches that answer, and the studio walks the discovered list first. */
-const VISION_MODELS = ["gemini-3.8-flash", VISION_MODEL, "gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.0-flash"].filter((m, i, a) => m && a.indexOf(m) === i);
+/* 14 Dec 2026 — /v1/models (live) says this account offers gemini-3.8-flash and
+   gemini-3.6-flash only; 2.5 and 2.0 came back as retired, so they are gone from
+   the ordered list. A dead id costs a round trip on every vision call. */
+const VISION_MODELS = ["gemini-3.8-flash", VISION_MODEL, "gemini-3.6-flash"].filter((m, i, a) => m && a.indexOf(m) === i);
 let visionModelCache = { at: 0, names: [] };
 function modelScore(n) {
   const v = (n.match(/(\d+(?:\.\d+)?)/) || [])[1];
@@ -481,7 +484,7 @@ if (IS_MAIN) {
   /* if the port is still closed 8s later, say so loudly instead of dying silently */
   setTimeout(() => { if (!bootSrv.listening) noteCrash("listen", new Error("port " + PORT + " still not bound after 8s (PORT env=" + (process.env.PORT || "unset") + ")")); }, 8000);
 }
-const MODELS = (process.env.MODELS || "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b,meta-llama/llama-4-scout-17b-16e-instruct").split(",").map(s => s.trim()).filter(Boolean);
+const MODELS = (process.env.MODELS || "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",").map(s => s.trim()).filter(Boolean);
 
 if (!KEY_POOL.length) {
   /* never crash the deploy — boot in degraded mode so Render stays green;
@@ -522,7 +525,9 @@ const coolKey = (k, ms) => noteKeyFail(k, ms || 70_000);
 const PUBLIC_KEYS = KEY_POOL.length > 1 ? KEY_POOL.slice(0, KEY_POOL.length - 1) : KEY_POOL;
 /* public chat prefers lighter, higher-quota models; the flagship stays at the
    tail as a last-resort fallback. The maker always gets the full flagship list. */
-const PUBLIC_MODELS = (process.env.PUBLIC_MODELS || "openai/gpt-oss-120b,meta-llama/llama-4-scout-17b-16e-instruct,openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",").map(s => s.trim()).filter(Boolean);
+/* 14 Dec 2026 — the live answer list is gpt-oss-120b, gpt-oss-20b and qwen3.8-27b;
+   llama-4-scout is retired for this key, so the default chain no longer names it. */
+const PUBLIC_MODELS = (process.env.PUBLIC_MODELS || "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",").map(s => s.trim()).filter(Boolean);
 /* the selection lives in keyreport.js so the control room's key report and the real
    rotation cannot disagree, and so the failover itself is covered by tests */
 function pickKey(reserve) {
@@ -4340,7 +4345,7 @@ async function copilotGemini(instruction, mimeType, data, opts) {
     contents: [{ role: "user", parts: [{ text: instruction }, { inlineData: { mimeType, data } }] }],
     generationConfig: { temperature: 0.15, maxOutputTokens: opts.maxTok || 320 }
   });
-  let chain = [...VISION_MODELS, "gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-2.0-flash"];
+  let chain = [...VISION_MODELS, "gemini-2.0-flash-lite"];
   try { const live = await geminiModels(); if (live && live.length) chain = [...live, ...chain]; } catch (e) { dbg(e); }
   chain = [...new Set(chain.filter(Boolean))].slice(0, 4);
   for (const vmodel of chain) {

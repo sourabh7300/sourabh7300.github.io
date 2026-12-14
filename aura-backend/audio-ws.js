@@ -38,7 +38,7 @@ async function transcribe(wav, key, lang, modelSource) {
     live = Array.isArray(asked) ? asked : [];
   } catch (e) { live = []; }
   /* audio input is a flash feature; a pro/thinking id would burn the whole budget */
-  const models = [...new Set([...live.filter(n => /flash/i.test(String(n))), "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.0-flash"])].slice(0, 4);
+  const models = [...new Set([...live.filter(n => /flash/i.test(String(n))), "gemini-3.8-flash", "gemini-3.6-flash"])].slice(0, 4);
   const prompt = "Transcribe this audio exactly as spoken. Reply with the transcript only — no quotes, no notes" +
     (lang === "hi" ? ", in Devanagari if the speech is Hindi (Hinglish stays Roman)." : ".");
   let lastErr = "";
