@@ -7,6 +7,7 @@
 <meta name="description" content="How AURA handles camera, microphone, prompts, local storage and deletion requests.">
 <meta name="theme-color" content="#00F0FF">
 <link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/aura-mark.svg">
 <link rel="icon" href="./assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
 <style>
@@ -17,7 +18,8 @@ body{background:radial-gradient(85% 60% at 50% 0%,#0b1018,var(--bg) 60%);color:v
 .wrap{width:min(760px,100%);margin:0 auto}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:26px}
 .mark{width:34px;height:34px;color:var(--ac);filter:drop-shadow(0 0 12px rgba(0,240,255,.45))}
-.mark svg{width:100%;height:100%;display:block}
+.mark img{width:100%;height:100%;display:block}
+.mark{width:40px;height:40px}
 .brand{font:600 20px/1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
 .brand small{display:block;font:500 11px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:4px}
 h1{font:600 30px/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.015em;margin-bottom:8px}
@@ -43,12 +45,7 @@ code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,2
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-        <circle cx="12" cy="12" r="3.2"/>
-        <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/>
-      </svg>
-    </div>
+    <div class="mark" aria-hidden="true"><img src="./assets/brand/aura-mark.svg" alt=""></div>
     <div class="brand">AURA<small>Multimodal AI Assistant</small></div>
   </div>
 

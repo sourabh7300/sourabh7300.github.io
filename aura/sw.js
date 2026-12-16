@@ -1,5 +1,5 @@
 /* ============================================================================
-   AURA service worker — v6: PWA app shell, offline fallback, API never cached.
+   AURA service worker — v7: PWA app shell, offline fallback, API never cached.
 
    What it does
    1. INSTALL — precaches the app shell (aura.html, index.html, offline.html,
@@ -25,7 +25,7 @@
    Bump CACHE on every release. The page registers this file as ./sw.js.
    ============================================================================ */
 
-const CACHE = 'aura-shell-v6';
+const CACHE = 'aura-shell-v7';
 const BRAIN = 'https://aura-backend-jomj.onrender.com';
 const OFFLINE_PAGE = './offline.html';
 const SHELL_ASSETS = [
@@ -35,6 +35,7 @@ const SHELL_ASSETS = [
   './offline.html',
   './privacy-policy.html',
   './manifest.webmanifest',
+  './assets/brand/aura-mark.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/maskable-192.png',
