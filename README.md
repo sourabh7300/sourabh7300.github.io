@@ -10,7 +10,7 @@ Every project below has a **live deployment**; the links are the demo.
 
 | | Product | Live | What it is |
 |---|---|---|---|
-| 🧬 | **AURA** | **[aura-live-81185.web.app](https://aura-live-81185.web.app)** | Holographic AI assistant — 3D particle core, voice in/out, Hindi · Hinglish · English, vision, document RAG, long-term memory, thread-aware chat that keeps its topic across follow-ups, 24/7 autopilot squad · always-on hands-free "Aura" wake word (on by default, silent on machines without a mic), a device mesh that keeps backgrounded phones listed and targetable, and a Code workspace kept to laptops |
+| 🧬 | **AURA** | **[aura-live-81185.web.app](https://aura-live-81185.web.app)** | AI workspace for the laptop — spreadsheet lane that reads Excel and CSV on the device, voice in English · Hindi · Hinglish, vision, PDF reading, timed study polls, live model check, Security and privacy panel with microphone test · free on the [Microsoft Store](https://apps.microsoft.com/detail/9MTCTX1DBQ4H) · landing page at [aura-intro.html](https://sourabh7300.github.io/aura-intro.html) and live scorecard at [proof.html](https://aura-live-81185.web.app/proof.html) |
 | 🎨 | **Lucid** | **[lucid-app-preview.web.app](https://lucid-app-preview.web.app)** | Desktop-class photo studio in one file — WebGL curves, HSL mixer, clarity, bloom, bokeh, halation, grain, layers, masks, batch export, **48-template library** with live previews on your own photo, and an **AI studio** (key server-side, zero setup for visitors) |
 | 💡 | **IdeaVeda** | **[ideaveda-live-app.web.app](https://ideaveda-live-app.web.app)** | Startup decision engine — 40 India business ideas, city-fit scores, unit-economics calculators, 14 funding schemes, stress-test, plan + pitch generator, Hinglish AI Guru |
 | 🌌 | **Quantum Circuit Simulator** | [run](https://sourabh7300.github.io/quantum.html) | Build a circuit, watch amplitudes collapse — state-vector simulator in one page |
@@ -30,7 +30,8 @@ Every project below has a **live deployment**; the links are the demo.
 | File | Role |
 |---|---|
 | `index.html` / `portfolio.html` / `project-web.html` | The homepage — boot sequence, live embeds of every project, guided tour, Gia (AI guide) |
-| `aura.html` · `aura/` | AURA, the full assistant (mirrored from its own repo; also deployed standalone on Firebase) |
+| `aura.html` · `aura/` | AURA, the full workspace app (mirrored from its own repo; also deployed standalone on Firebase) |
+| `aura-intro.html` | AURA landing page in the new brand |
 | `lucid.html` | Lucid photo studio (also deployed standalone on Firebase) |
 | `ideaveda.html` · `ideaveda-app.html` | IdeaVeda landing + app |
 | `quantum.html` · `foodora.html` · `mercedes.html` · `groundwork.html` · `sre.html` · `cloudpilot.html` | Project files the homepage embeds and GitHub Pages serves |
