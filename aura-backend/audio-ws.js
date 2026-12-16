@@ -39,8 +39,10 @@ async function transcribe(wav, key, lang, modelSource) {
   } catch (e) { live = []; }
   /* audio input is a flash feature; a pro/thinking id would burn the whole budget */
   const models = [...new Set([...live.filter(n => /flash/i.test(String(n))), "gemini-3.8-flash", "gemini-3.6-flash"])].slice(0, 4);
-  const prompt = "Transcribe this audio exactly as spoken. Reply with the transcript only — no quotes, no notes" +
-    (lang === "hi" ? ", in Devanagari if the speech is Hindi (Hinglish stays Roman)." : ".");
+  /* never force the script from a language hint: an English sentence tagged hi came back
+     as Devanagari gibberish. The audio itself decides the language. */
+  const prompt = "Transcribe this audio exactly as spoken, in the script of that language " +
+    "(Devanagari for Hindi, Roman for Hinglish and English). Reply with the transcript only — no quotes, no notes.";
   let lastErr = "";
   const tried = [];
   for (const model of models) {
@@ -163,7 +165,7 @@ function attachAudioWs(server, deps) {
       if (msg.type === "start") {
         reset();
         st.rate = Math.min(Math.max(parseInt(msg.rate, 10) || 16000, 8000), 48000);
-        st.lang = msg.lang === "hi" ? "hi" : "en";
+        st.lang = msg.lang === "hi" ? "hi" : (msg.lang === "en" ? "en" : "auto");
         st.startedAt = Date.now();
         send({ type: "listening", rate: st.rate, lang: st.lang });
       } else if (msg.type === "stop") finish();

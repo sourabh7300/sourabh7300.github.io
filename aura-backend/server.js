@@ -6480,7 +6480,9 @@ if (IS_MAIN) {
       allowedOrigins: ALLOW_ORIGINS,
       /* the fast lane: one sentence comes back in ~1s from Whisper on the same key
          bank the chat already rotates, so the socket ear does not wait on Gemini */
-      stt: (wav, lang) => groqStt(wav, lang === "hi" ? "hi" : ""),
+      /* Whisper auto-detects the language: forcing hi made English speech come back
+         as Hindi gibberish, so the mic looked deaf to everything said in English. */
+      stt: (wav) => groqStt(wav, ""),
       /* STT rides the same key as vision: use the ids discovered for THIS key instead
          of hard-coded names that 404 on newer accounts */
       models: async () => {
@@ -6490,7 +6492,7 @@ if (IS_MAIN) {
       answer: async (text, ctx) => {
         const hi = ctx && ctx.lang === "hi";
         const now = new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-        const sys = "You are AURA, Sourabh Singh's holographic AI assistant. This answer is SPOKEN aloud: no markdown, no URLs, no headings, no bullet lists. 1-3 tight sentences unless the question genuinely needs detail. Answer in " + (hi ? "Hindi or Hinglish, whichever the user's speech matched" : "English, unless the user spoke Hindi") + ". Never mention that you are a model.\n" +
+        const sys = "You are AURA, Sourabh Singh's holographic AI assistant. This answer is SPOKEN aloud: no markdown, no URLs, no headings, no bullet lists. 1-3 tight sentences unless the question genuinely needs detail. Answer in the same language the user used in this turn: Hindi, Hinglish or English — mirror them. Never mention that you are a model.\n" +
           "CURRENT DATE: " + now + " — anchor 'today/now/latest' to this moment, never to an old training cutoff.\n" +
           "Never invent team names, rosters, schedules, scores, prices or winners; if the exact fact is not available say so in one short line and offer to look it up.";
         const history = (ctx && Array.isArray(ctx.history) ? ctx.history : []).slice(-6);
