@@ -8,7 +8,8 @@
   "start_url": "./aura.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "display_override": ["standalone", "minimal-ui"],
+  "launch_handler": { "client_mode": "navigate-existing" },
   "orientation": "any",
   "background_color": "#05050A",
   "theme_color": "#00F0FF",
@@ -69,6 +70,19 @@
       "description": "A timed question on your topic, with a hint and a step-by-step explanation",
       "url": "./aura.html?action=study",
       "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Support AURA",
+      "short_name": "Support",
+      "description": "Sponsor AURA on GitHub or by email",
+      "url": "./aura.html?action=support",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./aura.html?action=share",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
 }
