@@ -181,6 +181,35 @@ const apiDeps = {
   ok("details: instagram falls back to headline", igDet && /AURA/.test(igDet.title) && /headline and summary only/.test(igDet.note));
   ok("details: unknown host returns null", (await S.details("https://example.com/x", laneDeps)) === null);
 
+  /* ---------- social radar (headlines for the Workbench Social tab) ---------- */
+  const R = require("./social-radar");
+  const rss = '<rss><channel><item><title>AURA &amp; open source AI tools - Example News</title><link>https://news.example.com/a</link><pubDate>Fri, 18 Dec 2026 10:00:00 GMT</pubDate><source url="https://example.com">Example News</source><description>&lt;p&gt;A short summary.&lt;/p&gt;</description></item><item><title>Second story - Other</title><link>https://news.example.com/b</link><pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>';
+  const rssItems = R.parseRss(rss, "ai");
+  ok("radar rss: two items", rssItems.length === 2);
+  ok("radar rss: entities decoded and source suffix removed", rssItems[0].title === "AURA & open source AI tools" && rssItems[0].source === "Example News", rssItems[0]);
+  ok("radar rss: date and link kept", rssItems[0].url === "https://news.example.com/a" && /2026-12-18/.test(rssItems[0].date));
+  ok("radar rss: description cleaned", rssItems[0].snippet === "A short summary.", rssItems[0].snippet);
+  const hnItems = R.parseHn({ hits: [{ title: "Show HN: AURA", url: "https://example.com/aura", objectID: "1", created_at: "2026-12-18T09:00:00Z", points: 42, num_comments: 7 }] }, "opensource");
+  ok("radar hn: item has source, points and comments", hnItems.length === 1 && hnItems[0].source === "Hacker News" && /42 points/.test(hnItems[0].snippet) && /7 comments/.test(hnItems[0].snippet), hnItems[0]);
+  ok("radar topics: five named topics", R.listTopics().length === 5 && R.topicById("partners").label === "Partner radar");
+  ok("radar unknown topic is refused", (await R.radar("nope", { fetch: async () => { throw new Error("no"); } })).ok === false);
+  const fakeFetch = async (u) => ({
+    ok: true,
+    text: async () => /news\.google\.com/.test(u) ? rss : JSON.stringify({ hits: [{ title: "HN story", url: "https://hn.example/1", objectID: "9", created_at: "2026-12-18T08:00:00Z", points: 5, num_comments: 1 }] })
+  });
+  R.clearCache();
+  const liveRadar = await R.radar("ai", { fetch: fakeFetch, force: true });
+  ok("radar: merges Google News + Hacker News", liveRadar.ok === true && liveRadar.items.length === 3 && liveRadar.items.some(i => i.source === "Hacker News") && liveRadar.items.some(i => i.source === "Example News"), liveRadar);
+  ok("radar: newest first", /2026-12-18/.test(liveRadar.items[0].date));
+  const cachedRadar = await R.radar("ai", { fetch: async () => { throw new Error("should use cache"); } });
+  ok("radar: second call reads the cache", cachedRadar.ok === true && cachedRadar.cached === true && cachedRadar.items.length === 3);
+  R.clearCache();
+  const failedRadar = await R.radar("edtech", { fetch: async () => ({ ok: false, status: 503, text: async () => "" }), force: true });
+  ok("radar: a failed feed returns an honest error, not fake news", failedRadar.ok === false && failedRadar.items.length === 0 && /unavailable/i.test(failedRadar.error));
+  const fs = require("fs"), path = require("path");
+  const serverSrc = fs.readFileSync(path.join(__dirname, "server.js"), "utf8");
+  ok("radar: server route exists and is public", /app\.get\("\/v1\/social\/radar"/.test(serverSrc) && /req\.path === "\/v1\/social\/radar"/.test(serverSrc));
+
   console.log("pass " + pass + " · fail " + fail);
   process.exit(fail ? 1 : 0);
 })();

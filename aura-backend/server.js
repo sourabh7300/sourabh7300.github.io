@@ -47,6 +47,9 @@ const IDENTITY = require("./identity");
    answering about a video from memory. */
 let SOCIAL = null;
 try { SOCIAL = require("./social"); } catch (e) { SOCIAL = null; }
+/* social radar (social-radar.js) — public headlines for the Workbench Social tab */
+let RADAR = null;
+try { RADAR = require("./social-radar"); } catch (e) { RADAR = null; }
 const app = express();
 app.use(require("./security").headers);
 const SECURITY = require("./security");
@@ -1045,7 +1048,7 @@ app.use((req, res, next) => {
   const okOrigin = ALLOW_ORIGINS.includes(origin) || ANNA_HOST.test(origin) || origin === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   /* count the caller before deciding, so a rejected stranger still appears in the report */
   try { ORIGINS.track(SITE_HITS, origin); } catch (e) { dbg(e); }
-  if (req.path === "/health" || req.path === "/" || req.path === "/v1/ping" || req.path === "/v1/identity" || req.path === "/v1/capabilities" || req.path === "/v1/scorecard" || req.path === "/v1/squad/beat") {
+  if (req.path === "/health" || req.path === "/" || req.path === "/v1/ping" || req.path === "/v1/identity" || req.path === "/v1/capabilities" || req.path === "/v1/scorecard" || req.path === "/v1/social/radar" || req.path === "/v1/squad/beat") {
     /* public paths still need CORS headers or browsers block the boot ping */
     if (okOrigin) { res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin"); }
     /* the app itself saves chats/notes with PUT and wipes them with DELETE —
@@ -2385,6 +2388,19 @@ app.get("/v1/scorecard", (req, res) => {
     });
   } catch (e) { dbg(e); }
   res.json(Object.assign({ ok: true, build: BUILD, srcBuild: SRC_BUILD, at: new Date().toISOString() }, card));
+});
+
+/* SOCIAL RADAR — public headlines from Google News RSS + Hacker News for the
+   Workbench Social tab. No key, no account, no user text. Cached in memory for
+   10 minutes inside the module; a feed failure returns an honest error. */
+app.get("/v1/social/radar", async (req, res) => {
+  const topic = String(req.query.topic || "ai").toLowerCase().slice(0, 20);
+  let out = { ok: false, topic, items: [], error: "Social radar is not loaded." };
+  try {
+    if (RADAR) out = await RADAR.radar(topic);
+  } catch (e) { dbg(e); }
+  res.setHeader("Cache-Control", "public, max-age=120");
+  res.json(out);
 });
 
 /* ================= ZEUS MESH — video-style multi-device control (Sourabh's design) =================
