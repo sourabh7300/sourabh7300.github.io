@@ -2,6 +2,7 @@
   "name": "aura-secure-backend",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "AURA secure AI key proxy — credentials live only on this server",
   "main": "server.js",
   "engines": {
