@@ -42,6 +42,8 @@ let STUDY = null;
 try { STUDY = require("./study"); } catch (e) { STUDY = null; }
 /* one source of truth for who AURA is; the card, the endpoint and the prompt use it */
 const IDENTITY = require("./identity");
+/* usage counters — four daily totals, no personal data (see metrics.js + docs/aura-usage-counters.md) */
+const METRICS = require("./metrics");
 /* social lane (social.js) — YouTube / Reddit / X / Instagram / TikTok / Facebook /
    LinkedIn: search inside the platform and read a link's own details instead of
    answering about a video from memory. */
@@ -1048,7 +1050,7 @@ app.use((req, res, next) => {
   const okOrigin = ALLOW_ORIGINS.includes(origin) || ANNA_HOST.test(origin) || origin === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   /* count the caller before deciding, so a rejected stranger still appears in the report */
   try { ORIGINS.track(SITE_HITS, origin); } catch (e) { dbg(e); }
-  if (req.path === "/health" || req.path === "/" || req.path === "/v1/ping" || req.path === "/v1/identity" || req.path === "/v1/capabilities" || req.path === "/v1/scorecard" || req.path === "/v1/social/radar" || req.path === "/v1/squad/beat") {
+  if (req.path === "/health" || req.path === "/" || req.path === "/v1/ping" || req.path === "/v1/identity" || req.path === "/v1/capabilities" || req.path === "/v1/scorecard" || req.path === "/v1/metrics" || req.path === "/v1/social/radar" || req.path === "/v1/squad/beat") {
     /* public paths still need CORS headers or browsers block the boot ping */
     if (okOrigin) { res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin"); }
     /* the app itself saves chats/notes with PUT and wipes them with DELETE —
@@ -1138,6 +1140,13 @@ function fbInit() {
   } catch (e) { console.log("accounts backend: package missing —", e.message); fbAdmin = null; }
   return fbAdmin;
 }
+/* counters follow whatever Firestore state fbInit() reaches; until then they stay in memory */
+METRICS.configure({
+  salt: process.env.METRICS_SALT || "",
+  getDb: () => fbDb,
+  getFieldValue: () => (fbAdmin && fbAdmin.firestore ? fbAdmin.firestore.FieldValue : null),
+  resetDbState: true
+});
 const tokCache = new Map(); /* uid → {role, exp} — verified tokens, never client claims */
 async function verifyUser(req) {
   if (!fbInit()) return null;
@@ -2388,6 +2397,25 @@ app.get("/v1/scorecard", (req, res) => {
     });
   } catch (e) { dbg(e); }
   res.json(Object.assign({ ok: true, build: BUILD, srcBuild: SRC_BUILD, at: new Date().toISOString() }, card));
+});
+
+/* USAGE COUNTERS — public read, gated small write. Counts only: no name, email, IP,
+   prompt text or voice audio. GET /v1/metrics is open for curl checks; the event
+   route sits behind the site origin gate and the per-browser daily event limit. */
+app.post("/v1/metrics/event", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const raw = JSON.stringify(req.body || {});
+  if (raw.length > 400) return res.status(413).json({ ok: false, error: "Body too large for a counter event." });
+  let r = null;
+  try { r = await METRICS.acceptEvent((req.body || {}).event, (req.body || {}).dayId); }
+  catch (e) { dbg(e); r = { ok: false, code: 500, error: "Counter write failed silently." }; }
+  if (!r.ok) return res.status(r.code || 400).json({ ok: false, error: r.error || "Event rejected." });
+  res.json({ ok: true });
+});
+app.get("/v1/metrics", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try { res.json(await METRICS.snapshot()); }
+  catch (e) { dbg(e); res.json(await METRICS.snapshot().catch(() => ({ ok: false, day: new Date().toISOString().slice(0, 10), today: {}, last30: [], source: "memory", since: new Date().toISOString() }))); }
 });
 
 /* SOCIAL RADAR — public headlines from Google News RSS + Hacker News for the
@@ -4781,6 +4809,24 @@ async function studyTurn(messages, req, body) {
   return { text: STUDY.formatPoll(poll, level), poll: { id, topic, level, done: false }, header: "poll" };
 }
 
+/* Count a delivered answer once, on any 200 chat completion with non-empty content.
+   Errors, blocked prompts and empty replies never reach this check. */
+app.use((req, res, next) => {
+  if (req.path === "/v1/chat/completions" && typeof res.json === "function") {
+    const __sendJson = res.json.bind(res);
+    res.json = function (payload) {
+      try {
+        const c = payload && payload.choices && payload.choices[0] && payload.choices[0].message && payload.choices[0].message.content;
+        if (res.statusCode === 200 && typeof c === "string" && c.trim()) {
+          Promise.resolve(METRICS.recordAnswer()).catch(() => {});
+        }
+      } catch (e) { dbg(e); }
+      return __sendJson(payload);
+    };
+  }
+  next();
+});
+
 app.post("/v1/chat/completions", async (req, res) => {
   /* A CHAT TURN MUST ALWAYS END (10 Dec 2026). Owner report: "ek time ke baad reply
      dena band kar deti hai". A slow model ladder plus a slow search can hold the socket
@@ -6012,7 +6058,15 @@ app.post("/v1/chat/stream", async (req, res) => {
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
   if (typeof res.flushHeaders === "function") res.flushHeaders();
-  const send = obj => { try { res.write("data: " + JSON.stringify(obj) + "\n\n"); } catch (e) { dbg(e); } };
+  const send = obj => {
+    try {
+      if (obj && typeof obj.delta === "string" && obj.delta.trim() && !res.__auraAnswered) {
+        res.__auraAnswered = true;
+        Promise.resolve(METRICS.recordAnswer()).catch(() => {});
+      }
+      res.write("data: " + JSON.stringify(obj) + "\n\n");
+    } catch (e) { dbg(e); }
+  };
   const finish = () => { try { res.write("data: [DONE]\n\n"); res.end(); } catch (e) { dbg(e); } };
   send({ status: "thinking" });
   const makerHere = req.__role === "maker" || req.__role === "ceo";
@@ -6530,6 +6584,10 @@ if (IS_MAIN) {
   } catch (e) { console.log("[ws] audio lane not armed: " + (e.message || e)); }
   console.log("AURA secure backend live on :" + PORT + " · build " + BUILD + " · rss " + Math.round(process.memoryUsage().rss / 1048576) + "MB");
   bootStage("ready");
+  /* usage counters: initialise Firestore early if accounts keys exist, then trim days
+     past the 90-day retention window without delaying the deploy verdict */
+  try { fbInit(); } catch (e) { noteCrash("fb-init", e); }
+  setTimeout(() => { try { METRICS.configure({ salt: process.env.METRICS_SALT || "", getDb: () => fbDb, getFieldValue: () => (fbAdmin && fbAdmin.firestore ? fbAdmin.firestore.FieldValue : null) }); Promise.resolve(METRICS.cleanup()).catch(() => {}); } catch (e) { dbg(e); } }, 20000);
   /* warm the model catalogue after the deploy verdict — the first chat and the first
      spoken question should not pay a 2–15s model-discovery round trip */
   setTimeout(() => {
