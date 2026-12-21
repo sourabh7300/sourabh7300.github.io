@@ -32,6 +32,12 @@ const now = () => clock;
   ok("other counters add up", s.today.opens === 1 && s.today.workbenchOpens === 1 && s.today.voiceSessions === 1 && s.today.answers === 2, s.today);
   ok("no long token sits in the payload", !/[A-Za-z0-9_-]{40,}/.test(JSON.stringify(s)));
 
+  console.log("\nmetrics: fallback salt derives stably from an existing server secret");
+  ok("no secret means no fallback salt", M.deriveSalt("") === "" && M.deriveSalt("   ") === "");
+  const ds1 = M.deriveSalt("fb-private-key-example"), ds2 = M.deriveSalt("fb-private-key-example"), ds3 = M.deriveSalt("another-secret");
+  ok("fallback salt is stable and 64 hex chars", ds1 === ds2 && /^[a-f0-9]{64}$/.test(ds1), ds1);
+  ok("fallback salt changes with the secret", ds1 !== ds3 && ds1 !== "fb-private-key-example");
+
   console.log("\nmetrics: one browser per day, with a salted hash");
   M._reset({ salt: "unit-test-salt", now });
   await M.recordOpen("browser-aaaa-1111");
@@ -165,7 +171,7 @@ const now = () => clock;
   ok("server.js serves POST /v1/metrics/event", /app\.post\("\/v1\/metrics\/event"/.test(server));
   ok("event route is not in the public path list", !/req\.path === "\/v1\/metrics\/event"/.test(server));
   ok("server.js records answers on chat delivery", /METRICS\.recordAnswer/.test(server));
-  ok("server.js configures the salt from METRICS_SALT", /METRICS_SALT/.test(server));
+  ok("server.js configures the salt from METRICS_SALT with a derived fallback", /METRICS_SALT/.test(server) && /function metricsSalt/.test(server) && /METRICS\.deriveSalt\(process\.env\.FB_PRIVATE_KEY/.test(server));
   ok("server.js calls the retention cleanup", /METRICS\.cleanup/.test(server));
   ok("/v1/metrics/event stays behind the origin gate", /if \(!okOrigin && !okSecret && !okSquad/.test(server) && server.indexOf('app.post("/v1/metrics/event"') > server.indexOf('if (!okOrigin && !okSecret && !okSquad'));
 

@@ -6,7 +6,9 @@
    Nothing personal is stored here: no IP, user agent, account id, prompt text, answer
    text or voice audio. A browser sends one random 16-character id per UTC day; this
    module salts and hashes it with SHA-256 before writing anything, and the raw id never
-   reaches the store. When METRICS_SALT is missing no hash is stored and users is null.
+   reaches the store. The salt comes from METRICS_SALT; when that variable is missing the
+   server derives a stable salt from an existing server secret so production still counts
+   users. Only when no secret exists at all is no hash stored and users stays null.
 
    Store: Firestore `aura_metrics/{YYYY-MM-DD}` with integer fields; daily unique
    browsers live in `aura_metrics/{day}/daily/{hash}`. Every write is FieldValue.increment
@@ -72,6 +74,14 @@ function validDayId(dayId) {
 function hashDayId(dayId) {
   if (!state.salt) return "";
   return crypto.createHash("sha256").update(state.salt + "|" + String(dayId)).digest("hex");
+}
+
+/* Stable fallback salt for deployments without a separate METRICS_SALT env var.
+   The input is an existing server secret; only its SHA-256 digest is used. */
+function deriveSalt(secret) {
+  const base = String(secret || "").trim();
+  if (!base) return "";
+  return crypto.createHash("sha256").update("aura-metrics-salt-v1|" + base).digest("hex");
 }
 
 function memDay(day) {
@@ -333,7 +343,7 @@ async function persist() {
 
 const api = {
   configure, recordOpen, recordEvent, recordAnswer, acceptEvent, snapshot, persist, cleanup,
-  _reset: resetForTests, hashDayId, validDayId, dayKey,
+  _reset: resetForTests, hashDayId, deriveSalt, validDayId, dayKey,
   KINDS, RATE_LIMIT, RETENTION_DAYS
 };
 module.exports = api;

@@ -1140,9 +1140,17 @@ function fbInit() {
   } catch (e) { console.log("accounts backend: package missing —", e.message); fbAdmin = null; }
   return fbAdmin;
 }
+/* Usage counters need one stable salt. Prefer METRICS_SALT; when the dashboard does
+   not set it, derive one from a secret the server already has (Firebase service key or
+   shared SECRET) so unique daily users are still counted without manual setup. */
+function metricsSalt(){
+  const direct = String(process.env.METRICS_SALT || "").trim();
+  if (direct) return direct;
+  return METRICS.deriveSalt(process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY || process.env.SECRET || "");
+}
 /* counters follow whatever Firestore state fbInit() reaches; until then they stay in memory */
 METRICS.configure({
-  salt: process.env.METRICS_SALT || "",
+  salt: metricsSalt(),
   getDb: () => fbDb,
   getFieldValue: () => (fbAdmin && fbAdmin.firestore ? fbAdmin.firestore.FieldValue : null),
   resetDbState: true
@@ -6587,7 +6595,7 @@ if (IS_MAIN) {
   /* usage counters: initialise Firestore early if accounts keys exist, then trim days
      past the 90-day retention window without delaying the deploy verdict */
   try { fbInit(); } catch (e) { noteCrash("fb-init", e); }
-  setTimeout(() => { try { METRICS.configure({ salt: process.env.METRICS_SALT || "", getDb: () => fbDb, getFieldValue: () => (fbAdmin && fbAdmin.firestore ? fbAdmin.firestore.FieldValue : null) }); Promise.resolve(METRICS.cleanup()).catch(() => {}); } catch (e) { dbg(e); } }, 20000);
+  setTimeout(() => { try { METRICS.configure({ salt: metricsSalt(), getDb: () => fbDb, getFieldValue: () => (fbAdmin && fbAdmin.firestore ? fbAdmin.firestore.FieldValue : null) }); Promise.resolve(METRICS.cleanup()).catch(() => {}); } catch (e) { dbg(e); } }, 20000);
   /* warm the model catalogue after the deploy verdict — the first chat and the first
      spoken question should not pay a 2–15s model-discovery round trip */
   setTimeout(() => {
