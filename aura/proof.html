@@ -64,6 +64,13 @@
   .num{padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
   .num b{display:block;font:500 25px/1.1 var(--fs);color:#dff7ff;word-break:break-word}
   .num span{display:block;color:var(--dim);font-size:12.5px;margin-top:6px}
+  .nums.four{grid-template-columns:repeat(4,1fr)}
+  .msrc{margin-top:10px;color:var(--dim);font-size:12.5px}
+  .mnote{margin-top:10px;color:#b9c8d8;font-size:13px;max-width:60em}
+  .mcheck{margin-top:8px;color:var(--dim);font-size:12.5px}
+  .mdays{margin-top:14px}
+  .mdays th{text-align:left;padding:10px 15px;font:700 10px/1 var(--fn);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);border-bottom:1px solid rgba(255,255,255,.07)}
+  .mdays td:last-child{white-space:normal;font-family:var(--fn);font-size:13px;color:var(--fg)}
   /* claims table */
   .tablebox{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
   table{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -80,7 +87,7 @@
   code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#dff7ff;background:rgba(255,255,255,.06);padding:1px 5px;border-radius:5px}
   @media(max-width:700px){
     body{padding:22px 14px 50px}
-    .score,.nums{grid-template-columns:1fr}
+    .score,.nums,.nums.four{grid-template-columns:1fr}
     td:last-child{white-space:normal;word-break:break-word}
     .brand{margin-right:0}
   }
@@ -112,6 +119,18 @@
   <h2>The score</h2>
   <p class="tag" id="scoreNote">The product-layer benchmark runs 25 frozen cases from real failures. It is not a model benchmark: the weights are rented, so these cases test the layer this build owns.</p>
 
+  <h2>Real usage, no names</h2>
+  <div class="nums four">
+    <div class="num"><b id="mUsers">—</b><span>daily users (browsers, today, UTC)</span></div>
+    <div class="num"><b id="mAnswers">—</b><span>answers delivered</span></div>
+    <div class="num"><b id="mWorkbench">—</b><span>Workbench opens</span></div>
+    <div class="num"><b id="mVoice">—</b><span>voice sessions</span></div>
+  </div>
+  <p class="msrc" id="mSource">Loading usage counts…</p>
+  <div class="tablebox mdays" id="mDaysBox" style="display:none"><table class="mdays" id="mDays"></table></div>
+  <p class="mnote">These are counts, not profiles. We store four daily totals. No account, no IP, no prompt text and no voice audio. A browser sends one random number per day so the same visit is not counted twice; that number is replaced the next day. Offline Workbench use is not counted.</p>
+  <p class="mcheck">Check it yourself: <code>curl https://aura-backend-jomj.onrender.com/v1/metrics</code></p>
+
   <h2>Live counters</h2>
   <div class="nums">
     <div class="num"><b id="lessons">—</b><span>lessons learned</span></div>
@@ -135,7 +154,7 @@
   </div>
 
   <footer>
-    Live numbers come from the public endpoints <code>/v1/scorecard</code>, <code>/v1/capabilities</code> and <code>/v1/identity</code>. They carry counts and variable names only: no key value and no user text. When the backend is asleep this page says so instead of showing a stale figure.
+    Live numbers come from the public endpoints <code>/v1/scorecard</code>, <code>/v1/capabilities</code>, <code>/v1/identity</code> and <code>/v1/metrics</code>. They carry counts and variable names only: no key value and no user text. When the backend is asleep this page says so instead of showing a stale figure.
     <br><a href="https://github.com/sourabh7300/aura">Source</a><a href="./privacy-policy.html">Privacy Policy</a><a href="https://apps.microsoft.com/detail/9MTCTX1DBQ4H">Microsoft Store</a>
   </footer>
 </main>
@@ -189,11 +208,46 @@
     }
   }
 
+  function metricsDown(){
+    set("mUsers", "—"); set("mAnswers", "—"); set("mWorkbench", "—"); set("mVoice", "—");
+    set("mSource", "backend asleep — usage numbers unavailable");
+    var box = document.getElementById("mDaysBox"); if(box) box.style.display = "none";
+  }
+
+  function showMetrics(m){
+    if(!m || !m.ok || !m.today){ metricsDown(); return; }
+    var t = m.today;
+    set("mUsers", t.users == null ? "—" : t.users);
+    set("mAnswers", t.answers || 0);
+    set("mWorkbench", t.workbenchOpens || 0);
+    set("mVoice", t.voiceSessions || 0);
+    var upd = String(m.updatedAt || "").slice(11, 16);
+    var line;
+    if(m.source === "firestore") line = "Source: Firestore · day starts 00:00 UTC" + (upd ? " · updated " + upd + " UTC" : "");
+    else line = "In memory since " + String(m.since || "").slice(11, 16) + " UTC — resets on restart";
+    if(t.users == null) line += " · " + (m.note || "unique daily users are not counted");
+    set("mSource", line);
+    var days = (m.last30 || []).slice(-14);
+    var box = document.getElementById("mDaysBox"), tb = document.getElementById("mDays");
+    if(!box || !tb) return;
+    if(!days.length){ box.style.display = "none"; tb.innerHTML = ""; return; }
+    box.style.display = "";
+    tb.innerHTML = '<tr><th>Day (UTC)</th><th>Daily users</th><th>Answers</th></tr>';
+    days.forEach(function(d){
+      var tr = document.createElement("tr");
+      var a = document.createElement("td"); a.textContent = d.day;
+      var b = document.createElement("td"); b.textContent = d.users == null ? "—" : d.users;
+      var c = document.createElement("td"); c.textContent = d.answers;
+      tr.appendChild(a); tr.appendChild(b); tr.appendChild(c); tb.appendChild(tr);
+    });
+  }
+
   function fallback(){
     set("pct", "—"); set("gr", "live score unavailable — run the command below");
     var t = document.getElementById("claims");
     if(t) t.innerHTML = '<tr><td>Run the product-layer benchmark on your machine</td><td>node aura-backend/benchmark.js</td></tr>' +
       '<tr><td>Check the live build is this code</td><td>node aura-backend/check-live-build.js</td></tr>';
+    metricsDown();
   }
 
   function load(){
@@ -201,10 +255,17 @@
     Promise.all([
       get("/v1/scorecard").catch(function(){ return null; }),
       get("/v1/capabilities").catch(function(){ return null; }),
-      get("/v1/identity").catch(function(){ return null; })
+      get("/v1/identity").catch(function(){ return null; }),
+      get("/v1/metrics").catch(function(){ return null; })
     ]).then(function(r){
-      var score = r[0], caps = r[1], id = r[2];
-      if(!score && !caps){ if(sleeps < 3){ setTimeout(load, 4000); return; } fallback(); return; }
+      var score = r[0], caps = r[1], id = r[2], met = r[3];
+      showMetrics(met);
+      if(!score && !caps){
+        if(sleeps < 3){ setTimeout(load, 4000); return; }
+        fallback();
+        if(met) showMetrics(met);
+        return;
+      }
       show(score, caps, id);
     });
   }

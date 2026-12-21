@@ -50,7 +50,7 @@ code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,2
   </div>
 
   <h1>Privacy Policy</h1>
-  <p class="meta">Last updated: 12 December 2026 · Applies to the AURA web app, the installed PWA, and the AURA Windows and Android builds.</p>
+  <p class="meta">Last updated: 21 December 2026 · Applies to the AURA web app, the installed PWA, and the AURA Windows and Android builds.</p>
 
   <div class="card">
     <h2>1. Who we are</h2>
@@ -88,6 +88,7 @@ code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,2
       <li><b>Skill Memory and preferences</b> — your name, language, persona (Aura or Zeus), theme and settings.</li>
       <li><b>Chat history</b> — saved locally so your conversations reopen.</li>
       <li><b>Study memory</b> — the topics you practised and which ones you missed, used to pick the next question.</li>
+      <li><b>Anonymous daily counter id</b> — a random 16-character value kept for the current UTC day (<code>aura_day_id_v1</code>) so the same browser is not counted twice.</li>
       <li><b>Offline app shell</b> — a cached copy of the pages, so the app opens without internet.</li>
     </ul>
     <p>This data stays on your device. Clearing site data or app storage removes it. The Settings page has a <b>Forget everything</b> control for the in-app memory.</p>
@@ -101,6 +102,7 @@ code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,2
       <li>No background camera or microphone use. Both run only while a feature is open.</li>
       <li>No sale or rent of personal data.</li>
     </ul>
+    <p><b>Usage counters only.</b> The app sends four aggregate daily totals — daily browsers, answers delivered, Workbench opens and voice sessions. For daily browsers only, the page generates one random 16-character id per UTC day; the server hashes it with a secret salt before storing it, keeps the hash for 90 days and never stores the raw id. There is no account, IP address, prompt text, note or voice audio in these counters, and offline Workbench use is not counted. These counts cannot be linked to a person.</p>
   </div>
 
   <div class="card">
@@ -108,7 +110,7 @@ code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:rgba(255,255,2
     <p>You can remove your data in three ways:</p>
     <ul>
       <li><b>On the device:</b> Settings → <b>Forget everything</b>, or clear site data for <code>sourabh7300.github.io</code> in your browser. On Windows or Android, clear the app data from the system settings.</li>
-      <li><b>Server-side:</b> the backend keeps only short-lived request state and operational counters. Signed-in accounts can call the privacy purge route from Settings to delete server-side records.</li>
+      <li><b>Server-side:</b> the backend keeps only short-lived request state and operational counters. Signed-in accounts can call the privacy purge route from Settings to delete server-side records. The anonymous daily counter id stays on your device; clearing site data or using <b>Forget everything</b> removes it. The daily totals have no identifier that can be linked back to you, so they stay as aggregate counts for up to 90 days and are then deleted.</li>
       <li><b>By email:</b> write to <a href="mailto:aashoksingh577@gmail.com">aashoksingh577@gmail.com</a> with the subject “AURA data deletion”. We delete the related records within 30 days and reply when it is done.</li>
     </ul>
   </div>
