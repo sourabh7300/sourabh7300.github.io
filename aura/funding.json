@@ -1,0 +1,60 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+  "version": "v1.1.1",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "Sourabh Singh",
+    "email": "aashoksingh577@gmail.com",
+    "description": "B.Tech CSE student at JECRC University, Jaipur (AI, DevOps & Cloud Automation). Sole developer and maintainer of AURA. Early-stage, self-funded project with no grants or investors yet.",
+    "webpageUrl": {
+      "url": "https://github.com/sourabh7300",
+      "wellKnown": "https://github.com/sourabh7300/aura/blob/main/.well-known/funding-manifest-urls"
+    }
+  },
+  "projects": [
+    {
+      "guid": "aura",
+      "name": "AURA — Adaptive Universal Reasoning Assistant",
+      "description": "A free, privacy-first desktop and web assistant for English and Hinglish users. It runs an offline study and work workbench (notes, tasks, flashcards, focus timer, calculator, unit converter, CSV/XLSX table reader), a privacy-first chat, and a Windows desktop agent that controls the PC by voice and from a phone on the same Wi-Fi. The core is MIT licensed. No ads and no sale of user data. Early-stage project: 118 automated checks and 64 desktop-agent checks pass, one Microsoft Store listing, one GitHub star (December 2026).",
+      "webpageUrl": {
+        "url": "https://sourabh7300.github.io/aura/",
+        "wellKnown": "https://sourabh7300.github.io/aura/.well-known/funding-manifest-urls"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/sourabh7300/aura",
+        "wellKnown": "https://github.com/sourabh7300/aura/blob/main/.well-known/funding-manifest-urls"
+      },
+      "licenses": ["spdx:MIT"],
+      "tags": ["artificial-intelligence", "desktop-app", "voice-assistant", "offline-first", "study-tools", "accessibility", "privacy", "open-source"]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "github-sponsors",
+        "type": "payment-provider",
+        "address": "https://github.com/sponsors/sourabh7300",
+        "description": "GitHub Sponsors is live (Backer $100/month, Partner $500/month). No sponsors yet."
+      },
+      {
+        "guid": "grant-bank-transfer",
+        "type": "bank",
+        "address": "",
+        "description": "Bank transfer details for an approved grant are shared directly with the grant team. Never committed to git."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "fossunited-project-grant-6m",
+        "status": "active",
+        "name": "AURA Project Grant — six-month milestone plan",
+        "description": "Requested grant: INR 3,00,000 for six months, paid against three milestones. Milestones: (1) Months 1-2: open-source project hygiene — CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue/PR templates, architecture guide, local setup, tagged release v1.0. (2) Months 3-4: persistent owner-scoped memory that survives a restart with one-click purge; accessibility pass for keyboard navigation, screen-reader labels and Hinglish/Hindi voice. (3) Months 5-6: signed Windows installer with auto-update, a no-key public demo with rate limits, contributor onboarding and release v1.1. Budget: maintainer stipend INR 1,50,000; model/API credits and testing INR 40,000; cloud hosting INR 30,000; test devices and accessibility hardware INR 40,000; Windows code-signing certificate and Store INR 20,000; documentation, design and community INR 20,000. Smaller scope if preferred: INR 1,50,000 for three months covering milestones 1 and 2.",
+        "amount": 300000,
+        "currency": "INR",
+        "frequency": "one-time",
+        "channels": ["grant-bank-transfer", "github-sponsors"]
+      }
+    ]
+  }
+}
