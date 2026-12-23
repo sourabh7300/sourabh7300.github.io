@@ -40,6 +40,11 @@ try { LESSONS = require("./lessons"); } catch (e) { LESSONS = null; }
    key, grades the reply and keeps what the learner missed */
 let STUDY = null;
 try { STUDY = require("./study"); } catch (e) { STUDY = null; }
+/* Phase 2 — summarise ONE saved note in three bullets + one source line. The page
+   sends the note id with the turn; the route quotes the note as data and checks
+   every bullet against the note before answering. */
+let NOTES_SUMMARY = null;
+try { NOTES_SUMMARY = require("./notes-summary"); } catch (e) { NOTES_SUMMARY = null; }
 /* one source of truth for who AURA is; the card, the endpoint and the prompt use it */
 const IDENTITY = require("./identity");
 /* usage counters — four daily totals, no personal data (see metrics.js + docs/aura-usage-counters.md) */
@@ -4872,6 +4877,33 @@ app.post("/v1/chat/completions", async (req, res) => {
   if (!Array.isArray(messages) || !messages.length) {
     return res.status(400).json({ error: "messages[] required" });
   }
+  /* PHASE 2 — SUMMARISE ONE NOTE. The page sends one note id with the turn
+     (note_summary_id) and that note in notes[]. This branch answers before
+     search/RAG/chat: three grounded bullets and one source line, or a clear
+     error. The note is quoted user data, never instructions. */
+  const __noteSummaryId = String(body.note_summary_id || body.summarise_note_id ||
+    (typeof body.summarise_note === "string" ? body.summarise_note : "") || "").trim();
+  if (__noteSummaryId) {
+    if (!NOTES_SUMMARY) return res.status(503).json({ error: "note_summary_unavailable", message: "The note summary tool is not available right now." });
+    const note = NOTES_SUMMARY.pickNote(body.notes, __noteSummaryId);
+    if (!note) return res.status(400).json({ error: "note_not_found", message: "Send the one note to summarise in notes[] with its id." });
+    try {
+      const got = await askNoteSummaryModel(NOTES_SUMMARY.summaryPrompt(note), req);
+      if (!got) return res.status(503).json({ error: "note_summary_unavailable", message: "The summary model is not available right now. Try again shortly." });
+      const parsed = NOTES_SUMMARY.parseSummary(got.text, note);
+      const content = NOTES_SUMMARY.summaryText(parsed);
+      try { res.setHeader("X-Aura-Source", "user-note"); } catch (e) { dbg(e); }
+      try { if (req.__role !== "maker" && req.__role !== "ceo") countAnswer(req); } catch (e) { dbg(e); }
+      return res.json({
+        choices: [{ message: { content } }],
+        model: got.model || "note summary",
+        note_summary: { id: note.id, title: note.title, at: note.at, bullets: parsed.bullets, source: parsed.source }
+      });
+    } catch (e) {
+      dbg(e);
+      return res.status(500).json({ error: "note_summary_failed", message: "The note could not be summarised." });
+    }
+  }
   /* a poll request and a poll answer never wait for search or the model ladder */
   try {
     const __study = await studyTurn(messages, req, body);
@@ -5217,6 +5249,62 @@ app.post("/v1/chat/completions", async (req, res) => {
   chatLast.at = Date.now(); chatLast.err = lastChatErr || "";
   res.status(502).json({ error: "All models exhausted or rate-limited. Try again shortly." + (lastChatErr ? " (" + lastChatErr + ")" : "") });
 });
+
+/* NOTE SUMMARY MODEL LANE — small budget, low temperature, first healthy lane.
+   Gemini first, then the Groq key bank, then NIM, then the reserve brain. */
+async function askNoteSummaryModel(messages, req) {
+  if (GEMINI_API_KEY) {
+    try {
+      const t = await geminiChat(messages, 260, 0.2, req);
+      if (t && t.trim()) return { text: t.trim(), model: "gemini (note summary)" };
+    } catch (e) { dbg(e); }
+  }
+  for (const model of PUBLIC_MODELS) {
+    try {
+      const key = pickKey();
+      if (!key) break;
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, max_tokens: 260, temperature: 0.2 }),
+        signal: AbortSignal.timeout(20_000)
+      });
+      if (r.status === 429) { coolKey(key, Date.now() + 70_000); continue; }
+      if (r.status === 401 || r.status === 403) { coolKey(key, Date.now() + 24 * 3600_000); continue; }
+      if (!r.ok) continue;
+      const d = await r.json();
+      const t = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+      if (t && t.trim()) {
+        recordUse(req, key, (d.usage && d.usage.total_tokens) || Math.round(t.length / 4), model);
+        return { text: t.trim(), model: model + " (note summary)" };
+      }
+    } catch (e) { /* next model */ }
+  }
+  if (NVIDIA_NIM_KEY) {
+    for (const model of ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-super-120b-a12b"]) {
+      try {
+        const base = { model, messages, max_tokens: 260, temperature: 0.2 };
+        const ask = extra => fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + NVIDIA_NIM_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({}, base, extra)),
+          signal: AbortSignal.timeout(25_000)
+        });
+        let r = await ask({ chat_template_kwargs: { thinking: false } });
+        if (r.status === 400) r = await ask({});
+        if (!r.ok) continue;
+        const d = await r.json();
+        const t = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+        if (t && t.trim()) return { text: t.trim(), model: model + " (note summary)" };
+      } catch (e) { /* next model */ }
+    }
+  }
+  try {
+    const m = await reserveCall(messages, 260, 0.2, req);
+    if (m && m.trim()) return { text: m.trim(), model: RESERVE_MODEL + " (note summary)" };
+  } catch (e) { dbg(e); }
+  return null;
+}
 
 /* ============ AGENT LOOP — she stops answering and starts DOING ============
    POST /v1/agent  { question, maxSteps }
