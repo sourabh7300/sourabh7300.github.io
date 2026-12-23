@@ -25,7 +25,7 @@
    Bump CACHE on every release. The page registers this file as ./sw.js.
    ============================================================================ */
 
-const CACHE = 'aura-shell-v18';
+const CACHE = 'aura-shell-v19';
 const BRAIN = 'https://aura-backend-jomj.onrender.com';
 const OFFLINE_PAGE = './offline.html';
 const SHELL_ASSETS = [
