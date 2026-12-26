@@ -2436,50 +2436,120 @@ app.get("/v1/metrics", async (req, res) => {
      1. a shared daily budget across all visitors (DEMO_DAILY_CAP, default 60/day, UTC)
      2. a per-IP daily limit (DEMO_IP_DAILY, default 1 question/IP/day, UTC)
    The generic per-IP rate limit (30 req/min) still sits in front of this route.
-   Counters live in memory like the other visitor caps: a restart starts a fresh
-   day. A failed model call refunds both counters. No prompt text is stored. */
+   Counters live in Firestore (aura_demo/<UTC day>, IP stored only as a short
+   SHA-256 hash) so a Render restart does not refill the day; when Firestore is
+   not configured they fall back to memory. A failed model call refunds both
+   counters. No prompt text is stored. */
 const DEMO_DAILY_CAP = parseInt(process.env.DEMO_DAILY_CAP || "60", 10);
 const DEMO_IP_DAILY = parseInt(process.env.DEMO_IP_DAILY || "1", 10);
 const demoDay = { day: "", n: 0 };
-const demoIps = new Map(); /* ip → { day, n } */
-function demoCounts(req) {
-  const day = TODAY();
-  if (demoDay.day !== day) { demoDay.day = day; demoDay.n = 0; }
+const demoIps = new Map(); /* ipHash → { day, n } */
+function demoIpKey(req) {
   const ip = req.ip || "anon";
-  const rec = demoIps.get(ip);
-  const ipUsed = rec && rec.day === day ? rec.n : 0;
-  return { day, used: demoDay.n, ip, ipUsed };
+  try { return require("crypto").createHash("sha256").update("aura-demo:" + ip).digest("hex").slice(0, 16); }
+  catch (e) { return String(ip).slice(0, 40); }
 }
-app.get("/v1/demo/status", (req, res) => {
+function demoRef(day) { return fbDb.collection("aura_demo").doc(day); }
+async function demoRead(req) {
+  const day = TODAY(), h = demoIpKey(req);
+  if (fbDb) {
+    try {
+      const snap = await demoRef(day).get();
+      const d = snap.exists ? (snap.data() || {}) : {};
+      return { day, used: Number(d.n || 0), ip: h, ipUsed: Number((d.ips && d.ips[h]) || 0), store: "firestore" };
+    } catch (e) { dbg(e); }
+  }
+  if (demoDay.day !== day) { demoDay.day = day; demoDay.n = 0; }
+  const rec = demoIps.get(h);
+  return { day, used: demoDay.n, ip: h, ipUsed: rec && rec.day === day ? rec.n : 0, store: "memory" };
+}
+async function demoReserve(req) {
+  const day = TODAY(), h = demoIpKey(req);
+  const refuse = (used, ipUsed, store) => {
+    if (DEMO_DAILY_CAP && used >= DEMO_DAILY_CAP) return { ok: false, error: "demo_budget_spent", day, used, ipUsed, ip: h, store };
+    if (DEMO_IP_DAILY && ipUsed >= DEMO_IP_DAILY) return { ok: false, error: "demo_already_asked", day, used, ipUsed, ip: h, store };
+    return null;
+  };
+  if (fbDb) {
+    try {
+      const ref = demoRef(day);
+      return await fbDb.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        const d = snap.exists ? (snap.data() || {}) : {};
+        const used = Number(d.n || 0);
+        const ips = Object.assign({}, d.ips || {});
+        const ipUsed = Number(ips[h] || 0);
+        const no = refuse(used, ipUsed, "firestore");
+        if (no) return no;
+        ips[h] = ipUsed + 1;
+        tx.set(ref, { day, n: used + 1, ips, updated: Date.now() });
+        return { ok: true, day, used: used + 1, ipUsed: ipUsed + 1, ip: h, store: "firestore" };
+      });
+    } catch (e) { dbg(e); }
+  }
+  if (demoDay.day !== day) { demoDay.day = day; demoDay.n = 0; }
+  const rec = demoIps.get(h);
+  const ipUsed = rec && rec.day === day ? rec.n : 0;
+  const no = refuse(demoDay.n, ipUsed, "memory");
+  if (no) return no;
+  demoIps.set(h, { day, n: ipUsed + 1 });
+  demoDay.n++;
+  if (demoIps.size > 5000) for (const [k, v] of demoIps) if (v.day !== day) demoIps.delete(k);
+  return { ok: true, day, used: demoDay.n, ipUsed: ipUsed + 1, ip: h, store: "memory" };
+}
+async function demoRefund(c) {
+  if (!c) return;
+  if (c.store === "firestore" && fbDb) {
+    try {
+      const ref = demoRef(c.day);
+      await fbDb.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return;
+        const d = snap.data() || {};
+        const ips = Object.assign({}, d.ips || {});
+        if (ips[c.ip]) ips[c.ip] = Math.max(0, Number(ips[c.ip]) - 1);
+        tx.set(ref, { day: c.day, n: Math.max(0, Number(d.n || 0) - 1), ips, updated: Date.now() });
+      });
+      return;
+    } catch (e) { dbg(e); }
+  }
+  if (demoDay.day === c.day && demoDay.n > 0) demoDay.n--;
+  const r2 = demoIps.get(c.ip);
+  if (r2 && r2.day === c.day && r2.n > 0) r2.n--;
+}
+app.get("/v1/demo/status", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  const c = demoCounts(req);
-  res.json({
-    ok: true, day: c.day,
-    cap: DEMO_DAILY_CAP, used: c.used, left: Math.max(0, DEMO_DAILY_CAP - c.used),
-    perIp: DEMO_IP_DAILY, ipLeft: Math.max(0, DEMO_IP_DAILY - c.ipUsed)
-  });
+  try {
+    const c = await demoRead(req);
+    res.json({
+      ok: true, day: c.day,
+      cap: DEMO_DAILY_CAP, used: c.used, left: Math.max(0, DEMO_DAILY_CAP - c.used),
+      perIp: DEMO_IP_DAILY, ipLeft: Math.max(0, DEMO_IP_DAILY - c.ipUsed), store: c.store
+    });
+  } catch (e) {
+    dbg(e);
+    res.status(503).json({ ok: false, error: "demo_unavailable", message: "The demo status is not available right now." });
+  }
 });
 app.post("/v1/demo/ask", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  const q = String((req.body || {}).question || "").replace(/\s+/g, " ").trim();
+  const raw = String((req.body || {}).question || "");
+  const lineCount = raw.split(/\r?\n/).filter(l => l.trim()).length;
+  const q = raw.replace(/\s+/g, " ").trim();
   if (!q) return res.status(400).json({ ok: false, error: "question_required", message: "Type one short question." });
   if (q.length > 300) return res.status(413).json({ ok: false, error: "question_too_long", message: "Keep the question under 300 characters." });
-  const c = demoCounts(req);
-  if (DEMO_DAILY_CAP && c.used >= DEMO_DAILY_CAP) {
-    return res.status(429).json({ ok: false, error: "demo_budget_spent", message: "Today's public demo budget is used up. It refills at 00:00 UTC." });
+  /* the free demo is for one short question, not code or build jobs */
+  if (/```/.test(raw) || lineCount > 6 || /\b(write|make|build|create|generate|code)\b.{0,30}\b(code|program|script|app|website|web ?page|game|function|class)\b/i.test(q)) {
+    return res.status(400).json({ ok: false, error: "demo_short_only", message: "The public demo takes one short question. Code and file tasks work inside the AURA app." });
   }
-  if (DEMO_IP_DAILY && c.ipUsed >= DEMO_IP_DAILY) {
+  const c = await demoReserve(req);
+  if (!c.ok) {
+    if (c.error === "demo_budget_spent") {
+      return res.status(429).json({ ok: false, error: "demo_budget_spent", message: "Today's public demo budget is used up. It refills at 00:00 UTC." });
+    }
     return res.status(429).json({ ok: false, error: "demo_already_asked", message: "You already used your one free demo question today. Come back tomorrow." });
   }
-  /* reserve one IP slot and one shared budget slot before the model call */
-  demoIps.set(c.ip, { day: c.day, n: c.ipUsed + 1 });
-  demoDay.n++;
-  if (demoIps.size > 5000) for (const [k, v] of demoIps) if (v.day !== c.day) demoIps.delete(k);
-  const refund = () => {
-    if (demoDay.day === c.day && demoDay.n > 0) demoDay.n--;
-    const r2 = demoIps.get(c.ip);
-    if (r2 && r2.day === c.day && r2.n > 0) r2.n--;
-  };
+  const refund = () => demoRefund(c);
   const messages = [
     { role: "system", content: "PROOF DEMO — You are AURA, a concise assistant. Answer in the user's language and script in at most 4 short sentences. Never name the model, lab or vendor behind you. If you are not sure, say so in one line." },
     { role: "user", content: q }
@@ -2542,13 +2612,13 @@ app.post("/v1/demo/ask", async (req, res) => {
     } catch (e) { dbg(e); }
   }
   if (!answer) {
-    refund();
+    await refund();
     return res.status(503).json({ ok: false, error: "demo_unavailable", message: "The demo could not answer right now. Try again shortly." });
   }
   METRICS.recordAnswer().catch(() => {});
   return res.json({
     ok: true, answer, model: usedModel,
-    demo: { day: c.day, used: demoDay.n, cap: DEMO_DAILY_CAP, left: Math.max(0, DEMO_DAILY_CAP - demoDay.n), perIp: DEMO_IP_DAILY }
+    demo: { day: c.day, used: c.used, cap: DEMO_DAILY_CAP, left: Math.max(0, DEMO_DAILY_CAP - c.used), perIp: DEMO_IP_DAILY, store: c.store }
   });
 });
 
@@ -3338,10 +3408,11 @@ app.get("/v1/brief", async (req, res) => {
 setTimeout(() => { refreshBrief(true).catch(() => {}); }, 12_000).unref && setTimeout(() => { refreshBrief(true).catch(() => {}); }, 12_000);
 setInterval(() => { refreshBrief(true).catch(() => {}); }, 3 * 3600_000).unref();
 app.get("/health", (req, res) => {
+  const demoHealth = { cap: DEMO_DAILY_CAP, perIp: DEMO_IP_DAILY, store: fbDb ? "firestore" : "memory" };
   const now = Date.now();
   try { fbInit(); } catch (e) { noteCrash("fb-init", e); } /* lazy+eager both fine: it caches its verdict */
   const fbState = fbTried ? (fbAdmin ? "online" : (FB_PROJECT ? "package-missing" : "not-configured")) : "pending";
-  res.json({ ok: true, build: BUILD, srcBuild: SRC_BUILD, copilot: copilotStats, node: process.version, rssMB: Math.round(process.memoryUsage().rss / 1048576), crashes: bootCrashes.length, lastCrash: bootCrashes[bootCrashes.length - 1] || null, lessons: LESSONS ? LESSONS.stats() : { lessons: 0, repeated: 0 }, errors: DEBUG.stats(), started: new Date(Date.now() - process.uptime() * 1000).toISOString(), uptime: process.uptime(), keysTotal: KEY_POOL.length, publicKeys: PUBLIC_KEYS.length, makerReserved: KEY_POOL.length > 1, keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length, keyHealth: KEYREPORT.summary(keyRows()), reserve: !!RESERVE_KEY, nimKey: !!NVIDIA_NIM_KEY, codeLane: !!CODE_KEY, adminLane: !!ADMIN_KEY, vision: !!GEMINI_API_KEY, claude: CLAUDE.status(),
+  res.json({ ok: true, build: BUILD, srcBuild: SRC_BUILD, copilot: copilotStats, demo: demoHealth, node: process.version, rssMB: Math.round(process.memoryUsage().rss / 1048576), crashes: bootCrashes.length, lastCrash: bootCrashes[bootCrashes.length - 1] || null, lessons: LESSONS ? LESSONS.stats() : { lessons: 0, repeated: 0 }, errors: DEBUG.stats(), started: new Date(Date.now() - process.uptime() * 1000).toISOString(), uptime: process.uptime(), keysTotal: KEY_POOL.length, publicKeys: PUBLIC_KEYS.length, makerReserved: KEY_POOL.length > 1, keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length, keyHealth: KEYREPORT.summary(keyRows()), reserve: !!RESERVE_KEY, nimKey: !!NVIDIA_NIM_KEY, codeLane: !!CODE_KEY, adminLane: !!ADMIN_KEY, vision: !!GEMINI_API_KEY, claude: CLAUDE.status(),
     /* Web Push: "missing" = env vars not set on this service, "ready" = a full 87-char
        public key + 43-char private key pair is present (checked in /v1/push/* too). */
     push: (function () {

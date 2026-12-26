@@ -96,6 +96,10 @@ function readLog() {
     ok("empty question returns 400 question_required", b1.status === 400 && b1.j.error === "question_required", b1);
     const b2 = await ask("x".repeat(301));
     ok("over-long question returns 413 question_too_long", b2.status === 413 && b2.j.error === "question_too_long", b2);
+    const g1 = await ask("```js\nconsole.log(1)\n```");
+    const g2 = await ask("Write me a full website for my shop");
+    ok("code and build requests return 400 demo_short_only",
+      g1.status === 400 && g1.j.error === "demo_short_only" && g2.status === 400 && g2.j.error === "demo_short_only", { g1, g2 });
     ok("bad questions spent no budget", (await status()).j.used === 0, (await status()).j);
 
     /* 3. a failed model call refunds both counters */
