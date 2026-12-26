@@ -2508,6 +2508,39 @@ app.post("/v1/demo/ask", async (req, res) => {
       } catch (e) { dbg(e); }
     }
   } catch (e) { dbg(e); }
+  /* fallbacks so the demo does not die when the Groq bank is resting:
+     NVIDIA NIM, then Claude (when configured), then the reserve Mistral key */
+  if (!answer && NVIDIA_NIM_KEY) {
+    for (const model of ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-super-120b-a12b"]) {
+      try {
+        const base = { model, messages, max_tokens: 260, temperature: 0.3 };
+        const ask = extra => fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + NVIDIA_NIM_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({}, base, extra)),
+          signal: AbortSignal.timeout(25_000)
+        });
+        let nr = await ask({ chat_template_kwargs: { thinking: false } });
+        if (nr.status === 400) nr = await ask({});
+        if (!nr.ok) continue;
+        const nd = await nr.json();
+        const nt = nd && nd.choices && nd.choices[0] && nd.choices[0].message && nd.choices[0].message.content;
+        if (nt && nt.trim()) { recordUse(req, NVIDIA_NIM_KEY, (nd.usage && nd.usage.total_tokens) || Math.round(nt.length / 4), model); answer = nt.trim(); usedModel = model + " (nvidia-nim)"; break; }
+      } catch (e) { dbg(e); }
+    }
+  }
+  if (!answer && CLAUDE.available()) {
+    try {
+      const ct = await CLAUDE.ask(messages, { maxTok: 260, temperature: 0.3 });
+      if (ct && ct.trim()) { answer = ct.trim(); usedModel = "claude"; }
+    } catch (e) { dbg(e); }
+  }
+  if (!answer) {
+    try {
+      const rt = await reserveCall(messages, 260, 0.3, req);
+      if (rt && rt.trim()) { answer = rt.trim(); usedModel = RESERVE_MODEL; }
+    } catch (e) { dbg(e); }
+  }
   if (!answer) {
     refund();
     return res.status(503).json({ ok: false, error: "demo_unavailable", message: "The demo could not answer right now. Try again shortly." });
