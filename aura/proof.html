@@ -78,6 +78,15 @@
   tr:first-child td{border-top:0}
   td:first-child{color:#cddcec}
   td:last-child{white-space:nowrap;color:#8fe6ff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  .demo{margin-top:4px;padding:20px 22px;border-radius:20px;border:1px solid rgba(63,208,255,.28);background:var(--card)}
+  .demo .dnote{color:#c0d0e2;font-size:13.5px;max-width:60em}
+  .demo form{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .demo input{flex:1 1 260px;min-width:0;padding:11px 14px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);font:14px var(--fn)}
+  .demo input:focus{outline:2px solid rgba(63,208,255,.5);outline-offset:1px}
+  .demo input:disabled,.demo .btn[disabled]{opacity:.55;cursor:default;transform:none}
+  .dans{margin-top:12px;color:#dff7ff;font-size:14.5px;white-space:pre-wrap}
+  .dans:empty{display:none}
+  .dleft{margin-top:8px;color:var(--dim);font-size:12.5px}
   .ask{margin-top:4px;padding:22px 24px;border-radius:20px;border:1px solid rgba(123,92,255,.32);background:linear-gradient(135deg,rgba(63,208,255,.1),rgba(123,92,255,.12))}
   .ask p{color:#c0d0e2;font-size:14px}
   .ask p + p{margin-top:10px}
@@ -130,6 +139,17 @@
   <div class="tablebox mdays" id="mDaysBox" style="display:none"><table class="mdays" id="mDays"></table></div>
   <p class="mnote">These are counts, not profiles. We store four daily totals. No account, no IP, no prompt text and no voice audio. A browser sends one random number per day so the same visit is not counted twice; that number is replaced the next day. Offline Workbench use is not counted.</p>
   <p class="mcheck">Check it yourself: <code>curl https://aura-backend-jomj.onrender.com/v1/metrics</code></p>
+
+  <h2>Try one question — no account</h2>
+  <div class="demo" id="demoBox">
+    <p class="dnote">Ask one short question. No sign-up and no name. The server allows one question per visitor per day and a small shared daily budget, so the demo cannot drain the model keys. Do not type private data.</p>
+    <form id="demoForm" autocomplete="off">
+      <input id="demoQ" type="text" maxlength="300" placeholder="e.g. What is AURA and what can it do?" aria-label="Your one demo question">
+      <button type="submit" class="btn pr" id="demoSend">Ask</button>
+    </form>
+    <p class="dans" id="demoAns" aria-live="polite"></p>
+    <p class="dleft" id="demoLeft">Checking today's demo budget…</p>
+  </div>
 
   <h2>Live counters</h2>
   <div class="nums">
@@ -270,6 +290,64 @@
     });
   }
   load();
+
+  /* ONE-QUESTION DEMO — server-side daily budget + per-visitor limit */
+  var demoForm = document.getElementById("demoForm"), demoQ = document.getElementById("demoQ"),
+      demoSend = document.getElementById("demoSend"), demoAns = document.getElementById("demoAns"),
+      demoLeft = document.getElementById("demoLeft");
+  function demoLock(msg){
+    if(demoQ) demoQ.disabled = true;
+    if(demoSend) demoSend.disabled = true;
+    if(demoLeft && msg) demoLeft.textContent = msg;
+  }
+  function demoBudget(d){
+    if(!demoLeft || !d) return;
+    demoLeft.textContent = (d.left == null ? "—" : d.left) + " of " + (d.cap == null ? "—" : d.cap) + " shared questions left today (UTC). Limit resets at 00:00 UTC.";
+  }
+  function demoStatus(){
+    fetch(API + "/v1/demo/status", { cache: "no-store" }).then(function(r){ return r.json(); }).then(function(s){
+      if(!s || !s.ok){ if(demoLeft) demoLeft.textContent = "demo status unavailable — backend asleep or unreachable"; return; }
+      demoBudget(s);
+      if(s.ipLeft === 0) demoLock("You already used your one free demo question today. You get one more tomorrow (UTC). " + demoLeft.textContent);
+      else if(s.left === 0 && demoLeft) demoLeft.textContent = "Today's public demo budget is used up. It refills at 00:00 UTC.";
+    }).catch(function(){
+      if(demoLeft) demoLeft.textContent = "demo status unavailable — backend asleep or unreachable";
+    });
+  }
+  if(demoForm){
+    demoForm.addEventListener("submit", function(ev){
+      ev.preventDefault();
+      var q = (demoQ && demoQ.value || "").replace(/\s+/g, " ").trim();
+      if(!q){ if(demoAns) demoAns.textContent = "Type one short question first."; return; }
+      if(demoQ) demoQ.disabled = true;
+      if(demoSend) demoSend.disabled = true;
+      if(demoAns) demoAns.textContent = "Thinking…";
+      fetch(API + "/v1/demo/ask", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q })
+      }).then(function(r){ return r.json().catch(function(){ return { ok: false }; }).then(function(j){ return { status: r.status, j: j }; }); })
+      .then(function(out){
+        var j = out.j || {};
+        if(out.status === 200 && j.ok && j.answer){
+          if(demoAns) demoAns.textContent = j.answer;
+          demoLock(((j.demo && j.demo.left != null) ? (j.demo.left + " of " + j.demo.cap + " shared questions left today (UTC). ") : "") + "That was your one free demo question for today.");
+          return;
+        }
+        if(demoAns) demoAns.textContent = j.message || "The demo could not answer right now. Try again shortly.";
+        if(j.error === "demo_already_asked" || j.error === "demo_budget_spent"){
+          demoLock(j.message || "No demo questions left today.");
+        } else {
+          if(demoQ) demoQ.disabled = false;
+          if(demoSend) demoSend.disabled = false;
+        }
+      }).catch(function(){
+        if(demoAns) demoAns.textContent = "Backend asleep or unreachable — try again shortly.";
+        if(demoQ) demoQ.disabled = false;
+        if(demoSend) demoSend.disabled = false;
+      });
+    });
+  }
+  demoStatus();
 })();
 </script>
 </body>
