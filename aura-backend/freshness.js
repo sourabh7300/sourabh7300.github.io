@@ -403,10 +403,87 @@ function quickPerson(ask, hits) {
   return null;
 }
 
+/* ---------- Phase 5: one source line for every live answer ----------
+   A live figure without its source, date and check time is still a guess to the reader.
+   This helper builds that row from the same hits/evidence the answer saw. It never
+   invents a date: an undated hit says "date not stated". */
+function hostOf(url) {
+  const m = String(url || "").match(/^https?:\/\/([^\/?#\s]+)/i);
+  return m ? m[1].replace(/^www\./i, "").toLowerCase() : "";
+}
+/* only a real web link may become a clickable source row */
+function safeUrl(raw) {
+  const u = String(raw || "").trim();
+  return /^https?:\/\/[^\s]+$/i.test(u) && u.length <= 600 ? u : "";
+}
+function ymd(raw) {
+  const m = String(raw || "").match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+  return m ? m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0") : "";
+}
+function isoDay(raw) {
+  if (raw === undefined || raw === null || raw === "") return "";
+  const y = ymd(raw);
+  if (y) return y;
+  let t = hitDate({ date: raw });
+  if (t && t < 1e12) t *= 1000;
+  if (!t) return "";
+  const d = new Date(t);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+function sourceMeta(input, checkedAt) {
+  try {
+    let hit = null, evidence = "";
+    if (Array.isArray(input)) hit = input.find(x => x && (x.url || x.title)) || null;
+    else if (typeof input === "string") evidence = input;
+    else if (input && typeof input === "object") {
+      if (Array.isArray(input.hits)) hit = input.hits.find(x => x && (x.url || x.title)) || null;
+      if (!hit && input.hit) hit = input.hit;
+      evidence = String(input.evidence || "");
+    }
+    let url = hit ? safeUrl(hit.url) : "";
+    if (!url && evidence) {
+      const um = evidence.match(/https?:\/\/[^\s)\]}>,"']+/);
+      if (um) url = safeUrl(um[0].replace(/[.,;]+$/, ""));
+    }
+    let source = hit ? String(hit.source || hit.site || "") : "";
+    if (!source && url) source = hostOf(url) || "web source";
+    if (!source && hit && hit.title) source = String(hit.title).replace(/^Official release page\s*[—–-]\s*/i, "");
+    if (!source && evidence) {
+      const sm = evidence.match(/\[SOURCE\s+\d+:\s*([^\]]+)\]/i);
+      if (sm) source = sm[1].replace(/^live web\s*[—–-]\s*/i, "").trim();
+      const lm = evidence.match(/LIVE WEB RESULTS[^\n]*\n\s*(?:\[\d+\]\s*)?([^\n]{3,80})/i);
+      if (!source && lm) source = lm[1].replace(/\s+[—–-]\s+.*$/, "").trim();
+    }
+    if (!source) return null;
+    let date = hit ? isoDay(hit.date || hit.published || hit.published_date || "") : "";
+    /* an undated hit must not borrow a date from unrelated page text */
+    if (!date && !hit && evidence) date = ymd(evidence);
+    const at = new Date(checkedAt === undefined || checkedAt === null ? Date.now() : checkedAt);
+    if (isNaN(at.getTime())) return null;
+    const cleanSource = String(source).replace(/\s+/g, " ").trim().slice(0, 90);
+    if (!cleanSource) return null;
+    const when = date || "date not stated";
+    const checked = at.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    return {
+      source: cleanSource,
+      url,
+      date: when,
+      checkedAt: at.toISOString(),
+      checked,
+      line: "Source: " + cleanSource + " · " + when + " · checked " + checked
+    };
+  } catch (e) { return null; }
+}
+function sourceLine(input, checkedAt) {
+  const m = sourceMeta(input, checkedAt);
+  return m ? m.line : "";
+}
+
 module.exports = {
   quickVersion, quickPerson, productName,
   isFresh, isVersionAsk, isIdentityAsk, claimsNewest,
   officialDomains, officialPages, officialVersion, releaseExcerpt, variants, rank, supports, staleClaim,
   bestVersion, versionList, ltsMajor, hitDate, placeholder, higher, looksLikePerson,
+  sourceMeta, sourceLine,
   ASK, CLAIM,
 };

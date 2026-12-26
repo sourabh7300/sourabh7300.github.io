@@ -34,16 +34,19 @@ async function waitUp(ms) {
   return false;
 }
 
-async function ask(text) {
+async function ask(text, systemText) {
+  const messages = [];
+  if (systemText) messages.push({ role: "system", content: systemText });
+  messages.push({ role: "user", content: text });
   const r = await fetch("http://127.0.0.1:" + PORT + "/v1/chat/completions", {
     method: "POST",
     /* the private gate serves the owner's own sites, so the request looks like the page */
     headers: { "Content-Type": "application/json", Origin: "https://sourabh7300.github.io" },
-    body: JSON.stringify({ messages: [{ role: "user", content: text }] }),
+    body: JSON.stringify({ messages }),
     signal: AbortSignal.timeout(30000)
   });
   const j = await r.json();
-  return { status: r.status, content: (j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "", model: j && j.model };
+  return { status: r.status, content: (j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "", model: j && j.model, source: (j && j.source) || null };
 }
 
 function readLog() {
@@ -86,6 +89,9 @@ function readLog() {
     ok("the second prompt carried the correction block", log2.some(l => l.kind === "generate" && l.hasLesson), log2);
     const h2 = await (await fetch("http://127.0.0.1:" + PORT + "/health", { signal: AbortSignal.timeout(5000) })).json();
     ok("the lesson is kept, not dropped", h2.lessons && h2.lessons.lessons === 1, h2.lessons);
+
+    const a3 = await ask("python ka latest version kya hai", "LIVE WEB RESULTS (fetched Thursday, 24 December 2026):\n[1] Python 3.15.2 released (2026-10-14) — https://www.python.org/downloads/\nhttps://www.python.org/downloads/");
+    ok("a live answer carries its source line", a3.status === 200 && !!a3.source && a3.source.source === "python.org" && a3.source.date === "2026-10-14" && /checked /.test(a3.source.line || ""), a3.source);
   } finally {
     try { child.kill(); await new Promise(r => { child.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
     try { fs.unlinkSync(LOG); } catch (e) { /* no log written */ }

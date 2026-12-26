@@ -2431,6 +2431,94 @@ app.get("/v1/metrics", async (req, res) => {
   catch (e) { dbg(e); res.json(await METRICS.snapshot().catch(() => ({ ok: false, day: new Date().toISOString().slice(0, 10), today: {}, last30: [], source: "memory", since: new Date().toISOString() }))); }
 });
 
+/* PROOF-PAGE DEMO — ONE question without an account.
+   Two server-side limits keep the model keys safe:
+     1. a shared daily budget across all visitors (DEMO_DAILY_CAP, default 60/day, UTC)
+     2. a per-IP daily limit (DEMO_IP_DAILY, default 1 question/IP/day, UTC)
+   The generic per-IP rate limit (30 req/min) still sits in front of this route.
+   Counters live in memory like the other visitor caps: a restart starts a fresh
+   day. A failed model call refunds both counters. No prompt text is stored. */
+const DEMO_DAILY_CAP = parseInt(process.env.DEMO_DAILY_CAP || "60", 10);
+const DEMO_IP_DAILY = parseInt(process.env.DEMO_IP_DAILY || "1", 10);
+const demoDay = { day: "", n: 0 };
+const demoIps = new Map(); /* ip → { day, n } */
+function demoCounts(req) {
+  const day = TODAY();
+  if (demoDay.day !== day) { demoDay.day = day; demoDay.n = 0; }
+  const ip = req.ip || "anon";
+  const rec = demoIps.get(ip);
+  const ipUsed = rec && rec.day === day ? rec.n : 0;
+  return { day, used: demoDay.n, ip, ipUsed };
+}
+app.get("/v1/demo/status", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const c = demoCounts(req);
+  res.json({
+    ok: true, day: c.day,
+    cap: DEMO_DAILY_CAP, used: c.used, left: Math.max(0, DEMO_DAILY_CAP - c.used),
+    perIp: DEMO_IP_DAILY, ipLeft: Math.max(0, DEMO_IP_DAILY - c.ipUsed)
+  });
+});
+app.post("/v1/demo/ask", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const q = String((req.body || {}).question || "").replace(/\s+/g, " ").trim();
+  if (!q) return res.status(400).json({ ok: false, error: "question_required", message: "Type one short question." });
+  if (q.length > 300) return res.status(413).json({ ok: false, error: "question_too_long", message: "Keep the question under 300 characters." });
+  const c = demoCounts(req);
+  if (DEMO_DAILY_CAP && c.used >= DEMO_DAILY_CAP) {
+    return res.status(429).json({ ok: false, error: "demo_budget_spent", message: "Today's public demo budget is used up. It refills at 00:00 UTC." });
+  }
+  if (DEMO_IP_DAILY && c.ipUsed >= DEMO_IP_DAILY) {
+    return res.status(429).json({ ok: false, error: "demo_already_asked", message: "You already used your one free demo question today. Come back tomorrow." });
+  }
+  /* reserve one IP slot and one shared budget slot before the model call */
+  demoIps.set(c.ip, { day: c.day, n: c.ipUsed + 1 });
+  demoDay.n++;
+  if (demoIps.size > 5000) for (const [k, v] of demoIps) if (v.day !== c.day) demoIps.delete(k);
+  const refund = () => {
+    if (demoDay.day === c.day && demoDay.n > 0) demoDay.n--;
+    const r2 = demoIps.get(c.ip);
+    if (r2 && r2.day === c.day && r2.n > 0) r2.n--;
+  };
+  const messages = [
+    { role: "system", content: "PROOF DEMO — You are AURA, a concise assistant. Answer in the user's language and script in at most 4 short sentences. Never name the model, lab or vendor behind you. If you are not sure, say so in one line." },
+    { role: "user", content: q }
+  ];
+  let answer = "", usedModel = "";
+  try {
+    for (const model of PUBLIC_MODELS) {
+      const key = pickKey();
+      if (!key) break;
+      try {
+        const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+          body: JSON.stringify({ model, messages, max_tokens: 260, temperature: 0.3 }),
+          signal: AbortSignal.timeout(20_000)
+        });
+        if (r.status === 429) { coolKey(key, Date.now() + 70_000); continue; }
+        if (r.status === 401 || r.status === 403) { coolKey(key, Date.now() + 24 * 3600_000); continue; }
+        if (!r.ok) continue;
+        const d = await r.json();
+        const t = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+        if (t && t.trim()) {
+          recordUse(req, key, (d.usage && d.usage.total_tokens) || Math.round(t.length / 4), model);
+          answer = t.trim(); usedModel = model; break;
+        }
+      } catch (e) { dbg(e); }
+    }
+  } catch (e) { dbg(e); }
+  if (!answer) {
+    refund();
+    return res.status(503).json({ ok: false, error: "demo_unavailable", message: "The demo could not answer right now. Try again shortly." });
+  }
+  METRICS.recordAnswer().catch(() => {});
+  return res.json({
+    ok: true, answer, model: usedModel,
+    demo: { day: c.day, used: demoDay.n, cap: DEMO_DAILY_CAP, left: Math.max(0, DEMO_DAILY_CAP - demoDay.n), perIp: DEMO_IP_DAILY }
+  });
+});
+
 /* SOCIAL RADAR — public headlines from Google News RSS + Hacker News for the
    Workbench Social tab. No key, no account, no user text. Cached in memory for
    10 minutes inside the module; a feed failure returns an honest error. */
@@ -4856,6 +4944,7 @@ app.post("/v1/chat/completions", async (req, res) => {
   const __t0 = Date.now();
   const __jsonBound = res.json.bind(res);
   let __answered = false;
+  let __liveSource = null;
   const __watch = setTimeout(() => {
     if (__answered) return;
     __answered = true;
@@ -4869,6 +4958,10 @@ app.post("/v1/chat/completions", async (req, res) => {
     if (__answered) return res;
     __answered = true;
     clearTimeout(__watch);
+    if (__liveSource && payload && typeof payload === "object" && !Array.isArray(payload) &&
+        Array.isArray(payload.choices) && !payload.source) {
+      payload = Object.assign({}, payload, { source: __liveSource });
+    }
     return __jsonBound(payload);
   };
   res.on("close", () => { __answered = true; clearTimeout(__watch); });
@@ -5047,6 +5140,10 @@ app.post("/v1/chat/completions", async (req, res) => {
     const _ev = (messages || []).filter(m => m && m.role === "system" && /LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|CURRENT FACT \(/.test(String(m.content || ""))).map(m => String(m.content)).join("\n");
     const _n = __live && __live.hits ? __live.hits.length : (_ev.match(/\[SOURCE \d+:/g) || []).length;
     res.setHeader("X-Aura-Live", String(_n));
+    if (FR) {
+      const _src = FR.sourceMeta({ hits: (__live && __live.hits) || [], evidence: _ev }, Date.now());
+      if (_src) __liveSource = _src;
+    }
   } catch (e) { dbg(e); }
   /* same verified-dataset lane as the stream lane: the app uses both routes, and a cost
      or scheme limit must not depend on which one a request happened to take */

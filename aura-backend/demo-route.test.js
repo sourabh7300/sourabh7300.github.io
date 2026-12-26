@@ -1,0 +1,145 @@
+/* End-to-end check of the proof-page one-question demo.
+
+   Boots the real server with an offline fetch stub (demo-route.stub.js) and posts
+   to POST /v1/demo/ask and GET /v1/demo/status:
+     · a valid question answers 200 with the model answer;
+     · the same IP is refused a second question that day (demo_already_asked);
+     · a second IP uses the last budget slot, a third IP hits the shared daily
+       budget (demo_budget_spent);
+     · empty and over-long questions are refused without spending budget;
+     · a failed model call refunds both counters;
+     · no account or token is needed; the origin gate still applies.
+
+   Run: node demo-route.test.js        (a few seconds, no keys, no network)
+*/
+"use strict";
+const { spawn } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const PORT = 8879;
+const LOG = path.join(os.tmpdir(), "aura-demo-route-" + Date.now() + ".jsonl");
+let pass = 0, fail = 0;
+function ok(name, cond, extra) {
+  if (cond) { pass++; console.log("  ok " + name); }
+  else { fail++; console.log("  FAIL " + name + (extra !== undefined ? " — " + JSON.stringify(extra) : "")); }
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function waitUp(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      const r = await fetch("http://127.0.0.1:" + PORT + "/health", { signal: AbortSignal.timeout(1500) });
+      if (r.ok) return true;
+    } catch (e) { /* not yet */ }
+    await sleep(250);
+  }
+  return false;
+}
+
+async function ask(question, ip, origin) {
+  const headers = { "Content-Type": "application/json", Origin: origin === undefined ? "https://sourabh7300.github.io" : origin };
+  if (ip) headers["X-Forwarded-For"] = ip;
+  const r = await fetch("http://127.0.0.1:" + PORT + "/v1/demo/ask", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(question === undefined ? {} : { question }),
+    signal: AbortSignal.timeout(30000)
+  });
+  const j = await r.json().catch(() => ({}));
+  return { status: r.status, j };
+}
+
+async function status(ip) {
+  const headers = { Origin: "https://sourabh7300.github.io" };
+  if (ip) headers["X-Forwarded-For"] = ip;
+  const r = await fetch("http://127.0.0.1:" + PORT + "/v1/demo/status", { headers, signal: AbortSignal.timeout(15000) });
+  return { status: r.status, j: await r.json().catch(() => ({})) };
+}
+
+function readLog() {
+  try {
+    return fs.readFileSync(LOG, "utf8").trim().split("\n").filter(Boolean)
+      .map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);
+  } catch (e) { return []; }
+}
+
+(async () => {
+  console.log("proof-page demo through POST /v1/demo/ask");
+  const child = spawn(process.execPath, ["-r", "./demo-route.stub.js", "server.js"], {
+    cwd: __dirname,
+    env: Object.assign({}, process.env, {
+      PORT: String(PORT), AI_KEY_PRIMARY: "gsk_testkey1234567890", DEMO_STUB_LOG: LOG,
+      DEMO_DAILY_CAP: "2", DEMO_IP_DAILY: "1",
+      AURA_DEBUG: "", VISITOR_DAILY_CAP: "0", SQUAD_AUTOPILOT: "0", SQUAD_AUTO: "0", SQUAD_NONSTOP: "0"
+    }),
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let out = "";
+  child.stdout.on("data", d => { out += d; });
+  child.stderr.on("data", d => { out += d; });
+
+  try {
+    ok("the real server boots offline", await waitUp(45000), out.slice(-300));
+    if (!await waitUp(1)) return;
+
+    /* 1. status starts with the full budget */
+    const s0 = await status();
+    ok("status is 200 with cap 2 and perIp 1",
+      s0.status === 200 && s0.j.ok === true && s0.j.cap === 2 && s0.j.left === 2 && s0.j.perIp === 1 && s0.j.ipLeft === 1,
+      s0.j);
+
+    /* 2. bad questions are refused and spend nothing */
+    const b1 = await ask("");
+    ok("empty question returns 400 question_required", b1.status === 400 && b1.j.error === "question_required", b1);
+    const b2 = await ask("x".repeat(301));
+    ok("over-long question returns 413 question_too_long", b2.status === 413 && b2.j.error === "question_too_long", b2);
+    ok("bad questions spent no budget", (await status()).j.used === 0, (await status()).j);
+
+    /* 3. a failed model call refunds both counters */
+    const f1 = await ask("FAILMODEL please", "10.0.0.9");
+    ok("model failure returns 503 demo_unavailable", f1.status === 503 && f1.j.error === "demo_unavailable", f1);
+    const sAfterFail = await status("10.0.0.9");
+    ok("failed call refunded the shared budget and the IP slot",
+      sAfterFail.j.used === 0 && sAfterFail.j.ipLeft === 1, sAfterFail.j);
+
+    /* 4. a valid question answers and spends one slot */
+    const a1 = await ask("What is AURA?", "10.0.0.1");
+    ok("valid question answers 200 with the model text",
+      a1.status === 200 && a1.j.ok === true && a1.j.answer === "AURA demo answer.", a1);
+    ok("response reports the shared budget left", a1.j.demo && a1.j.demo.left === 1 && a1.j.demo.cap === 2, a1.j.demo);
+    const log = readLog().filter(x => x.kind === "demo");
+    ok("the model saw the demo system prompt and the user question",
+      log.length > 0 && log[log.length - 1].hasSystem === true && log[log.length - 1].user === "What is AURA?",
+      log[log.length - 1]);
+
+    /* 5. the same IP cannot ask again today */
+    const a2 = await ask("Second question from the same visitor", "10.0.0.1");
+    ok("same IP second question returns 429 demo_already_asked",
+      a2.status === 429 && a2.j.error === "demo_already_asked", a2);
+
+    /* 6. a second IP uses the last slot, a third hits the shared budget */
+    const a3 = await ask("Question from visitor two", "10.0.0.2");
+    ok("second IP answers and uses the last slot", a3.status === 200 && a3.j.ok === true && a3.j.demo.left === 0, a3);
+    const a4 = await ask("Question from visitor three", "10.0.0.3");
+    ok("third IP returns 429 demo_budget_spent", a4.status === 429 && a4.j.error === "demo_budget_spent", a4);
+
+    /* 7. status shows the spent budget */
+    const sEnd = await status("10.0.0.5");
+    ok("status reports used 2, left 0", sEnd.j.used === 2 && sEnd.j.left === 0, sEnd.j);
+
+    /* 8. static proof page carries the demo and the route */
+    const proof = fs.readFileSync(path.join(__dirname, "..", "proof.html"), "utf8");
+    ok("proof page has the demo form and asks the demo route",
+      /id="demoForm"/.test(proof) && /\/v1\/demo\/ask/.test(proof) && /\/v1\/demo\/status/.test(proof));
+    ok("proof page says one question per visitor and a shared daily budget",
+      /one question per visitor per day/.test(proof) && /shared daily budget/.test(proof));
+  } finally {
+    try { child.kill(); await new Promise(r => { child.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
+    try { fs.unlinkSync(LOG); } catch (e) { /* no log written */ }
+  }
+  console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error("harness error:", e && e.message); process.exit(2); });

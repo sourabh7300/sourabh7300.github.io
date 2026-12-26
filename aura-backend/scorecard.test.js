@@ -16,7 +16,7 @@ function ok(name, cond, extra) {
 
 const FULL = {
   identity: { name: "AURA", tagline: "Voice-first, multimodal, self-checking assistant — not a chat wrapper.", edition: "2026.12" },
-  benchmark: { pass: 25, total: 25, percent: 100, grade: "A+", floor: 90 },
+  benchmark: { pass: 27, total: 27, percent: 100, grade: "A+", floor: 90 },
   capabilities: { live: 4, total: 7, off: ["code", "accounts", "push"] },
   health: { keysLive: 2, lessons: 3, uptime: 480, srcBuild: "4616b1014a351f20", started: "2026-12-10T10:44:44Z" }
 };
@@ -24,7 +24,7 @@ const FULL = {
 console.log("scorecard: the numbers a sponsor reads");
 const c = S.build(FULL);
 ok("the card carries the name and the tagline", c.name === "AURA" && /assistant/.test(c.tagline));
-ok("the score is the benchmark run, not a copy", c.score.pass === 25 && c.score.total === 25 && c.score.percent === 100);
+ok("the score is the benchmark run, not a copy", c.score.pass === 27 && c.score.total === 27 && c.score.percent === 100);
 ok("the grade is the benchmark grade", c.score.grade === "A+");
 ok("the floor is stated", c.score.floor === 90);
 ok("the card says it is not a model benchmark", /not a model benchmark/i.test(c.score.note));
@@ -49,7 +49,7 @@ ok("the payload carries no long token", !/[A-Za-z0-9_-]{40,}/.test(JSON.stringif
 console.log("\nthe benchmark is reusable and honest");
 const r1 = B.run();
 const r2 = B.run();
-ok("the run reports every case", r1.total === 25, r1.total);
+ok("the run reports every case", r1.total === 27, r1.total);
 ok("two runs give the same score", r1.pass === r2.pass && r1.percent === r2.percent, [r1.pass, r2.pass]);
 ok("the live score is at or above the floor", r1.percent >= r1.floor, r1);
 ok("the scorecard reads the same run", S.build({ benchmark: r1 }).score.percent === r1.percent);

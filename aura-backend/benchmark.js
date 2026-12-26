@@ -57,6 +57,8 @@ const CASES = [
   ["grounding", "a stale version claim is flagged", () => FR.staleClaim("python latest version kya hai", "Python 3.13 is the newest stable version.", "official page: the latest stable release is Python 3.15.2 (released 2026).") === true],
   ["grounding", "the same version in the answer is not stale", () => FR.staleClaim("python latest version kya hai", "Python 3.15.2 is the newest.", "official page: the latest stable release is Python 3.15.2 (released 2026).") === false],
   ["grounding", "a settled fact needs no current source", () => FR.supports("capital of australia", "Canberra has been the capital since 1913.") === false],
+  ["grounding", "a live claim with a source passes", () => !!FR.sourceMeta([{ url: "https://www.python.org/downloads/", date: "2026-10-14" }], Date.UTC(2026, 11, 24, 12, 0, 0))],
+  ["grounding", "the same live claim without a source is marked", () => FR.sourceMeta([], Date.UTC(2026, 11, 24, 12, 0, 0)) === null],
 
   /* D. evidence gate — a recent but unrelated story is not evidence */
   ["evidence", "an unrelated release story is not Python evidence", () => {

@@ -141,5 +141,21 @@ ok("a dated answer is not touched",
 ok("evidence with no date cannot prove a negative",
   mod4.todayInEvidence([{ role: "system", content: "LIVE WEB RESULTS: cricket news, undated." }]) === false);
 
+console.log("I. every live answer carries its source, date and check time");
+const FRESH = require("./freshness");
+const LIVE_AT = Date.UTC(2026, 11, 24, 12, 30, 0);
+const srcHit = FRESH.sourceMeta([{ title: "Python Downloads", url: "https://www.python.org/downloads/", date: "2026-10-14" }], LIVE_AT);
+ok("a dated hit gives source, date and checked time", !!srcHit && srcHit.source === "python.org" && srcHit.date === "2026-10-14" && /checked 2026-12-24 12:30 UTC/.test(srcHit.line), srcHit);
+ok("the source row is exactly one line", !!srcHit && srcHit.line.indexOf("\n") < 0, srcHit && srcHit.line);
+ok("an undated hit never invents a date", (FRESH.sourceMeta([{ title: "Live headline", url: "https://example.com/story" }], LIVE_AT) || {}).date === "date not stated");
+ok("an undated hit never borrows a date from page text", (FRESH.sourceMeta({ hits: [{ title: "Live headline", url: "https://example.com/story" }], evidence: "page text mentions 2024-01-02" }, LIVE_AT) || {}).date === "date not stated");
+ok("an evidence block with a URL yields a source line", /Source: python\.org/.test(FRESH.sourceLine("LIVE WEB RESULTS (fetched today):\n[1] Python 3.15.2\nhttps://www.python.org/downloads/", LIVE_AT)), FRESH.sourceLine("LIVE WEB RESULTS (fetched today):\n[1] Python 3.15.2\nhttps://www.python.org/downloads/", LIVE_AT));
+ok("no hits means no source line", FRESH.sourceLine([], LIVE_AT) === "", FRESH.sourceLine([], LIVE_AT));
+ok("a non-http hit url is never linked", (FRESH.sourceMeta([{ title: "X", url: "javascript:alert(1)" }], LIVE_AT) || {}).url === "");
+ok("a source label with newlines stays one line", (function () {
+  const m = FRESH.sourceMeta([{ title: "X", source: "Line one\nLine two", url: "https://example.com/a" }], LIVE_AT) || {};
+  return m.source === "Line one Line two" && m.line.indexOf("\n") < 0;
+})());
+
 console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
 process.exit(fail ? 1 : 0);
