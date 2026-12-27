@@ -2438,12 +2438,24 @@ app.get("/v1/metrics", async (req, res) => {
    The generic per-IP rate limit (30 req/min) still sits in front of this route.
    Counters live in Firestore (aura_demo/<UTC day>, IP stored only as a short
    SHA-256 hash) so a Render restart does not refill the day; when Firestore is
-   not configured they fall back to memory. A failed model call refunds both
-   counters. No prompt text is stored. */
+   not configured — or a Firestore call fails — they fall back to memory. The
+   fallback is counted and logged (demoStore.fsFails) and shows in /health and
+   /v1/demo/status, so a silent reset after a restart is visible. A failed
+   model call refunds both counters. No prompt text is stored. */
 const DEMO_DAILY_CAP = parseInt(process.env.DEMO_DAILY_CAP || "60", 10);
 const DEMO_IP_DAILY = parseInt(process.env.DEMO_IP_DAILY || "1", 10);
 const demoDay = { day: "", n: 0 };
 const demoIps = new Map(); /* ipHash → { day, n } */
+const demoStore = { fsFails: 0, lastFailAt: 0, lastErr: "" };
+function demoFsDown(e) {
+  demoStore.fsFails++;
+  demoStore.lastFailAt = Date.now();
+  demoStore.lastErr = String((e && e.message) || e || "").slice(0, 120);
+  if (demoStore.fsFails === 1 || demoStore.fsFails % 100 === 0) {
+    console.log("[demo] firestore failed (" + demoStore.fsFails + "x) — demo counters fall back to memory: " + demoStore.lastErr);
+  }
+  dbg(e);
+}
 function demoIpKey(req) {
   const ip = req.ip || "anon";
   try { return require("crypto").createHash("sha256").update("aura-demo:" + ip).digest("hex").slice(0, 16); }
@@ -2457,7 +2469,7 @@ async function demoRead(req) {
       const snap = await demoRef(day).get();
       const d = snap.exists ? (snap.data() || {}) : {};
       return { day, used: Number(d.n || 0), ip: h, ipUsed: Number((d.ips && d.ips[h]) || 0), store: "firestore" };
-    } catch (e) { dbg(e); }
+    } catch (e) { demoFsDown(e); }
   }
   if (demoDay.day !== day) { demoDay.day = day; demoDay.n = 0; }
   const rec = demoIps.get(h);
@@ -2485,7 +2497,7 @@ async function demoReserve(req) {
         tx.set(ref, { day, n: used + 1, ips, updated: Date.now() });
         return { ok: true, day, used: used + 1, ipUsed: ipUsed + 1, ip: h, store: "firestore" };
       });
-    } catch (e) { dbg(e); }
+    } catch (e) { demoFsDown(e); }
   }
   if (demoDay.day !== day) { demoDay.day = day; demoDay.n = 0; }
   const rec = demoIps.get(h);
@@ -2511,7 +2523,7 @@ async function demoRefund(c) {
         tx.set(ref, { day: c.day, n: Math.max(0, Number(d.n || 0) - 1), ips, updated: Date.now() });
       });
       return;
-    } catch (e) { dbg(e); }
+    } catch (e) { demoFsDown(e); }
   }
   if (demoDay.day === c.day && demoDay.n > 0) demoDay.n--;
   const r2 = demoIps.get(c.ip);
@@ -2524,7 +2536,8 @@ app.get("/v1/demo/status", async (req, res) => {
     res.json({
       ok: true, day: c.day,
       cap: DEMO_DAILY_CAP, used: c.used, left: Math.max(0, DEMO_DAILY_CAP - c.used),
-      perIp: DEMO_IP_DAILY, ipLeft: Math.max(0, DEMO_IP_DAILY - c.ipUsed), store: c.store
+      perIp: DEMO_IP_DAILY, ipLeft: Math.max(0, DEMO_IP_DAILY - c.ipUsed), store: c.store,
+      degraded: !!(fbDb && demoStore.fsFails > 0), fsFails: demoStore.fsFails
     });
   } catch (e) {
     dbg(e);
@@ -3408,7 +3421,7 @@ app.get("/v1/brief", async (req, res) => {
 setTimeout(() => { refreshBrief(true).catch(() => {}); }, 12_000).unref && setTimeout(() => { refreshBrief(true).catch(() => {}); }, 12_000);
 setInterval(() => { refreshBrief(true).catch(() => {}); }, 3 * 3600_000).unref();
 app.get("/health", (req, res) => {
-  const demoHealth = { cap: DEMO_DAILY_CAP, perIp: DEMO_IP_DAILY, store: fbDb ? "firestore" : "memory" };
+  const demoHealth = { cap: DEMO_DAILY_CAP, perIp: DEMO_IP_DAILY, store: (fbDb && !demoStore.fsFails) ? "firestore" : "memory", fsFails: demoStore.fsFails, lastFailAt: demoStore.lastFailAt || null, lastErr: demoStore.lastErr || null };
   const now = Date.now();
   try { fbInit(); } catch (e) { noteCrash("fb-init", e); } /* lazy+eager both fine: it caches its verdict */
   const fbState = fbTried ? (fbAdmin ? "online" : (FB_PROJECT ? "package-missing" : "not-configured")) : "pending";

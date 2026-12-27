@@ -8,7 +8,10 @@
        budget (demo_budget_spent);
      · empty and over-long questions are refused without spending budget;
      · a failed model call refunds both counters;
-     · no account or token is needed; the origin gate still applies.
+     · no account or token is needed; the origin gate still applies;
+     · when Firestore is configured but every call fails, the counters fall back
+       to memory, the fallback shows in /health and /v1/demo/status (store
+       "memory", degraded true, fsFails > 0) and the per-IP limit still holds.
 
    Run: node demo-route.test.js        (a few seconds, no keys, no network)
 */
@@ -19,7 +22,10 @@ const os = require("os");
 const path = require("path");
 
 const PORT = 8879;
+const PORT_FS = 8880;
+let activePort = PORT;
 const LOG = path.join(os.tmpdir(), "aura-demo-route-" + Date.now() + ".jsonl");
+const LOG2 = path.join(os.tmpdir(), "aura-demo-route-fs-" + Date.now() + ".jsonl");
 let pass = 0, fail = 0;
 function ok(name, cond, extra) {
   if (cond) { pass++; console.log("  ok " + name); }
@@ -31,7 +37,7 @@ async function waitUp(ms) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     try {
-      const r = await fetch("http://127.0.0.1:" + PORT + "/health", { signal: AbortSignal.timeout(1500) });
+      const r = await fetch("http://127.0.0.1:" + activePort + "/health", { signal: AbortSignal.timeout(1500) });
       if (r.ok) return true;
     } catch (e) { /* not yet */ }
     await sleep(250);
@@ -42,7 +48,7 @@ async function waitUp(ms) {
 async function ask(question, ip, origin) {
   const headers = { "Content-Type": "application/json", Origin: origin === undefined ? "https://sourabh7300.github.io" : origin };
   if (ip) headers["X-Forwarded-For"] = ip;
-  const r = await fetch("http://127.0.0.1:" + PORT + "/v1/demo/ask", {
+  const r = await fetch("http://127.0.0.1:" + activePort + "/v1/demo/ask", {
     method: "POST",
     headers,
     body: JSON.stringify(question === undefined ? {} : { question }),
@@ -55,7 +61,12 @@ async function ask(question, ip, origin) {
 async function status(ip) {
   const headers = { Origin: "https://sourabh7300.github.io" };
   if (ip) headers["X-Forwarded-For"] = ip;
-  const r = await fetch("http://127.0.0.1:" + PORT + "/v1/demo/status", { headers, signal: AbortSignal.timeout(15000) });
+  const r = await fetch("http://127.0.0.1:" + activePort + "/v1/demo/status", { headers, signal: AbortSignal.timeout(15000) });
+  return { status: r.status, j: await r.json().catch(() => ({})) };
+}
+
+async function health() {
+  const r = await fetch("http://127.0.0.1:" + activePort + "/health", { signal: AbortSignal.timeout(5000) });
   return { status: r.status, j: await r.json().catch(() => ({})) };
 }
 
@@ -143,6 +154,55 @@ function readLog() {
   } finally {
     try { child.kill(); await new Promise(r => { child.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
     try { fs.unlinkSync(LOG); } catch (e) { /* no log written */ }
+  }
+
+  /* 9. Firestore configured but failing: counters fall back to memory and the
+     fallback is visible in /health and /v1/demo/status */
+  console.log("firestore failure fallback");
+  activePort = PORT_FS;
+  const child2 = spawn(process.execPath, ["-r", "./demo-fs-fail.stub.js", "-r", "./demo-route.stub.js", "server.js"], {
+    cwd: __dirname,
+    env: Object.assign({}, process.env, {
+      PORT: String(PORT_FS), AI_KEY_PRIMARY: "gsk_testkey1234567890", DEMO_STUB_LOG: LOG2,
+      DEMO_DAILY_CAP: "5", DEMO_IP_DAILY: "1",
+      FB_PROJECT: "aura-test", FB_EMAIL: "test@example.com",
+      FB_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n",
+      AURA_DEBUG: "", VISITOR_DAILY_CAP: "0", SQUAD_AUTOPILOT: "0", SQUAD_AUTO: "0", SQUAD_NONSTOP: "0"
+    }),
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let out2 = "";
+  child2.stdout.on("data", d => { out2 += d; });
+  child2.stderr.on("data", d => { out2 += d; });
+  try {
+    ok("the real server boots offline with a failing Firestore", await waitUp(45000), out2.slice(-300));
+    if (await waitUp(1)) {
+      await health(); /* first call runs fbInit, so fbDb exists and then fails */
+      await sleep(300);
+      const s0 = await status("10.1.0.1");
+      ok("status falls back to memory and marks degraded",
+        s0.status === 200 && s0.j.store === "memory" && s0.j.degraded === true && s0.j.fsFails > 0 &&
+        s0.j.used === 0 && s0.j.left === 5 && s0.j.cap === 5, s0.j);
+      const h = await health();
+      ok("/health demo shows memory store, fsFails and the last error",
+        h.j.demo && h.j.demo.store === "memory" && h.j.demo.fsFails > 0 &&
+        /simulated Firestore failure/.test(String(h.j.demo.lastErr || "")), h.j.demo);
+      const a1 = await ask("What is AURA?", "10.1.0.1");
+      ok("demo still answers during a Firestore outage",
+        a1.status === 200 && a1.j.ok === true && a1.j.answer === "AURA demo answer." &&
+        a1.j.demo && a1.j.demo.store === "memory", a1);
+      const s1 = await status("10.1.0.2");
+      ok("the memory counter holds the spent slot in this boot",
+        s1.j.used === 1 && s1.j.left === 4 && s1.j.store === "memory", s1.j);
+      const a2 = await ask("Second question from the same visitor", "10.1.0.1");
+      ok("the per-IP limit still applies in memory",
+        a2.status === 429 && a2.j.error === "demo_already_asked", a2);
+      ok("the server logged the firestore fallback",
+        /demo counters fall back to memory/.test(out2), out2.slice(-400));
+    }
+  } finally {
+    try { child2.kill(); await new Promise(r => { child2.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
+    try { fs.unlinkSync(LOG2); } catch (e) { /* no log written */ }
   }
   console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
   process.exit(fail ? 1 : 0);
