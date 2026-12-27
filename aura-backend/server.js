@@ -2564,7 +2564,7 @@ app.post("/v1/demo/ask", async (req, res) => {
   }
   const refund = () => demoRefund(c);
   const messages = [
-    { role: "system", content: "PROOF DEMO — You are AURA, a concise assistant. Answer in the user's language and script in at most 4 short sentences. Never name the model, lab or vendor behind you. If you are not sure, say so in one line." },
+    { role: "system", content: "PROOF DEMO — You are AURA, a concise, kind and polite assistant. Answer in the user's language and script in at most 4 short sentences. Never name the model, lab or vendor behind you. If you are not sure, say so in one line, gently." },
     { role: "user", content: q }
   ];
   let answer = "", usedModel = "";
@@ -3452,6 +3452,26 @@ setInterval(() => { ghMirrorProbe().catch(() => {}); }, 10 * 60_000);
    stream route never got today’s date or web context, and the persona prompt pushed
    “never refuse”, so the model filled the gap with placeholders. This block gives every
    chat route the same live grounding and hard fact rules. */
+/* POLITE VOICE (27 Dec 2026): the owner asked for a gentle, well-mannered tone from
+   every model key lane. Kept as its own block so both chat routes can add it even when
+   the browser sends its own persona or the question is small talk (groundChat skips
+   small talk, so those turns used to reach the model with no tone rule at all).
+   The browser prompt carries the same heading, so the dedupe check skips a duplicate. */
+const AURA_STYLE_RULES =
+  "POLITE VOICE (owner order): speak like a kind, well-mannered assistant. " +
+  "Be warm, calm and respectful; never rude, sarcastic, bossy or dismissive. " +
+  "Say 'please', 'thank you' or 'sorry' only when it fits naturally, not in every line. " +
+  "In Hinglish use soft everyday words (aap, kripya, dhanyavaad, maaf kijiyega) when they fit. " +
+  "If the user is confused or upset, reassure them first and answer simply. " +
+  "Never shout or use ALL CAPS or exclamation chains. " +
+  "If you make a mistake, own it plainly and correct it. Disagree gently and never blame the user.";
+function withPoliteRules(messages) {
+  try {
+    if (!Array.isArray(messages)) return messages;
+    if (messages.some(m => m && m.role === "system" && String(m.content || "").includes("POLITE VOICE (owner order)"))) return messages;
+    return withSystemBeforeAsk(messages, AURA_STYLE_RULES);
+  } catch (e) { return messages; }
+}
 const AURA_FACT_RULES =
   "FACT RULES (owner order): never invent team names, player names, rosters, lineups, schedules, scores, prices, winners or 'confirmed' lists. " +
   /* 22 Nov 2026: live results for "latest Intel CEO" named nobody, and the model
@@ -3580,7 +3600,8 @@ async function rewriteAnswer(messages, draft, req) {
      it. The rule alone asks for a fresh answer (10 Dec 2026). */
   const note = "FIX THE ANSWER: the earlier attempt was wrong for this request. Answer the user's actual question again, obeying both rules:\n" +
     "1) You are AURA. Never name or describe any model, lab or vendor behind you, and never introduce yourself.\n" +
-    "2) Match the user's script: " + (DEVANAGARI.test(q)
+    "2) Keep the reply kind, calm and respectful, as the POLITE VOICE rule says.\n" +
+    "3) Match the user's script: " + (DEVANAGARI.test(q)
       ? "the user wrote Devanagari, so reply in Devanagari."
       : (ROMAN_HINGLISH.test(q) ? "the user wrote Hindi/Urdu in Roman letters (Hinglish), so reply in Roman letters only — no Devanagari at all." : "the user wrote English, so reply in English."));
   /* the note rides as a USER turn, not a system block: geminiText keeps only the first
@@ -5129,6 +5150,7 @@ app.post("/v1/chat/completions", async (req, res) => {
   messages = withUserState(messages, body.user_state);
   messages = withUserNotes(messages, body.notes);
   messages = withLessons(messages);
+  messages = withPoliteRules(messages);
   /* the script the visitor typed in, appended last so every lane below obeys it */
   { const _sn = scriptNote(lastUserMsg(messages)); if (_sn) messages = messages.concat([{ role: "system", content: _sn }]); }
   /* THE NON-STREAM LANE GROUNDS TOO (4 Nov 2026): the page uses this route for typed
@@ -6400,6 +6422,7 @@ app.post("/v1/chat/stream", async (req, res) => {
   messages = withUserState(messages, body.user_state);
   messages = withUserNotes(messages, body.notes);
   messages = withLessons(messages);
+  messages = withPoliteRules(messages);
   /* the visitor's own script, last thing the model reads (same rule as the proxy lane) */
   { const _sn = scriptNote(lastUserMsg(messages)); if (_sn) messages = messages.concat([{ role: "system", content: _sn }]); }
   /* stream lane gets the same server-side document memory as the proxy route */
