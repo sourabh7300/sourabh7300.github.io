@@ -174,21 +174,114 @@ function page(opts) {
     nav.tabs button{flex:1;padding:8px 6px;font-size:12.5px}
   }
 </style>
+<style nonce="${nonce}">
+  /* AURA brand redesign (28 Dec 2026): deep-space shell, cyan/violet accents, sidebar nav. */
+  :root{
+    --bg:#05060c; --bg2:#080b16; --panel:#0d1424; --panel2:#0a101d; --line:#1b2944;
+    --ink:#eaf2ff; --muted:#8a9bbd; --accent:#3fd0ff; --accent2:#7b5cff;
+    --good:#37d399; --warn:#ffc857; --bad:#ff6b81;
+  }
+  body{background:
+      radial-gradient(900px 520px at -10% -10%,rgba(63,208,255,.16),transparent 60%),
+      radial-gradient(760px 480px at 110% 0%,rgba(123,92,255,.16),transparent 60%),
+      var(--bg)}
+  a{color:var(--accent)}
+  .shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+  .side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;padding:22px 16px;
+    border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(10,16,30,.96),rgba(5,7,14,.98));
+    backdrop-filter:blur(8px);overflow-y:auto}
+  .mark{background:linear-gradient(145deg,#3fd0ff,#7b5cff);color:#04101f;box-shadow:0 6px 18px rgba(63,208,255,.3)}
+  .side-status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);
+    padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(8,12,22,.7)}
+  .main{min-width:0;padding:22px 28px 56px}
+  header.top{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:12px 0 16px;background:linear-gradient(180deg,rgba(5,6,12,.94),rgba(5,6,12,.55) 75%,transparent);
+    backdrop-filter:blur(6px)}
+  .page-title h1{margin:0;font-size:21px;letter-spacing:-.01em}
+  .page-title p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  nav.tabs.sidenav{display:flex;flex-direction:column;gap:4px;width:auto;max-width:none;margin:0;padding:0;
+    border:0;border-radius:0;background:transparent}
+  nav.tabs.sidenav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:10px 12px;
+    border-radius:10px;font-size:13.5px;position:relative;white-space:nowrap}
+  nav.tabs.sidenav button::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.45;flex:none}
+  nav.tabs.sidenav button:hover{background:rgba(63,208,255,.08);color:var(--ink)}
+  nav.tabs.sidenav button[aria-selected="true"]{background:linear-gradient(90deg,rgba(63,208,255,.16),rgba(123,92,255,.12));
+    color:#fff;box-shadow:inset 0 0 0 1px rgba(63,208,255,.35)}
+  nav.tabs.sidenav button[aria-selected="true"]::before{background:var(--accent);opacity:1;box-shadow:0 0 0 3px rgba(63,208,255,.16)}
+  .navbadge{margin-left:auto;font:11px/1.5 var(--mono);padding:1px 6px;border-radius:999px;
+    background:rgba(255,107,129,.14);color:#ffb3bf;border:1px solid rgba(255,107,129,.35)}
+  .navbadge.info{background:rgba(63,208,255,.14);color:#a9ebff;border-color:rgba(63,208,255,.3)}
+  .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+  .side-foot a{color:var(--accent);text-decoration:none}
+  .panel{animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  button.primary{background:linear-gradient(180deg,#8b6dff,#5f42d6);border-color:#7b5cff;box-shadow:0 8px 22px rgba(123,92,255,.26)}
+  .card{background:linear-gradient(180deg,rgba(16,24,42,.92),rgba(9,14,25,.96));border-color:var(--line);
+    border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+  .stat .v{color:#fff}
+  .stat .k{color:#93a6c9}
+  .stat::before{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .row{background:rgba(8,13,24,.7)}
+  .empty{background:rgba(8,13,24,.4)}
+  .chip{border-color:var(--line);background:rgba(10,16,30,.82)}
+  .pill.info{color:#a9ebff;background:rgba(63,208,255,.12);border-color:rgba(63,208,255,.3)}
+  .tablewrap{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:12px}
+  .tablewrap table{margin:0}
+  .tablewrap th,.tablewrap td{padding:11px 12px}
+  .banner{position:sticky;top:62px;z-index:5}
+  .login{max-width:430px;margin:8vh auto 0}
+  #setupView{max-width:780px;margin:6vh auto 0}
+  .bars .bar{background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .avatar{background:linear-gradient(145deg,#1f3154,#141d34);border-color:#2c4674;color:#bfe9ff}
+  .tag{color:#9fe9ff;border-color:#1f4c5e;background:#0a2028}
+  .bar{background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .tl .bullet.bot{background:var(--accent2);box-shadow:0 0 0 3px rgba(123,92,255,.16)}
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr}
+    .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px 12px}
+    nav.tabs.sidenav{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:2px}
+    nav.tabs.sidenav button{width:auto;flex:0 0 auto;padding:8px 11px}
+    .navbadge{margin-left:6px}
+    .side-foot{display:none}
+    .main{padding:14px 12px 44px}
+    header.top{padding:8px 0 12px}
+    .banner{top:0}
+    .page-title h1{font-size:18px}
+  }
+</style>
 </head>
 <body>
-<div class="wrap">
-
-  <header class="top">
+<div class="shell">
+  <aside class="side">
     <div class="brand"><span class="mark">A</span><span>AURA<br><small>Control Room</small></span></div>
-    <span id="dot" class="dot" aria-hidden="true"></span>
+    <div class="side-status"><span id="dot" class="dot bad" aria-hidden="true"></span><span id="sideState">signed out</span></div>
+    <nav class="tabs sidenav hidden" role="tablist" id="tabs" aria-label="Control room sections">
+      <button id="tabbtn-overview" role="tab" data-tab="overview" aria-selected="true" aria-controls="tab-overview">Overview<span class="navbadge info hidden" id="attnCount"></span></button>
+      <button id="tabbtn-bots" role="tab" data-tab="bots" aria-selected="false" aria-controls="tab-bots">Bots<span class="navbadge hidden" id="botCount"></span></button>
+      <button id="tabbtn-people" role="tab" data-tab="people" aria-selected="false" aria-controls="tab-people">People</button>
+      <button id="tabbtn-integrations" role="tab" data-tab="integrations" aria-selected="false" aria-controls="tab-integrations">Integrations</button>
+      <button id="tabbtn-diag" role="tab" data-tab="diag" aria-selected="false" aria-controls="tab-diag">Diagnostics</button>
+      <button id="tabbtn-security" role="tab" data-tab="security" aria-selected="false" aria-controls="tab-security">Security</button>
+      <button id="tabbtn-logs" role="tab" data-tab="logs" aria-selected="false" aria-controls="tab-logs">Logs</button>
+    </nav>
+    <div class="side-foot">
+      <a href="/live" target="_blank" rel="noreferrer noopener">public /live</a>
+      <a href="/health" target="_blank" rel="noreferrer noopener">public /health</a>
+      <span>No secrets on this page.</span>
+      <span id="lastRefresh"></span>
+    </div>
+  </aside>
+  <main class="main">
+  <header class="top">
+    <div class="page-title"><h1 id="pageTitle">Control Room</h1><p id="pageSub">Sign in to see the live state.</p></div>
+    <span class="spacer"></span>
     <span class="chip" id="buildChip">build ${build || "—"}</span>
     <span class="chip" id="who"><span class="muted">signed out</span></span>
-    <span class="spacer"></span>
     <button id="refreshBtn" class="ghost hidden">Refresh</button>
     <button id="outBtn" class="ghost hidden">Sign out</button>
   </header>
 
-  <div id="banner" class="banner bad hidden" role="alert"></div>
+  <div id="banner" class="banner bad hidden" role="alert" aria-live="polite"></div>
 
   <!-- ---------- setup ---------- -->
   <section id="setupView" class="card hidden">
@@ -236,17 +329,7 @@ function page(opts) {
 
   <!-- ---------- console ---------- -->
   <section id="appView" class="hidden">
-    <nav class="tabs" role="tablist" id="tabs">
-      <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
-      <button role="tab" data-tab="bots" aria-selected="false">Bots</button>
-      <button role="tab" data-tab="people" aria-selected="false">People</button>
-      <button role="tab" data-tab="integrations" aria-selected="false">Integrations</button>
-      <button role="tab" data-tab="diag" aria-selected="false">Diagnostics</button>
-      <button role="tab" data-tab="security" aria-selected="false">Security</button>
-      <button role="tab" data-tab="logs" aria-selected="false">Logs</button>
-    </nav>
-
-    <div id="tab-overview">
+    <div id="tab-overview" class="panel" role="tabpanel" aria-labelledby="tabbtn-overview">
       <div class="grid stats" id="statGrid"></div>
       <div class="grid two mt14">
         <div class="card">
@@ -263,7 +346,7 @@ function page(opts) {
       </div>
     </div>
 
-    <div id="tab-bots" class="hidden">
+    <div id="tab-bots" class="panel hidden" role="tabpanel" aria-labelledby="tabbtn-bots">
       <div class="grid stats" id="botGrid"></div>
       <div class="card mt14">
         <div class="cardhead">
@@ -305,27 +388,27 @@ function page(opts) {
       </div>
     </div>
 
-    <div id="tab-people" class="hidden">
+    <div id="tab-people" class="panel hidden" role="tabpanel" aria-labelledby="tabbtn-people">
       <div class="card">
         <h2>Who is using AURA</h2>
         <div id="peopleNote" class="muted fine">Loading the registry…</div>
-        <table class="mt14"><thead><tr><th>Person</th><th>Role</th><th>Last seen</th><th>Answers</th></tr></thead>
-        <tbody id="peopleBody"></tbody></table>
+        <div class="tablewrap"><table><thead><tr><th>Person</th><th>Role</th><th>Last seen</th><th>Answers</th></tr></thead>
+        <tbody id="peopleBody"></tbody></table></div>
       </div>
     </div>
 
-    <div id="tab-integrations" class="hidden">
+    <div id="tab-integrations" class="panel hidden" role="tabpanel" aria-labelledby="tabbtn-integrations">
       <div class="card">
         <h2>What this service is wired to</h2>
-        <table><thead><tr><th>Integration</th><th>Status</th><th>Needs</th><th>Note</th></tr></thead>
-        <tbody id="intBody"></tbody></table>
+        <div class="tablewrap"><table><thead><tr><th>Integration</th><th>Status</th><th>Needs</th><th>Note</th></tr></thead>
+        <tbody id="intBody"></tbody></table></div>
         <p class="muted fine">
           Values are never shown here — only whether an integration is present and answering.
         </p>
       </div>
     </div>
 
-    <div id="tab-diag" class="hidden">
+    <div id="tab-diag" class="panel hidden" role="tabpanel" aria-labelledby="tabbtn-diag">
       <div class="card">
         <h2>Prove it before a user finds out</h2>
         <p class="muted top0">Runs the real lanes on this server: health, the quantum engine and its drift guard, the key bank, accounts, search, push and the GitHub lane.</p>
@@ -334,7 +417,7 @@ function page(opts) {
       </div>
     </div>
 
-    <div id="tab-security" class="hidden">
+    <div id="tab-security" class="panel hidden" role="tabpanel" aria-labelledby="tabbtn-security">
       <div class="grid two">
         <div class="card">
           <h2>This session</h2>
@@ -357,26 +440,19 @@ function page(opts) {
       </div>
     </div>
 
-    <div id="tab-logs" class="hidden">
+    <div id="tab-logs" class="panel hidden" role="tabpanel" aria-labelledby="tabbtn-logs">
       <div class="card">
         <h2>Control-room audit</h2>
-        <table><thead><tr><th>When</th><th>Action</th><th>Outcome</th><th>Note</th></tr></thead>
-        <tbody id="auditBody"></tbody></table>
+        <div class="tablewrap"><table><thead><tr><th>When</th><th>Action</th><th>Outcome</th><th>Note</th></tr></thead>
+        <tbody id="auditBody"></tbody></table></div>
       </div>
       <div class="card mt14">
         <h2>Server crashes</h2>
         <div id="crashOut" class="list mt14"></div>
       </div>
     </div>
-
-    <div class="foot">
-      <span>Control room · no secrets on this page</span>
-      <span>·</span>
-      <a href="/health" target="_blank" rel="noreferrer noopener">public /health</a>
-      <span>·</span>
-      <span id="lastRefresh" class="muted"></span>
-    </div>
   </section>
+  </main>
 </div>
 
 <script nonce="${nonce}">
@@ -453,13 +529,29 @@ function page(opts) {
     return m ? decodeURIComponent(m[1]) : "";
   }
 
+  var TAB_META = {
+    overview: ["Overview", "Live state of this service, needs-attention list and the crew at a glance."],
+    bots: ["Bots", "Real findings from the maintenance crew, fixes shipped today and autopilot."],
+    people: ["People", "Who is using AURA and when they were last active."],
+    integrations: ["Integrations", "What this service is wired to — presence and status only, never values."],
+    diag: ["Diagnostics", "Run the real lanes on demand and see pass or fail with timings."],
+    security: ["Security", "This session, how the room is guarded, and hosts calling this backend."],
+    logs: ["Logs", "Control-room audit trail, server crashes and login throttle state."]
+  };
+
   function renderBoot(cfg){
     S.configured = !!(cfg && cfg.configured);
     S.token = !!(cfg && cfg.token);
     $("dot").className = "dot bad";
     show($("appView"), false);
+    show($("tabs"), false);
     show($("refreshBtn"), false);
     show($("outBtn"), false);
+    $("sideState").textContent = "signed out";
+    $("pageTitle").textContent = "Control Room";
+    $("pageSub").textContent = "Sign in to see the live state.";
+    $("who").innerHTML = '<span class="muted">signed out</span>';
+    $("lastRefresh").textContent = "";
     if(!S.configured && !S.token){
       show($("setupView"), true);
       show($("setupToken"), false);
@@ -481,15 +573,33 @@ function page(opts) {
   }
 
   function signedIn(on, who){
-    if(on) show($("setupView"), false);
     show($("appView"), on);
-    show($("loginView"), !on && S.configured);
+    show($("tabs"), on);
     show($("refreshBtn"), on);
     show($("outBtn"), on);
     if(on){
+      show($("setupView"), false);
+      show($("loginView"), false);
       $("dot").className = "dot";
+      $("sideState").textContent = "signed in";
       $("who").textContent = who || "";
+    } else {
+      /* account-only mode has no password form: show the "open from AURA" steps again */
+      show($("setupView"), !S.configured && !!S.token);
+      show($("loginView"), !!S.configured);
+      $("dot").className = "dot bad";
+      $("sideState").textContent = "signed out";
+      $("who").innerHTML = '<span class="muted">signed out</span>';
+      $("pageTitle").textContent = "Control Room";
+      $("pageSub").textContent = "Sign in to see the live state.";
+      $("lastRefresh").textContent = "";
     }
+  }
+
+  function expire(){
+    S.csrf = ""; S.user = ""; S.squad = null;
+    signedIn(false);
+    banner("Session ended — sign in again.", "warn");
   }
 
   function stat(label, value, note){
@@ -533,6 +643,15 @@ function page(opts) {
     var qnote = "";
     if(q && q.maxQubits) qnote = "quantum engine: " + q.maxQubits + " qubits · " + q.maxShots + " shots max";
     $("lastRefresh").textContent = "refreshed " + new Date().toLocaleTimeString() + (qnote ? " · " + qnote : "");
+    var bc = $("botCount"), ac = $("attnCount");
+    if(bc){
+      bc.textContent = String(bugs.open || 0);
+      show(bc, (bugs.open || 0) > 0);
+    }
+    if(ac){
+      ac.textContent = String(list.length);
+      show(ac, list.length > 0);
+    }
   }
 
   function peopleOf(d){
@@ -705,7 +824,10 @@ function page(opts) {
         if(d.skipped) done += " — " + d.skipped;
         banner(done, "good");
       })
-      .catch(function(e){ banner(e.message || "That action failed.", "bad"); })
+      .catch(function(e){
+        if(e && e.status === 401){ expire(); return; }
+        banner((e && e.message) || "That action failed.", "bad");
+      })
       .then(function(){
         S.busy = false;
         btns.forEach(function(id){ var b = $(id); if(b) b.disabled = false; });
@@ -794,22 +916,34 @@ function page(opts) {
     banner("");
     return loadOverview().then(function(d){
       renderPeople(d);
-      renderSites(d);
+      /* the hosts list lives inside the overview payload, not at the top level */
+      renderSites((d && d.overview) || {});
       if(S.tab === "bots") return loadSquad();
       if(S.tab === "integrations") return api("/api/admin/integrations").then(function(d){ renderIntegrations(d.rows); });
       if(S.tab === "logs") return api("/api/admin/logs").then(renderLogs);
       if(S.tab === "security") return api("/api/admin/session").then(renderSession);
       return null;
-    }).catch(function(e){ banner(e.message || "Could not refresh.", e.status === 401 ? "warn" : "bad"); });
+    }).catch(function(e){
+      if(e && e.status === 401){ expire(); return; }
+      banner((e && e.message) || "Could not refresh.", "bad");
+    });
   }
 
   function setTab(name){
+    if(!TAB_META[name]) name = "overview";
     S.tab = name;
     ["overview","bots","people","integrations","diag","security","logs"].forEach(function(t){
       show($("tab-" + t), t === name);
       var b = document.querySelector('[data-tab="' + t + '"]');
       if(b) b.setAttribute("aria-selected", t === name ? "true" : "false");
     });
+    $("pageTitle").textContent = TAB_META[name][0];
+    $("pageSub").textContent = TAB_META[name][1];
+    /* keep the chosen tab in the URL, but never touch the #t= owner token */
+    if(location.hash && location.hash.indexOf("#t=") !== 0){
+      try{ history.replaceState(null, "", location.pathname + location.search + "#" + name); }catch(e){}
+    }
+    if(window.scrollY > 0) window.scrollTo(0, 0);
     refresh();
   }
 
@@ -862,27 +996,33 @@ function page(opts) {
     $("checkOut").innerHTML = '<div class="muted">Running…</div>';
     api("/api/admin/selfcheck", { method: "POST", csrf: true })
       .then(function(d){ renderCheck(d); })
-      .catch(function(e){ $("checkOut").innerHTML = '<div class="banner bad">' + esc(e.message) + "</div>"; })
+      .catch(function(e){
+        if(e && e.status === 401){ expire(); return; }
+        $("checkOut").innerHTML = '<div class="banner bad">' + esc(e.message) + "</div>";
+      })
       .then(function(){ btn.disabled = false; });
   });
 
-  function enter(d){
+  function enter(d, tab){
     S.csrf = (d && d.csrf) || "";
     S.user = (d && d.user) || "";
     signedIn(true, "signed in as " + S.user);
     banner("");
-    setTab("overview");
+    setTab(TAB_META[tab] ? tab : "overview");
   }
 
   /* boot: the hash token first (AURA's Control room button), then an existing session */
   var hashToken = tokenFromHash();
-  if(hashToken) history.replaceState(null, "", location.pathname + location.search);
+  var savedTab = String(location.hash || "").replace(/^#/, "");
+  if(hashToken || !TAB_META[savedTab]){
+    if(hashToken) history.replaceState(null, "", location.pathname + location.search);
+  }
 
   api("/api/admin/config-status").then(function(cfg){
     renderBoot(cfg);
     if(hashToken){
       return api("/api/admin/login-token", { method: "POST", body: { idToken: hashToken } })
-        .then(enter)
+        .then(function(d){ enter(d, savedTab); })
         .catch(function(e){
           banner((e && e.message) || "That sign-in was not accepted — open the Control room from AURA again.");
           show($("setupView"), !S.configured);
@@ -890,7 +1030,7 @@ function page(opts) {
     }
     if(!S.configured && !S.token) return;
     return api("/api/admin/session").then(function(s){
-      if(s.signedIn) enter(s);
+      if(s.signedIn) enter(s, savedTab);
       else if(S.configured) signedIn(false);
     });
   }).catch(function(e){

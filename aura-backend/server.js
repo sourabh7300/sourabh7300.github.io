@@ -819,6 +819,27 @@ async function readPeople(force) {
 
 const ADMIN = require("./admin");
 const BOTDESK = require("./botdesk");
+const LIVE_UI = require("./live-ui");
+/* one shared read of the bot board: the Control Room and the public /live page
+   use the same real signals, so the showcase can never tell a nicer story. */
+async function readSquadBoard() {
+  let snap = null;
+  try { snap = await autopilot.snapshot(); } catch (e) { snap = null; }
+  return BOTDESK.board({
+    now: Date.now(),
+    squad: snap,
+    health: {
+      keysTotal: KEY_POOL.length,
+      keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > Date.now())).length,
+      vision: !!GEMINI_API_KEY,
+      claude: CLAUDE.status(),
+      build: BUILD, srcBuild: SRC_BUILD,
+      bootStage: BOOT.stage, bootErr: BOOT.err,
+      crashes: bootCrashes,
+      accounts: !!fbAdmin
+    }
+  });
+}
 const ADMIN_ROOM = ADMIN.create({
   env: process.env,
   build: () => BUILD,
@@ -835,24 +856,7 @@ const ADMIN_ROOM = ADMIN.create({
   people: () => readPeople(false),
   /* BOT DESK — the maintenance crew, read from the SAME autopilot state the timer
      drives. No extra IO: the board is a pure function of that state + health. */
-  squad: async () => {
-    let snap = null;
-    try { snap = await autopilot.snapshot(); } catch (e) { snap = null; }
-    return BOTDESK.board({
-      now: Date.now(),
-      squad: snap,
-      health: {
-        keysTotal: KEY_POOL.length,
-        keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > Date.now())).length,
-        vision: !!GEMINI_API_KEY,
-        claude: CLAUDE.status(),
-        build: BUILD, srcBuild: SRC_BUILD,
-        bootStage: BOOT.stage, bootErr: BOOT.err,
-        crashes: bootCrashes,
-        accounts: !!fbAdmin
-      }
-    });
-  },
+  squad: readSquadBoard,
   /* the four buttons on the Bots tab. Each one runs the real lane and journals
      what actually happened — never a canned "all good". */
   squadRun: async (action) => {
@@ -1020,6 +1024,73 @@ app.use(ADMIN_ROOM.router);
 if (!ADMIN_ROOM.config.configured) console.warn("[admin] control room closed: " + ADMIN_ROOM.config.error);
 else console.log("[admin] control room at /admin (password source: " + ADMIN_ROOM.config.source + ")");
 
+/* ================= AURA LIVE — the public showpiece at /live =================
+   Open like /health: no session, no writes. It reads the SAME board as the Control
+   Room and exposes only a safe summary: counts, presence booleans and the ship log.
+   No key value, no env name, no host list, no session detail, no admin route. */
+const LIVE_ROOM = LIVE_UI.create({
+  build: () => BUILD,
+  data: async () => {
+    const now = Date.now();
+    const board = await readSquadBoard();
+    const liveKeys = KEY_POOL.filter(k => !(keyCool.get(k) > now)).length;
+    let search = "off";
+    try { search = String(searchProvider() || "off"); } catch (e) { search = "unknown"; }
+    const pushReady = (function () {
+      const p = String(process.env.VAPID_PUBLIC || "").trim(), s = String(process.env.VAPID_PRIVATE || "").trim();
+      return !!p && !!s && p.length === 87 && s.length === 43;
+    })();
+    let claudeOk = false;
+    try { const c = CLAUDE.status(); claudeOk = !!(CLAUDE.available() && c && c.workspace); } catch (e) { claudeOk = false; }
+    let maxQubits = 0, maxShots = 0;
+    try { maxQubits = quantumLane.MAX_QUBITS; maxShots = quantumLane.MAX_SHOTS; } catch (e) {}
+    const lanes = [
+      { id: "boot", name: "Boot completed", ok: BOOT.stage === "ready",
+        detail: BOOT.stage === "ready" ? "the service reached its ready state" : "boot has not finished yet" },
+      { id: "build", name: "Build matches source", ok: BUILD === SRC_BUILD,
+        detail: "live build " + BUILD + " · source " + SRC_BUILD },
+      { id: "keys", name: "AI key bank", ok: liveKeys > 0,
+        detail: liveKeys + " of " + KEY_POOL.length + " key(s) available (counts only)" },
+      { id: "search", name: "Web search", ok: !/none|off|unknown/i.test(search),
+        detail: /none|off|unknown/i.test(search) ? "no provider answering" : "provider " + search },
+      { id: "vision", name: "Vision and speech-to-text", ok: !!GEMINI_API_KEY,
+        detail: GEMINI_API_KEY ? "photo questions and speech-to-text ready" : "browser fallback only" },
+      { id: "accounts", name: "Account sign-in", ok: !!fbAdmin,
+        detail: fbAdmin ? "account sign-in online" : "sign-in is off on this service" },
+      { id: "push", name: "Push notifications", ok: pushReady,
+        detail: pushReady ? "notification keys present" : "notifications are off" },
+      { id: "reserve", name: "Reserve brain", ok: claudeOk,
+        detail: claudeOk ? "second brain is scoped and ready" : "reserve lane is off" },
+      { id: "autopilot", name: "Maintenance autopilot", ok: !!(board.loaded && board.enabled),
+        detail: board.enabled ? "cycle " + (board.cyclesToday || 0) + "/" + (board.budget || 0) + " today" : (board.loaded ? "autopilot is off" : "board not loaded yet") }
+    ];
+    const hex = function (s) { return String(s || "").replace(/[^a-z0-9 _.-]/gi, "").slice(0, 120); };
+    return {
+      build: BUILD, srcBuild: SRC_BUILD,
+      uptime: Math.round(process.uptime()),
+      started: new Date(now - process.uptime() * 1000).toISOString(),
+      crashes: bootCrashes.length,
+      lessons: LESSONS ? LESSONS.stats() : { lessons: 0, repeated: 0 },
+      quantum: { maxQubits: maxQubits, maxShots: maxShots },
+      keys: { total: KEY_POOL.length, live: liveKeys },
+      lanes: lanes,
+      lanesGreen: lanes.filter(l => l.ok).length,
+      lanesTotal: lanes.length,
+      bots: (board.bots || []).map(b => ({ id: b.id, name: b.name, role: b.role, glyph: b.glyph, state: b.state, line: b.line, lane: b.lane })),
+      counts: board.counts || { open: 0, high: 0, med: 0, low: 0 },
+      fixes: (board.fixes || []).slice(0, 10).map(f => ({ at: f.at, bot: hex(f.bot), what: hex(f.what), result: hex(f.result), source: f.source })),
+      bars: board.bars || [],
+      progress: board.progress || { done: 0, total: 0 },
+      queue: board.queue || 0,
+      cyclesToday: board.cyclesToday || 0,
+      budget: board.budget || 0,
+      autopilot: { loaded: !!board.loaded, enabled: !!board.enabled, paused: hex(board.paused) }
+    };
+  }
+});
+app.use(LIVE_ROOM.router);
+console.log("[live] public showpiece at /live");
+
 /* PRIVATE GATE — the backend is reachable by URL (static sites call it directly
    from the visitor's browser), but it serves ONLY its own sites: browsers identify
    themselves with the Origin header, and the owner's tools with X-AURA-Key.
@@ -1055,7 +1126,7 @@ app.use((req, res, next) => {
   const okOrigin = ALLOW_ORIGINS.includes(origin) || ANNA_HOST.test(origin) || origin === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   /* count the caller before deciding, so a rejected stranger still appears in the report */
   try { ORIGINS.track(SITE_HITS, origin); } catch (e) { dbg(e); }
-  if (req.path === "/health" || req.path === "/" || req.path === "/v1/ping" || req.path === "/v1/identity" || req.path === "/v1/capabilities" || req.path === "/v1/scorecard" || req.path === "/v1/metrics" || req.path === "/v1/social/radar" || req.path === "/v1/squad/beat") {
+  if (req.path === "/health" || req.path === "/" || req.path === "/live" || req.path === "/api/live" || req.path === "/v1/ping" || req.path === "/v1/identity" || req.path === "/v1/capabilities" || req.path === "/v1/scorecard" || req.path === "/v1/metrics" || req.path === "/v1/social/radar" || req.path === "/v1/squad/beat") {
     /* public paths still need CORS headers or browsers block the boot ping */
     if (okOrigin) { res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin"); }
     /* the app itself saves chats/notes with PUT and wipes them with DELETE —
@@ -1734,7 +1805,11 @@ async function withRagContext(messages, req) {
     if (messages.some(m => m && typeof m.content === "string" && m.content.includes("THE USER'S OWN DOCUMENTS"))) return messages;
     const ask = [...messages].reverse().find(m => m && m.role === "user" && typeof m.content === "string" && m.content.trim());
     if (!ask || String(ask.content).length < 4) return messages;
-    const hits = await RAG.retrieve(ragOwner(req), ask.content, 5);
+    /* the page sends the whole thread inside one user message; retrieving with that
+       blob diluted the real question with old turns and date lines. Ask the same
+       topic-aware helper the web lane uses (28 Dec 2026). */
+    const query = (typeof searchQuery === "function" && searchQuery(messages)) || currentAsk(ask.content) || ask.content;
+    const hits = await RAG.retrieve(ragOwner(req), query, 5);
     if (!hits.length) return messages;
     return withSystemBeforeAsk(messages, RAG.contextBlock(hits));
   } catch (e) { return messages; }
@@ -6425,8 +6500,10 @@ app.post("/v1/chat/stream", async (req, res) => {
   messages = withPoliteRules(messages);
   /* the visitor's own script, last thing the model reads (same rule as the proxy lane) */
   { const _sn = scriptNote(lastUserMsg(messages)); if (_sn) messages = messages.concat([{ role: "system", content: _sn }]); }
-  /* stream lane gets the same server-side document memory as the proxy route */
-  messages = await deadline(withRagContext(messages, req), 1200, messages);
+  /* stream lane gets the same server-side document memory as the proxy route.
+     1.2s cut off the first query while the embedding call was still running, so an
+     uploaded document produced no context and the answer ignored the file (28 Dec 2026). */
+  messages = await deadline(withRagContext(messages, req), 4000, messages);
   if (process.env.AURA_DEBUG) console.log("[timing] rag " + (Date.now() - __t0) + "ms");
   /* NO EVIDENCE, NO "LATEST" IN THE STREAM LANE (4 Dec 2026): the app reads this lane,
      and here a token cannot be un-sent, so the guard sits BEFORE the model. A moving
@@ -6589,7 +6666,6 @@ app.post("/v1/chat/stream", async (req, res) => {
         while (!closed) {
           const { done, value } = await reader.read();
           if (done) break;
-          if (derailed) { try { await reader.cancel(); } catch (e) { dbg(e); } break; }
           if (derailed) { try { await reader.cancel(); } catch (e) { dbg(e); } break; }
           buf += dec.decode(value, { stream: true });
           const lines = buf.split("\n"); buf = lines.pop() || "";

@@ -267,6 +267,28 @@ function createRag(opts) {
   function words(s) {
     return String(s || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097F\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
   }
+  /* LIGHT STEMMING (28 Dec 2026): exact-word overlap missed "refund" vs "refunds" and
+     "policy" vs "policies" on ordinary questions. Only the suffix shape is folded so
+     numbers, ids and Hinglish words stay intact. */
+  function stem(w) {
+    let s = String(w || "");
+    if (s.length <= 3) return s;
+    if (/ies$/.test(s) && s.length > 4) return s.slice(0, -3) + "y";
+    if (/(sses|ches|shes|xes|zes)$/.test(s)) return s.slice(0, -2);
+    if (/s$/.test(s) && !/(ss|us|is)$/.test(s)) s = s.slice(0, -1);
+    if (s.length > 5 && /ing$/.test(s)) s = s.slice(0, -3);
+    else if (s.length > 4 && /ed$/.test(s)) s = s.slice(0, -2);
+    return s;
+  }
+  function terms(s) {
+    const out = new Set();
+    for (const w of words(s)) {
+      out.add(w);
+      const st = stem(w);
+      if (st && st.length > 2) out.add(st);
+    }
+    return out;
+  }
   async function retrieve(owner, question, k) {
     const q = String(question || "").trim();
     if (!q) return [];
@@ -274,20 +296,37 @@ function createRag(opts) {
     if (!b.files.size) return [];
     const [qv] = await embedBatch([q]);
     const qw = [...new Set(words(q))];
-    /* HYBRID: a semantic score alone is unreliable on the hashed fallback engine and
-       still misses exact nouns (order ids, scheme names) even with Gemini vectors. The
-       lexical overlap is what makes "refund policy" find the refund paragraph. */
+    const qterms = [...terms(q)];
+    /* IDF-WEIGHTED LEXICAL MATCH + PHRASE BONUS (28 Dec 2026, researched hybrid-RAG
+       pattern): rare words ("canberra", an order id) matter more than common ones
+       ("days", "capital"), and an exact phrase outranks scattered words. Without this
+       a generic chunk sharing two common words could beat the one true paragraph. */
+    const all = [];
+    for (const f of b.files.values()) for (const c of f.chunks) all.push({ f: f, c: c });
+    const N = all.length || 1;
+    const df = new Map();
+    if (qterms.length) {
+      for (const row of all) {
+        const ct = terms(row.c.t);
+        for (const t of qterms) if (ct.has(t)) df.set(t, (df.get(t) || 0) + 1);
+      }
+    }
+    const idf = t => Math.log(1 + (N - (df.get(t) || 0) + 0.5) / ((df.get(t) || 0) + 0.5));
+    const totalW = qterms.reduce((n, t) => n + idf(t), 0) || 1;
+    const qPhrase = qw.join(" ");
     const minScore = engine.name === "gemini" ? 0.22 : 0.06;
     const scored = [];
-    for (const f of b.files.values()) {
-      for (const c of f.chunks) {
-        const v = c.v instanceof Float32Array ? c.v : dequantise(Buffer.from(c.v || [], "base64"));
-        const cw = new Set(words(c.t));
-        let hit = 0; for (const w of qw) if (cw.has(w)) hit++;
-        const overlap = qw.length ? hit / qw.length : 0;
-        const score = cosine(qv, v) + 0.35 * overlap;
-        if (score > minScore) scored.push({ file: f.name, page: c.p || 1, text: c.t, score });
-      }
+    for (const row of all) {
+      const f = row.f, c = row.c;
+      const v = c.v instanceof Float32Array ? c.v : dequantise(Buffer.from(c.v || [], "base64"));
+      const ct = terms(c.t);
+      let hitW = 0;
+      for (const t of qterms) if (ct.has(t)) hitW += idf(t);
+      const overlap = qterms.length ? hitW / totalW : 0;
+      const flat = String(c.t || "").toLowerCase().replace(/\s+/g, " ");
+      const phrase = qPhrase.length >= 7 && flat.includes(qPhrase) ? 1 : 0;
+      const score = cosine(qv, v) + 0.35 * overlap + 0.12 * phrase;
+      if (score > minScore) scored.push({ file: f.name, page: c.p || 1, text: c.t, score });
     }
     scored.sort((a, b2) => b2.score - a.score);
     const top = [], seen = new Set();
