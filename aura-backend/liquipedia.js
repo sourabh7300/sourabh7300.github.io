@@ -292,7 +292,8 @@ async function liquipediaSearch(q, limit) {
   } catch (e) { return out; }
   /* ONE EDITION ONLY: mixing 2025 and 2026 rosters is how a "current teams" answer
      ends up naming last year's lineup. If the requested year is on the wiki, keep it. */
-  const sameYear = out.filter((h) => new RegExp("/" + year + "$").test(h.title));
+  const yr = String(year || "").replace(/[^0-9]/g, "").slice(0, 4);
+  const sameYear = out.filter((h) => yr.length === 4 && String(h.title).replace(/\/+$/, "").endsWith("/" + yr));
   const final = sameYear.length ? sameYear : out;
   if (final.length) FACT_CACHE.set(key, { at: Date.now(), hits: final });
   return final;

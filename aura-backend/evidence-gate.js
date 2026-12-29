@@ -80,7 +80,11 @@ function topicProfile(ask) {
   const toks = NORM(ask).match(/[a-z0-9][a-z0-9.+#-]*/g) || [];
   const anchors = [], generic = [];
   for (let t of toks) {
-    t = t.replace(/^[.+#-]+|[.+#-]+$/g, "");
+    /* strip leading/trailing list marks without a regex on model text */
+    let a0 = 0, b0 = t.length;
+    while (a0 < b0 && ".+#-".indexOf(t.charAt(a0)) >= 0) a0++;
+    while (b0 > a0 && ".+#-".indexOf(t.charAt(b0 - 1)) >= 0) b0--;
+    t = t.slice(a0, b0);
     if (!t || t.length < 3 || STOP.has(t)) continue;
     if (ALIAS[t]) t = ALIAS[t];
     if (/^\d+$/.test(t)) continue;                  /* years and prices are not subjects */

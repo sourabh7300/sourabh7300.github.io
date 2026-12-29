@@ -60,7 +60,7 @@ const LEVEL_STRIP = /\b(college|school|ph\.?d|doctorate|university|research|clas
 const FILLER = /\b(please|plz|bhai|yaar|abhi|ab|now|question|sawal|sawaal|quiz|poll|test|practice|revise|revision|exam|prepare|preparation|padhna|padhai|seekhna|samajh|samjha|nahi|nhi|aaya|aya|clear|confused|confusing|stuck|doubt|phir|fir)\b/gi;
 
 /* "hint" asks for a nudge, never for the answer */
-const HINT_RE = /^\s*(hint|clue|sanket|ishara)\s*(do|de|de\s*do|chahiye|plz|please)?\s*$/i;
+const HINT_RE = /^(hint|clue|sanket|ishara)(?:[ \t]?(?:do|de|dedo|de[ \t]+do|chahiye|plz|please))?$/i;
 /* "samjhao" asks for the slow walk through the idea, after an attempt or on an open poll */
 const EXPLAIN_RE = /(\bsamjha(o|do|iye|ye|na|kar|karo)?\b)|(\bsamajh\s+(nahi|nhi)\b)|(\bexplain\b)|(\bdetail(s)?\s+(me|in)\b)|(\bstep[- ]by[- ]step\b)|(\bsimple\s+(words|language|bhasha)\b)|(\baasan\s+(bhasha|words)\b)|(\baur\s+batao\b)|(\bkyun\s+(aisa|ye|yah)\b)/i;
 /* a learner who says this is stuck: one small poll is a better answer than a longer
@@ -150,7 +150,7 @@ function isAsk(text) {
 }
 
 function hintAsk(text) {
-  return HINT_RE.test(String(text || ""));
+  return HINT_RE.test(String(text || "").trim());
 }
 
 function explainAsk(text) {
@@ -190,7 +190,9 @@ function talkTopic(text) {
 }
 
 function choiceOf(text) {
-  const m = /^\s*(?:option\s*|answer\s*)?([1-4a-d])\s*[).:]?\s*$/i.exec(String(text || ""));
+  const t = String(text || "").trim();
+  if (!t || t.length > 40) return -1;
+  const m = /^(?:option[ \t]{0,4}|answer[ \t]{0,4})?([1-4a-d])[).:]?$/i.exec(t);
   if (!m) return -1;
   const c = m[1].toLowerCase();
   return /[1-4]/.test(c) ? Number(c) - 1 : c.charCodeAt(0) - 97;

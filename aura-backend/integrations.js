@@ -92,7 +92,7 @@ function save() {
 }
 function bucket(uid) {
   const all = load();
-  if (!all[uid]) all[uid] = {};
+  if (!owns(all, uid)) all[uid] = {};
   return all[uid];
 }
 
@@ -126,6 +126,14 @@ async function post(url, headers, body) {
   } finally { clearTimeout(t); }
 }
 function clean(v, max) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max || 80); }
+/* user-supplied keys index plain objects: check own properties only, so "__proto__" or
+   "constructor" can never walk the prototype chain (CodeQL js/prototype-pollution) */
+function owns(obj, k) { return !!obj && Object.prototype.hasOwnProperty.call(obj, k); }
+/* read a Bearer token without a backtracking regex */
+function bearer(req) {
+  const raw = String((req.headers && req.headers["authorization"]) || "");
+  return /^Bearer[ \t]/i.test(raw) ? raw.slice(7).trim() : "";
+}
 function need(v, label) { if (!clean(v)) throw new Error(label + " is required"); return clean(v, 400); }
 
 /* each verifier returns the account label it read back */
@@ -261,10 +269,10 @@ function create(opts) {
      back to the device key. The uid comes from a token VERIFIED here, never from a
      body or a header the caller can invent. */
   const owner = async (req) => {
-    const m = String(req.headers["authorization"] || "").match(/^Bearer\s+(.+)$/i);
+    const m = bearer(req);
     if (m && verifyToken) {
       try {
-        const who = await verifyToken(m[1].trim());
+        const who = await verifyToken(m);
         if (who && who.uid) return "u:" + String(who.uid);
       } catch (e) { /* an expired token falls back to the device key */ }
     }
@@ -307,9 +315,9 @@ function create(opts) {
   router.post("/api/integrations/claim", async (req, res) => {
     if (tooMany("p:" + addr(req), 30)) return res.status(429).json({ error: "slow-down", message: "Too many attempts — wait a minute and try again." });
     let uid = "";
-    const m = String(req.headers["authorization"] || "").match(/^Bearer\s+(.+)$/i);
+    const m = bearer(req);
     if (m && verifyToken) {
-      try { const who = await verifyToken(m[1].trim()); if (who && who.uid) uid = "u:" + String(who.uid); } catch (e) { uid = ""; }
+      try { const who = await verifyToken(m); if (who && who.uid) uid = "u:" + String(who.uid); } catch (e) { uid = ""; }
     }
     if (!uid) return res.status(401).json({ error: "needs-account", message: "Sign in first — moving connections needs the account they should belong to." });
     const dev = deviceKey(req);
@@ -320,12 +328,12 @@ function create(opts) {
     const from = all[dev] || {};
     const to = (all[uid] = all[uid] || {});
     const only = clean(req.body && req.body.id, 40);
-    if (only && !from[only]) return res.status(404).json({ error: "not-connected" });
+    if (only && !owns(from, only)) return res.status(404).json({ error: "not-connected" });
     const moved = [], kept = [], dropped = [];
     for (const id of (only ? [only] : Object.keys(from))) {
-      const rec = from[id];
-      if (!CATALOG.some((e) => e.id === id)) { dropped.push(id); delete from[id]; continue; }
-      if (to[id]) kept.push(id); else { to[id] = rec; moved.push(id); }
+      const rec = owns(from, id) ? from[id] : null;
+      if (!rec || !CATALOG.some((e) => e.id === id)) { dropped.push(id); delete from[id]; continue; }
+      if (owns(to, id)) kept.push(id); else { to[id] = rec; moved.push(id); }
       delete from[id];
     }
     if (!Object.keys(from).length) delete all[dev];
@@ -363,7 +371,7 @@ function create(opts) {
     const id = clean(req.body && req.body.id, 40);
     const entry = CATALOG.find((e) => e.id === id);
     const mine = uid ? bucket(uid) : {};
-    const rec = mine[id];
+    const rec = owns(mine, id) ? mine[id] : null;
     if (!entry || !rec) return res.status(404).json({ error: "not-connected" });
     try {
       const fields = open(rec.secret) || {};
@@ -382,7 +390,7 @@ function create(opts) {
     if (!uid) return res.status(401).json({ error: "no-device" });
     const id = clean(req.body && req.body.id, 40);
     const mine = bucket(uid);
-    delete mine[id];
+    if (owns(mine, id)) delete mine[id];
     save();
     const entry = CATALOG.find((e) => e.id === id);
     res.json({ ok: true, provider: entry ? publicRow(entry, null) : null });

@@ -1269,16 +1269,16 @@ METRICS.configure({
 const tokCache = new Map(); /* uid → {role, exp} — verified tokens, never client claims */
 async function verifyUser(req) {
   if (!fbInit()) return null;
-  const h = req.headers["authorization"] || "";
-  const m = h.match(/^Bearer\s+(.+)$/i);
-  if (!m) return null;
+  const h = String(req.headers["authorization"] || "");
+  const bearerTok = /^Bearer[ \t]/i.test(h) ? h.slice(7).trim() : "";
+  if (!bearerTok) return null;
   try {
-    const dec = fbAdmin ? JSON.parse(Buffer.from(m[1].split(".")[1], "base64").toString()).sub : null;
+    const dec = fbAdmin ? JSON.parse(Buffer.from(bearerTok.split(".")[1], "base64").toString()).sub : null;
     const ck = tokCache.get(dec);
     if (ck && ck.exp > Date.now()) return ck;
   } catch (e) { dbg(e); }
   try {
-    const u = await fbAuth.verifyIdToken(m[1], true);
+    const u = await fbAuth.verifyIdToken(bearerTok, true);
     let profile = null;
     if (fbDb) { try { profile = (await fbDb.collection("aura_users").doc(u.uid).get()).data() || null; } catch (e) { dbg(e); } }
     const makers = (process.env.MAKER_UIDS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -1505,11 +1505,11 @@ app.get("/v1/dev/source", async (req, res) => {
     const q = String(req.query.q || "").trim();
     const out = { ok: true, bytes: src.length, lines: lines.length, matches: [] };
     if (q) {
-      let re = null;
-      try { re = new RegExp(q, "i"); } catch (e) { re = null; }
+      /* a plain case-insensitive substring match: a user-supplied pattern compiled as a
+         RegExp was both a ReDoS path and the same result for any sane query */
+      const needle = q.slice(0, 200).toLowerCase();
       for (let i = 0; i < lines.length && out.matches.length < 30; i++) {
-        const hit = (re && re.test(lines[i])) || lines[i].includes(q);
-        if (hit) out.matches.push({ line: i + 1, text: lines[i].slice(0, 300) });
+        if (lines[i].toLowerCase().includes(needle)) out.matches.push({ line: i + 1, text: lines[i].slice(0, 300) });
       }
       out.matchCount = out.matches.length;
     }
@@ -1696,9 +1696,10 @@ app.get("/v1/dev/windows", async (req, res) => {
     const taken = [];
     const windows = [];
     for (const term of terms) {
-      let re = null; try { re = new RegExp(term, "i"); } catch (e) { dbg(e); }
+      const needle = String(term).slice(0, 120).toLowerCase();
+      if (!needle) continue;
       for (let i = 0; i < lines.length; i++) {
-        if (!((re && re.test(lines[i])) || lines[i].includes(term))) continue;
+        if (!lines[i].toLowerCase().includes(needle)) continue;
         const start = Math.max(0, i - 18), end = Math.min(lines.length, i + 26);
         if (taken.some(t => start < t.end && end > t.start)) { windows.push({ term, merged: true, aroundLine: i + 1 }); break; }
         taken.push({ start, end });
@@ -4130,7 +4131,13 @@ function tidyFormat(f) {
 /* long page sentences are useful but must not run past a line: cut on a word edge */
 function clipWords(s, n) {
   const t = String(s || "").trim();
-  return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, "") + "…";
+  if (t.length <= n) return t;
+  let cut = t.slice(0, n);
+  if (n < t.length && !/\s/.test(t.charAt(n))) {
+    const sp = cut.lastIndexOf(" ");
+    if (sp > 0) cut = cut.slice(0, sp);
+  }
+  return cut.trim() + "…";
 }
 function prettyDate(iso) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return iso || "";
@@ -4178,14 +4185,14 @@ function threadTurns(messages) {
     if (!m || typeof m.content !== "string") continue;
     if (m.role !== "user" && m.role !== "assistant") continue;
     const txt = String(m.content);
-    const at = txt.search(/\n\s*ONGOING CONVERSATION\b/i);
+    const at = txt.search(/\n[ \t]{0,40}ONGOING CONVERSATION\b/i);
     const head = (at >= 0 ? txt.slice(0, at) : txt).trim();
     if (head) out.push({ role: m.role, text: head });
     if (at < 0) continue;
     /* only the transcript itself — the date/memory/profile blocks that follow it
        are not conversation and must never be mistaken for a user turn */
-    const tail = txt.slice(at).split(/\n\s*(?:CURRENT DATE & TIME|LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|MEMORY|PROFILE|DOCUMENTS)\b/i)[0];
-    const re = /(?:^|\n)[ \t]*(user|you|assistant|aura|ai)\s*:\s*/gi;
+    const tail = txt.slice(at).split(/\n[ \t]{0,40}(?:CURRENT DATE & TIME|LIVE WEB RESULTS|AUTHORITATIVE ESPORTS FACTS|MEMORY|PROFILE|DOCUMENTS)\b/i)[0];
+    const re = /(?:^|\n)[ \t]{0,20}(user|you|assistant|aura|ai)[ \t]{0,8}:[ \t]{0,8}/gi;
     const marks = [];
     let mm;
     while ((mm = re.exec(tail))) {
@@ -4402,7 +4409,7 @@ function searchQuery(messages) {
      the topic away and searched for the words “teams in it”. */
   let q = followUpQuery(messages, raw) || currentAsk(raw) || raw;
   const hint = topicHint(raw);
-  if (hint && !new RegExp("\\b" + hint + "\\b", "i").test(q)) q = hint + " " + q;
+  if (hint && !q.toLowerCase().includes(hint)) q = hint + " " + q;
   return q.replace(/\s+/g, " ").trim().slice(0, 300);
 }
 /* SEARCH EVIDENCE WITH A BUDGET + 10-MIN CACHE (30 Oct 2026, owner: "1 minute lag").

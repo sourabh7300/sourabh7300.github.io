@@ -140,12 +140,12 @@ function hitDate(h) {
   const raw = h && (h.date || h.published || h.published_date);
   if (!raw) return 0;
   if (typeof raw === "number") return raw;
-  const s = String(raw);
+  const s = String(raw).slice(0, 200);
   if (/^\d{10,13}$/.test(s)) return Number(s.length === 10 ? s * 1000 : s);
   const t = Date.parse(s);
   if (!isNaN(t) && t > 0) return t;
-  /* "3 days ago" */
-  const ago = s.match(/(\d+)\s*(minute|hour|day|week|month)s?\s+ago/i);
+  /* "3 days ago" — bounded counts so a long run of digits cannot backtrack */
+  const ago = s.match(/(\d{1,7})[ \t]{0,8}(minute|hour|day|week|month)s?[ \t]{1,8}ago/i);
   if (ago) {
     const n = Number(ago[1]);
     const unit = { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[ago[2].toLowerCase()];
@@ -430,6 +430,13 @@ function isoDay(raw) {
   const d = new Date(t);
   return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
 }
+/* strip trailing sentence punctuation with a loop, not a regex */
+function rstripPunct(s) {
+  const str = String(s || "");
+  let e = str.length;
+  while (e > 0 && ".,;".indexOf(str.charAt(e - 1)) >= 0) e--;
+  return str.slice(0, e);
+}
 function sourceMeta(input, checkedAt) {
   try {
     let hit = null, evidence = "";
@@ -443,16 +450,16 @@ function sourceMeta(input, checkedAt) {
     let url = hit ? safeUrl(hit.url) : "";
     if (!url && evidence) {
       const um = evidence.match(/https?:\/\/[^\s)\]}>,"']+/);
-      if (um) url = safeUrl(um[0].replace(/[.,;]+$/, ""));
+      if (um) url = safeUrl(rstripPunct(um[0]));
     }
     let source = hit ? String(hit.source || hit.site || "") : "";
     if (!source && url) source = hostOf(url) || "web source";
     if (!source && hit && hit.title) source = String(hit.title).replace(/^Official release page\s*[—–-]\s*/i, "");
     if (!source && evidence) {
-      const sm = evidence.match(/\[SOURCE\s+\d+:\s*([^\]]+)\]/i);
+      const sm = evidence.match(/\[SOURCE[ \t]{1,16}\d{1,6}:[ \t]{0,16}([^\]\r\n]{1,200})\]/i);
       if (sm) source = sm[1].replace(/^live web\s*[—–-]\s*/i, "").trim();
-      const lm = evidence.match(/LIVE WEB RESULTS[^\n]*\n\s*(?:\[\d+\]\s*)?([^\n]{3,80})/i);
-      if (!source && lm) source = lm[1].replace(/\s+[—–-]\s+.*$/, "").trim();
+      const lm = evidence.match(/LIVE WEB RESULTS[^\n]{0,300}\n[ \t]{0,16}(?:\[\d{1,4}\][ \t]{0,8})?([^\n]{3,80})/i);
+      if (!source && lm) source = lm[1].replace(/[ \t]{1,16}[—–-][ \t]{1,16}[^\n]{0,200}$/, "").trim();
     }
     if (!source) return null;
     let date = hit ? isoDay(hit.date || hit.published || hit.published_date || "") : "";

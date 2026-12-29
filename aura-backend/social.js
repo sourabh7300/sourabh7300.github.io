@@ -88,13 +88,21 @@ function platformOfUrl(url) {
   for (const p of PLATFORMS) if (p.hosts.some(x => h === x || h.endsWith("." + x))) return p;
   return null;
 }
+/* strip trailing sentence punctuation with a loop, not a regex: a pasted run of dots
+   or commas is user text and must not cost CPU in backtracking */
+function rstripPunct(s) {
+  const str = String(s || "");
+  let e = str.length;
+  while (e > 0 && ".,;:".indexOf(str.charAt(e - 1)) >= 0) e--;
+  return str.slice(0, e);
+}
 /* a URL anywhere in the message — the ask may be nothing but a link */
 function linkOf(text) {
   const m = String(text || "").match(/https?:\/\/[^\s<>"')]+/i);
-  if (m) return m[0].replace(/[.,;:]+$/, "");
+  if (m) return rstripPunct(m[0]);
   /* "youtube.com/shorts/abc" without a scheme is still a link people paste */
   const bare = String(text || "").match(/\b((?:www\.)?(?:youtube\.com|youtu\.be|reddit\.com|x\.com|twitter\.com|instagram\.com|tiktok\.com|facebook\.com|linkedin\.com|threads\.net)\/[^\s<>"')]+)/i);
-  return bare ? "https://" + bare[1].replace(/[.,;:]+$/, "") : "";
+  return bare ? "https://" + rstripPunct(bare[1]) : "";
 }
 /* every platform the message names, in the order the table lists them (stable) */
 function platformsIn(text) {
@@ -246,9 +254,15 @@ async function youtubeDetails(url, deps) {
 
 /* ---------- Reddit (public JSON; no account needed) ---------- */
 function redditPostUrl(url) {
-  const s = String(url || "").replace(/^https?:\/\/(www\.)?reddit\.com/i, "https://www.reddit.com");
-  if (/\/comments\//i.test(s)) return s.replace(/[?#].*$/, "").replace(/\/$/, "") + ".json?limit=6&sort=top";
-  return "";
+  const s0 = String(url || "");
+  const dm = /^https?:\/\/(?:www\.)?reddit\.com/i.exec(s0);
+  if (!dm) return "";
+  let s = "https://www.reddit.com" + s0.slice(dm[0].length);
+  const qa = s.indexOf("?"), ha = s.indexOf("#");
+  const cut = qa < 0 ? ha : (ha < 0 ? qa : Math.min(qa, ha));
+  if (cut >= 0) s = s.slice(0, cut);
+  if (s.charAt(s.length - 1) === "/") s = s.slice(0, -1);
+  return /\/comments\//i.test(s) ? s + ".json?limit=6&sort=top" : "";
 }
 async function redditSearch(q, deps) {
   if (!deps.json) return null;
