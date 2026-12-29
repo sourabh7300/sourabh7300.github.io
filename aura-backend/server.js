@@ -4119,13 +4119,13 @@ function evidenceFacts(messages) {
 /* “₹10,000,000 INR (≃ $105,056 USD )” → “₹10,000,000” — the raw infobox render
    reads like machine output in a chat answer. */
 function tidyPrize(p) {
-  return String(p || "").replace(/\s*\((?:≃|~|≈)[^)]*\)/g, " ").replace(/\s+INR\b/i, "").replace(/\s{2,}/g, " ").trim();
+  return String(p || "").replace(/[ \t]{0,8}\((?:≃|~|≈)[^)]{0,60}\)/g, " ").replace(/[ \t]+INR\b/i, "").replace(/[ \t]{2,}/g, " ").trim();
 }
 function tidyFormat(f) {
   let s = String(f || "").replace(/\s+/g, " ").trim();
   /* the page sentence tails into table-of-contents numbering (“… PMJL P2 18 .”) — a
      chat answer must never look like a scrape of someone else's page */
-  s = s.replace(/\s+\d{1,3}\s*\.?\s*$/, "").replace(/\s*[·.,;:—-]\s*$/, "").trim();
+  s = s.replace(/[ \t]{1,16}\d{1,3}[ \t]{0,8}\.?[ \t]{0,8}$/, "").replace(/[ \t]{0,16}[·.,;:—-][ \t]{0,16}$/, "").trim();
   return s;
 }
 /* long page sentences are useful but must not run past a line: cut on a word edge */
@@ -4365,7 +4365,7 @@ function isRosterAsk(q) {
   /* a list-ish noun is mandatory: a bare “kaun” is a winner/captain question, not a
      roster question, and must not pull the full team table into the answer */
   if (/\b(teams?|team\s*names?|names?|list|lineup|line-?up|roster|participants|squad)\b/i.test(s)) return true;
-  return /\bkaun\s*-?\s*kaun\b|\bkon\s*-?\s*kon\b|\bkaunse\b|\bkon\s*se\b|\bkitni\s+teams?\b/i.test(s);
+  return /\bkaun[ \t]{0,4}-?[ \t]{0,4}kaun\b|\bkon[ \t]{0,4}-?[ \t]{0,4}kon\b|\bkaunse\b|\bkon[ \t]{0,4}se\b|\bkitni[ \t]{1,4}teams?\b/i.test(s);
 }
 function esportsFastAnswer(messages, mergedQ, rawQ) {
   if (!LIQUI || !LIQUI.isEsportsQuery(mergedQ || "")) return "";
@@ -4390,8 +4390,8 @@ function esportsFastAnswer(messages, mergedQ, rawQ) {
    against the whole blob is how “venue kya hai” once pulled a team list. */
 function currentAsk(raw) {
   return String(raw || "")
-    .split(/\n\s*ONGOING CONVERSATION\b/i)[0]
-    .split(/\n?LIVE WEB RESULTS \x28/i)[0]
+    .split(/\n[ \t]{0,40}ONGOING CONVERSATION\b/i)[0]
+    .split(/\n?LIVE WEB RESULTS[ \t]{0,4}\(/i)[0]
     .trim();
 }
 /* “teams name in it” has no topic of its own — the thread does. Pull the event acronym
@@ -6375,14 +6375,61 @@ function icsEvents(icsRaw, now, days) {
   }
   return evs.sort(function (a, b) { return a.at - b.at });
 }
-app.get("/v1/calendar", async (req, res) => {
-  const url = String(req.query.url || "").trim();
-  const days = Math.min(parseInt(req.query.days, 10) || 7, 31);
-  if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: "url required" });
+/* Only a public http(s) calendar feed may be fetched. A plain "starts with http" check let
+   any caller use this server as a proxy to localhost, private ranges or the cloud metadata
+   address (CodeQL js/request-forgery). Every redirect hop is re-checked too. */
+function privateFeedIp(addr) {
+  const a = String(addr || "").toLowerCase();
+  if (!a) return true;
+  if (a === "::1" || a === "::" || a.indexOf("fe80:") === 0) return true;
+  if (a.indexOf("fc") === 0 || a.indexOf("fd") === 0) return true;
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(a);
+  if (!m) return a.indexOf(":") >= 0; /* other IPv6 literals: not a calendar feed */
+  const p = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  if (p.some(n => n > 255)) return true;
+  if (p[0] === 0 || p[0] === 10 || p[0] === 127) return true;
+  if (p[0] === 169 && p[1] === 254) return true;
+  if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
+  if (p[0] === 192 && p[1] === 168) return true;
+  if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true;
+  return false;
+}
+async function safeFeedUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || "").trim()); } catch (e) { return ""; }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+  if (u.username || u.password) return "";
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || !host.includes(".")) return "";
+  if (/\.(local|internal|localhost|home\.arpa)$/.test(host)) return "";
+  if (host.includes(":")) return "";
+  if (privateFeedIp(host)) return "";
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "Accept": "text/calendar" } });
-    if (!r.ok) return res.status(502).json({ error: "feed_unreachable", status: r.status });
-    const ics = await r.text();
+    const addrs = await require("dns").promises.lookup(host, { all: true });
+    if (!addrs.length) return "";
+    if (addrs.some(a => privateFeedIp(a.address))) return "";
+  } catch (e) { return ""; }
+  return u.toString();
+}
+app.get("/v1/calendar", async (req, res) => {
+  const url = await safeFeedUrl(req.query.url);
+  const days = Math.min(parseInt(req.query.days, 10) || 7, 31);
+  if (!url) return res.status(400).json({ error: "url required", message: "Only a public http(s) calendar feed URL is allowed." });
+  try {
+    let target = url, r = null;
+    for (let hop = 0; hop < 3; hop++) {
+      r = await fetch(target, { signal: AbortSignal.timeout(15000), headers: { "Accept": "text/calendar" }, redirect: "manual" });
+      if (r.status >= 300 && r.status < 400) {
+        const loc = r.headers.get("location");
+        const next = loc ? await safeFeedUrl(new URL(loc, target).toString()) : "";
+        if (!next) return res.status(502).json({ error: "feed_redirect_blocked" });
+        target = next;
+        continue;
+      }
+      break;
+    }
+    if (!r || !r.ok) return res.status(502).json({ error: "feed_unreachable", status: r ? r.status : 0 });
+    const ics = (await r.text()).slice(0, 512 * 1024);
     res.json({ events: icsEvents(ics, Date.now(), days), took: Date.now() % 1000 });
   } catch (e) {
     res.status(502).json({ error: "calendar_fetch_failed", message: e.message });

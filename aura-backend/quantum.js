@@ -139,7 +139,7 @@ function pad(i, n) {
 
 function hashSeed(text) {
   let h = 2166136261;
-  const s = String(text);
+  const s = String(text).slice(0, 4096); /* bounded work for a long prompt */
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }

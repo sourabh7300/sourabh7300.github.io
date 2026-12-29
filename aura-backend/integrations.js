@@ -354,14 +354,15 @@ function create(opts) {
     const fields = (req.body && req.body.fields) || {};
     let account = "";
     try {
-      account = await VERIFY[id](fields);
+      account = await VERIFY[entry.id](fields);
     } catch (e) {
       return res.status(400).json({ error: "not-verified", message: String(e.message || e).slice(0, 200) });
     }
+    const keyId = entry.id;
     const mine = bucket(uid);
-    mine[id] = { account, at: new Date().toISOString(), secret: seal(fields) };
+    mine[keyId] = { account, at: new Date().toISOString(), secret: seal(fields) };
     save();
-    res.json({ ok: true, provider: publicRow(entry, mine[id]) });
+    res.json({ ok: true, provider: publicRow(entry, mine[keyId]) });
   });
 
   router.post("/api/integrations/check", async (req, res) => {
@@ -371,11 +372,12 @@ function create(opts) {
     const id = clean(req.body && req.body.id, 40);
     const entry = CATALOG.find((e) => e.id === id);
     const mine = uid ? bucket(uid) : {};
-    const rec = owns(mine, id) ? mine[id] : null;
+    const keyId = entry ? entry.id : "";
+    const rec = keyId && owns(mine, keyId) ? mine[keyId] : null;
     if (!entry || !rec) return res.status(404).json({ error: "not-connected" });
     try {
       const fields = open(rec.secret) || {};
-      const account = await VERIFY[id](fields);
+      const account = await VERIFY[keyId](fields);
       rec.account = account; rec.at = new Date().toISOString();
       save();
       return res.json({ ok: true, provider: publicRow(entry, rec) });
@@ -389,10 +391,11 @@ function create(opts) {
     const uid = await owner(req);
     if (!uid) return res.status(401).json({ error: "no-device" });
     const id = clean(req.body && req.body.id, 40);
-    const mine = bucket(uid);
-    if (owns(mine, id)) delete mine[id];
-    save();
     const entry = CATALOG.find((e) => e.id === id);
+    const keyId = entry ? entry.id : "";
+    const mine = bucket(uid);
+    if (keyId && owns(mine, keyId)) delete mine[keyId];
+    save();
     res.json({ ok: true, provider: entry ? publicRow(entry, null) : null });
   });
 
