@@ -57,11 +57,12 @@ function decode(s) {
     .replace(/&#91;/g, "[")
     .replace(/&#93;/g, "]")
     .replace(/&#160;|&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    /* &amp; is decoded LAST so a double-escaped "&amp;lt;" stays text */
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 }

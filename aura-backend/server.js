@@ -5467,7 +5467,7 @@ app.post("/v1/chat/completions", async (req, res) => {
      the last resort now — only after Gemini, Groq, NIM and the reserve have all failed. */
   const liveFallback = () => {
     if (makerHere || !__live || !__live.hits || !__live.hits.length) return null;
-    const clean = s => String(s || "").replace(/&amp;/g, "&").replace(/<[^>]+>/g, "").trim();
+    const clean = s => txtOnly(String(s || "").replace(/&amp;/g, "&"));
     const lines = __live.hits.slice(0, 3).map(h => "• " + clean(h.title).replace(/\s+-\s+[^-]{2,40}$/, "")).join("\n");
     const src = (__live.hits.find(h => /^https?:/.test(String(h.url || "")) && !/news\.google\.com\/?$/.test(String(h.url))) || __live.hits[0]).url;
     return "Here's what the live web says today (" + __live.now + ") — the full answer lanes are busy right now:\n" + lines +
@@ -5883,11 +5883,22 @@ function searchProvider() {
   if (SEARCH_KEYS.exa) return "exa";
   return "free";
 }
+/* strip HTML tags from scraped titles/snippets: script/style bodies first, then any
+   tag-ish run and every stray angle bracket, so a malformed tag cannot survive */
+function txtOnly(s) {
+  return String(s || "")
+    .replace(/<script[\s\S]*?<\/script[^>]*>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style[^>]*>/gi, " ")
+    .replace(/<[^>]*>?/g, " ")
+    .replace(/[<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 const cleanHit = (title, url, snippet, date) => ({
-  title: String(title || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
+  title: txtOnly(title),
   url: String(url || "").trim(),
   date: String(date || ""),
-  snippet: String(snippet || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 400)
+  snippet: txtOnly(snippet).slice(0, 400)
 });
 /* OWNER CHECK 29 Oct 2026: "latest iPhone" was answered with the iPhone 17 because the
    generic index ranks 2025 buying guides first. A freshness-shaped question now asks
@@ -6153,7 +6164,7 @@ async function toolSearch(q) {
         const re2 = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g; let m2;
         while ((m2 = re2.exec(t2)) && out.length < 6) {
           let u = m2[1]; const du = u.match(/uddg=([^&]+)/); if (du) u = decodeURIComponent(du[1]);
-          const title = m2[2].replace(/<[^>]+>/g, "").trim();
+          const title = txtOnly(m2[2]);
           if (WEB_JUNK.test(title)) continue;
           out.push({ title, url: u });
         }
@@ -6174,7 +6185,7 @@ async function toolSearch(q) {
           let u = ml[1];
           const du = u.match(/uddg=([^&]+)/); if (du) u = decodeURIComponent(du[1]);
           if (u.startsWith("//")) u = "https:" + u;
-          const title = ml[2].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+          const title = txtOnly(String(ml[2]).replace(/&amp;/g, "&"));
           if (!title || WEB_JUNK.test(title)) continue;
           if (!out.some(x => x.url === u)) out.push({ title, url: u });
         }

@@ -164,10 +164,12 @@ function dayText(raw) {
 /* oEmbed hands text back with entities (&mdash;, &amp;) — a title must not read like that */
 function unent(s) {
   return String(s || "")
-    .replace(/&mdash;/g, "—").replace(/&ndash;/g, "–").replace(/&amp;/g, "&")
+    .replace(/&mdash;/g, "—").replace(/&ndash;/g, "–")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
     .replace(/&#(\d+);/g, (m, d) => String.fromCharCode(Number(d)))
-    .replace(/&nbsp;/g, " ");
+    .replace(/&nbsp;/g, " ")
+    /* &amp; is decoded LAST so "&amp;lt;" becomes the text "&lt;", not a tag */
+    .replace(/&amp;/g, "&");
 }
 function oneLine(s, n) {
   return unent(String(s || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, n || 300);

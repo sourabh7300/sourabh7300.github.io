@@ -22,7 +22,7 @@ const TTL_MS = 6 * 60 * 60 * 1000;
 function ownerKey(raw) {
   const s = String(raw || "").replace(/[^A-Za-z0-9_.:-]/g, "");
   if (s && s.length >= 4) return s.slice(0, 120);
-  return "guest:" + crypto.createHash("sha1").update(String(raw || "anon")).digest("hex").slice(0, 16);
+  return "guest:" + crypto.createHash("sha256").update(String(raw || "anon")).digest("hex").slice(0, 16);
 }
 
 /* ---- chunking: paragraph boundaries first, hard slice only when a paragraph is huge ---- */
@@ -221,7 +221,7 @@ function createRag(opts) {
       t,
       v: quantise(vecs[i])
     }));
-    const id = crypto.createHash("sha1").update(ownerKey(owner) + "|" + name).digest("hex").slice(0, 16);
+    const id = crypto.createHash("sha256").update(ownerKey(owner) + "|" + name).digest("hex").slice(0, 16);
     const file = { id, name, pages, chunks, at: Date.now() };
     const { bucket: b } = bucket(owner);
     b.files.set(id, file); b.loaded = true;

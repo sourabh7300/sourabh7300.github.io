@@ -33,10 +33,12 @@ function topicById(id) {
 
 function decodeEntities(s) {
   return String(s == null ? "" : s)
-    .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
-    .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCharCode(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (m, d) => String.fromCharCode(Number(d)));
+    .replace(/&#x([0-9a-f]{1,6});/gi, (m, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#(\d{1,7});/g, (m, d) => String.fromCharCode(Number(d)))
+    /* &amp; is decoded LAST so "&amp;lt;" stays text, not a tag */
+    .replace(/&amp;/g, "&");
 }
 
 function cleanText(s) {
