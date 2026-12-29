@@ -212,6 +212,32 @@ async function reserveCall(messages, maxTok, temperature, req) {
    own NIM key. Set NVIDIA_NIM_KEY in the hosting dashboard. /health exposes only
    its presence (boolean), never its value, so the owner can SEE it's wired. */
 const NVIDIA_NIM_KEY = envv("NVIDIA_NIM_KEY", "NVIDIA_API_KEY", "NIM_API_KEY", "AI_KEY_NVIDIA");
+/* NVIDIA NIM MODEL LADDER (29 Dec 2026) — the old 120B "super" id was retired by
+   NVIDIA (HTTP 410) while this file still shipped it in five fallback
+   lists, so every fallthrough paid a dead request first. The three ids below are the
+   ones the public NIM catalogue lists today; nimModels() asks the provider and
+   /v1/models names any id that has been retired since. */
+const NIM_MODELS = [
+  process.env.NIM_MODEL_FAST || "nvidia/nemotron-3.5-lightning-30b-a3b",
+  process.env.NIM_MODEL_BACKUP || "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  process.env.NIM_MODEL_FLAGSHIP || "nvidia/nemotron-3-ultra-550b-a55b"
+];
+let nimCache = { at: 0, ids: [] };
+async function nimModels() {
+  if (nimCache.ids.length && Date.now() - nimCache.at < 3600_000) return nimCache.ids;
+  try {
+    const r = await fetch("https://integrate.api.nvidia.com/v1/models", {
+      headers: NVIDIA_NIM_KEY ? { "Authorization": "Bearer " + NVIDIA_NIM_KEY } : {},
+      signal: AbortSignal.timeout(8_000)
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const ids = (j.data || []).map(m => String(m.id || "")).filter(Boolean);
+      if (ids.length) nimCache = { at: Date.now(), ids };
+    }
+  } catch (e) { /* keep whatever we had */ }
+  return nimCache.ids;
+}
 /* Image questions route to the vision brain when a vision key is configured.
    No vision key → an honest 501 — never a text model pretending it saw the photo. */
 function msgHasImage(messages) {
@@ -1960,15 +1986,21 @@ const SQUAD_MODELS = (process.env.SQUAD_MODELS || "openai/gpt-oss-120b,openai/gp
      Ladder: Ultra 550B → Super 120B → Lightning 30B, so a busy Ultra falls across
      the whole NIM family before a single Groq key is even touched. */
   if (NIM_KEY_FIRST) {
-    for (const model of ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b"]) {
+    for (const model of NIM_MODELS) {
       for (const cap of ladder) {
         try {
-          const r = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+          const nimBody = { model: model, messages: messages, max_tokens: cap, temperature: 0.25 };
+          const nimAsk = extra => fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
             method: "POST",
             headers: { "Authorization": "Bearer " + NIM_KEY_FIRST, "Content-Type": "application/json" },
-            body: JSON.stringify({ model: model, messages: messages, max_tokens: cap, temperature: 0.25 }),
+            body: JSON.stringify(Object.assign({}, nimBody, extra)),
             signal: AbortSignal.timeout(240_000)
           });
+          /* reasoning models narrate inside `content` unless thinking is off. This loop
+             was the one NIM caller without the flag, and the live brain read "empty
+             completion at cap 1200" (29 Dec 2026) while the chat lanes answered. */
+          let r = await nimAsk({ chat_template_kwargs: { thinking: false } });
+          if (r.status === 400) r = await nimAsk({});
           if (r.status === 429) {
             const d = await r.json().catch(() => ({}));
             const msg = (d.error && d.error.message) || "rate limited";
@@ -2460,6 +2492,7 @@ app.get("/v1/models", async (req, res) => {
   };
   await lane("answer", PUBLIC_MODELS, groqModels);
   await lane("vision", VISION_MODELS, geminiModels);
+  await lane("nim", NIM_MODELS, nimModels);
   res.json(out);
 });
 
@@ -2669,7 +2702,7 @@ app.post("/v1/demo/ask", async (req, res) => {
   /* fallbacks so the demo does not die when the Groq bank is resting:
      NVIDIA NIM, then Claude (when configured), then the reserve Mistral key */
   if (!answer && NVIDIA_NIM_KEY) {
-    for (const model of ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-super-120b-a12b"]) {
+    for (const model of NIM_MODELS) {
       try {
         const base = { model, messages, max_tokens: 260, temperature: 0.3 };
         const ask = extra => fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
@@ -5504,8 +5537,8 @@ app.post("/v1/chat/completions", async (req, res) => {
          the 120B one follows it. Lite speed for short chat, 120B whenever the
          route injected live results (see nimPick below). */
       const nimPick = /LIVE WEB RESULTS/.test(JSON.stringify(messages))
-        ? ["nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"]
-        : ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3-ultra-550b-a55b"];
+        ? [NIM_MODELS[1], NIM_MODELS[0], NIM_MODELS[2]]
+        : NIM_MODELS;
       for (const model of nimPick) {
         try {
           const nimBase = { model, messages, max_tokens: Math.min(body.max_tokens || 1400, 4000), temperature: body.temperature != null ? body.temperature : 0.6 };
@@ -5592,7 +5625,7 @@ async function askNoteSummaryModel(messages, req) {
     } catch (e) { /* next model */ }
   }
   if (NVIDIA_NIM_KEY) {
-    for (const model of ["nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-super-120b-a12b"]) {
+    for (const model of NIM_MODELS) {
       try {
         const base = { model, messages, max_tokens: 260, temperature: 0.2 };
         const ask = extra => fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
@@ -6765,7 +6798,7 @@ app.post("/v1/chat/stream", async (req, res) => {
        the squad's NIM calls on this same host returned 200) */
     const NIM_KEY = process.env.NVIDIA_NIM_KEY || "";
     if (NIM_KEY) {
-      for (const nimModel of ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b"]) {
+      for (const nimModel of NIM_MODELS) {
         try {
           const nr = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
             method: "POST",
@@ -7001,6 +7034,7 @@ if (IS_MAIN) {
      spoken question should not pay a 2–15s model-discovery round trip */
   setTimeout(() => {
     geminiModels().catch(() => {});
+    nimModels().catch(() => {});
     try { Promise.resolve(groqModels()).catch(() => {}); } catch (e) { dbg(e); }
   }, 2500);
   /* KRATOS AUTOPILOT — the squad's own clock. The daily cycle budget inside the

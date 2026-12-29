@@ -16,7 +16,7 @@
     "express": "^4.19.2",
     "firebase-admin": "^12.7.0",
     "web-push": "^4.0.0",
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
   },
   "overrides": {
     "uuid": "^11.1.1"
