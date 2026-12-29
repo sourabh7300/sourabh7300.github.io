@@ -40,7 +40,7 @@ ok("squad brain NIM calls send thinking:false", /let r = await nimAsk\(\{ chat_t
 ok("squad brain retries plain when the flag is rejected", /if \(r\.status === 400\) r = await nimAsk\(\{\}\);/.test(src));
 
 /* 4 — the catalogue probe is cached hourly and sends the key only when present */
-ok("nimModels caches the provider list for an hour", /let nimCache = \{ at: 0, ids: \[\] \};/.test(src) && /3600_000/.test(src));
+ok("nimModels caches the provider list for an hour", /let nimCache = \{ at: 0, ids: \[\], status: 0, err: "" \};/.test(src) && /3600_000/.test(src));
 ok("nimModels sends the Bearer key only when configured", /headers: NVIDIA_NIM_KEY \? \{ "Authorization": "Bearer " \+ NVIDIA_NIM_KEY \} : \{\}/.test(src));
 ok("the server warms the NIM catalogue at boot", /nimModels\(\)\.catch\(\(\) => \{\}\);/.test(src));
 
@@ -49,6 +49,12 @@ ok("/v1/models compares the nim lane with the provider list", /await lane\("nim"
 ok("key-health reads lanes.nim", /lanes\.nim/.test(kh));
 ok("key-health warns (not fails) on retired nim ids", /WARN nim model list has retired ids/.test(kh));
 ok("nim-models suite runs in verify.js", /nim-models\.test\.js/.test(verify));
+
+/* 6 — an unchecked lane names its cause, never a shrug, and never a key */
+ok("nimModels records the probe status", /let nimCache = \{ at: 0, ids: \[\], status: 0, err: "" \};/.test(src));
+ok("groqModels records the probe failure without the key", /let groqCache = \{ at: 0, ids: \[\], status: 0, err: "" \};/.test(src) && /replace\(\/gsk_\[A-Za-z0-9_-\]\+\/g, "\[redacted\]"\)/.test(src));
+ok("/v1/models puts the probe cause in the lane note", /provider probe failed: " \+ whyAnswer/.test(src) && /provider probe failed: " \+ whyNim/.test(src));
+ok("key-health prints the lane note when a lane is unchecked", /not checked" \+ \(x && x\.note/.test(kh));
 
 console.log(fails ? "\n" + fails + " check(s) failed" : "\nnim model ladder OK");
 process.exit(fails ? 1 : 0);

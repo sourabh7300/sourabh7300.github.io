@@ -160,11 +160,11 @@ async function geminiModels() {
    access"), so every public answer fell through to a 550B NIM model: 14 seconds
    and a page of reasoning text instead of an answer. Ask the account what it
    actually has, once an hour, and prefer our fast list inside that set. */
-let groqCache = { at: 0, ids: [] };
+let groqCache = { at: 0, ids: [], status: 0, err: "" };
 async function groqModels() {
   if (groqCache.ids.length && Date.now() - groqCache.at < 3600_000) return groqCache.ids;
   const key = (typeof pickKey === "function" ? pickKey() : null);
-  if (!key) return groqCache.ids;
+  if (!key) { groqCache.err = "no live key in the bank"; return groqCache.ids; }
   try {
     const r = await fetch("https://api.groq.com/openai/v1/models", {
       headers: { "Authorization": "Bearer " + key },
@@ -178,9 +178,15 @@ async function groqModels() {
          answers 400 ("requires terms acceptance") where a chat model just works */
       const chatty = /llama|gpt-oss|qwen|mixtral|gemma|deepseek|kimi|scout|maverick|versatile|instant/i;
       ids.sort((a, b) => (chatty.test(b) ? 1 : 0) - (chatty.test(a) ? 1 : 0));
-      if (ids.length) groqCache = { at: Date.now(), ids };
+      if (ids.length) groqCache = { at: Date.now(), ids, status: 200, err: "" };
+    } else {
+      /* keep why the probe failed (status only, never the key): /v1/models prints it in
+         the lane note so "not checked" is a cause, not a shrug */
+      let msg = ""; try { const eb = await r.json(); msg = (eb && eb.error && eb.error.message) || ""; } catch (e2) { }
+      groqCache.status = r.status;
+      groqCache.err = String(msg || ("HTTP " + r.status)).replace(/gsk_[A-Za-z0-9_-]+/g, "[redacted]").slice(0, 120);
     }
-  } catch (e) { /* keep whatever we had */ }
+  } catch (e) { groqCache.err = String((e && e.message) || e).replace(/gsk_[A-Za-z0-9_-]+/g, "[redacted]").slice(0, 100); }
   return groqCache.ids;
 }
 
@@ -222,7 +228,7 @@ const NIM_MODELS = [
   process.env.NIM_MODEL_BACKUP || "nvidia/nemotron-3.5-super-vl-120b-a12b",
   process.env.NIM_MODEL_FLAGSHIP || "nvidia/nemotron-3-ultra-550b-a55b"
 ];
-let nimCache = { at: 0, ids: [] };
+let nimCache = { at: 0, ids: [], status: 0, err: "" };
 async function nimModels() {
   if (nimCache.ids.length && Date.now() - nimCache.at < 3600_000) return nimCache.ids;
   try {
@@ -233,9 +239,12 @@ async function nimModels() {
     if (r.ok) {
       const j = await r.json();
       const ids = (j.data || []).map(m => String(m.id || "")).filter(Boolean);
-      if (ids.length) nimCache = { at: Date.now(), ids };
+      if (ids.length) nimCache = { at: Date.now(), ids, status: 200, err: "" };
+    } else {
+      nimCache.status = r.status;
+      nimCache.err = "HTTP " + r.status;
     }
-  } catch (e) { /* keep whatever we had */ }
+  } catch (e) { nimCache.err = String((e && e.message) || e).slice(0, 100); }
   return nimCache.ids;
 }
 /* Image questions route to the vision brain when a vision key is configured.
@@ -2491,8 +2500,12 @@ app.get("/v1/models", async (req, res) => {
     }
   };
   await lane("answer", PUBLIC_MODELS, groqModels);
+  const whyAnswer = groqCache.err || (groqCache.status ? "HTTP " + groqCache.status : "");
+  if (out.lanes.answer && out.lanes.answer.checked === false && whyAnswer) out.lanes.answer.note = "provider probe failed: " + whyAnswer;
   await lane("vision", VISION_MODELS, geminiModels);
   await lane("nim", NIM_MODELS, nimModels);
+  const whyNim = nimCache.err || (nimCache.status ? "HTTP " + nimCache.status : "");
+  if (out.lanes.nim && out.lanes.nim.checked === false && whyNim) out.lanes.nim.note = "provider probe failed: " + whyNim;
   res.json(out);
 });
 
