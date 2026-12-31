@@ -105,7 +105,7 @@ function officialVersion(url, body) {
     } catch (e) { dbg(e); }
     return null;
   }
-  const text = b.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+  const text = b.replace(/<script\b[\s\S]*?<\/script[^>]*>/gi, " ").replace(/<style\b[\s\S]*?<\/style[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
   const v = bestVersion(text);
   return v ? { raw: v.raw, excerpt: releaseExcerpt(text, v) } : null;
 }

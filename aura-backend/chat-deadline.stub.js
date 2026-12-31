@@ -47,7 +47,7 @@ globalThis.fetch = async function (url, opts) {
     if (slow) return hang();
     return gemini("Main AURA hoon. Yeh ek chhota seedha jawab hai.");
   }
-  if (u.includes("integrate.api.nvidia.com")) {
+  if ((() => { try { return new URL(u).hostname === "integrate.api.nvidia.com"; } catch (e) { return false; } })()) {
     if (slow) return hang();
     return chat("Main AURA hoon. Yeh ek chhota seedha jawab hai.");
   }

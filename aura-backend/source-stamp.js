@@ -16,10 +16,21 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-/* the set the backend mirror copies: .js and .json, no dotfiles, no logs */
+/* Files the backend writes at runtime, never source. They change on every host and
+   hold live state (study-memory.json is the learner's own practice history), so they
+   must not enter the stamp or the mirror: hashing one made the live stamp differ from
+   this repo for no code change, and the mirror copied the owner's local history into
+   the public portfolio repo (found 31 Dec 2026). */
+const RUNTIME_ONLY = ["study-memory.json"];
+
+/* the set the backend mirror copies: .js and .json, no dotfiles, no logs, no runtime files */
+function isSource(f) {
+  return /\.(js|json)$/.test(f) && !/^\./.test(f) && !/\.log$/.test(f) && RUNTIME_ONLY.indexOf(f) < 0;
+}
+
 function fileList(dir) {
-  return fs.readdirSync(dir)
-    .filter((f) => /\.(js|json)$/.test(f) && !/^\./.test(f) && !/\.log$/.test(f))
+  return fs.readdirSync(dir || __dirname)
+    .filter(isSource)
     .sort();
 }
 
@@ -42,4 +53,4 @@ function stamp(dir) {
   return h.digest("hex").slice(0, 16);
 }
 
-module.exports = { stamp, fileList, hashBytes };
+module.exports = { stamp, fileList, hashBytes, isSource, RUNTIME_ONLY };

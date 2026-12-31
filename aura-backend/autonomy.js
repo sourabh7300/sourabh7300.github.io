@@ -324,7 +324,7 @@ function applyEdits(src, edits) {
 /* ---------------------------------------------------------------- PUBLISH GATES
    Deterministic. If any check fails, the publish is refused and KRATOS says WHY. */
 function scriptBlocks(html) {
-  const out = [], re = /<script([^>]*)>([\s\S]*?)<\/script>/g;
+  const out = [], re = /<script([^>]*)>([\s\S]*?)<\/script[^>]*>/gi;
   let m;
   while ((m = re.exec(String(html)))) {
     if (/src\s*=/.test(m[1] || "")) continue;

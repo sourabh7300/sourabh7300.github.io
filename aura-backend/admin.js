@@ -440,7 +440,8 @@ function create(opts) {
   });
 
   /* a plain GET on an API path should read as an API answer, not the page */
-  router.all("/api/admin/*", (req, res) => res.status(404).json({ error: "No such control-room route." }));
+  /* regex path so both express 4 and express 5 accept it ("*" alone is rejected by express 5) */
+  router.all(/^\/api\/admin\/.*/, (req, res) => res.status(404).json({ error: "No such control-room route." }));
 
   const sweep = setInterval(() => { try { sessions.get("__sweep__"); } catch (e) { dbg(e); } }, 10 * 60 * 1000);
   if (sweep && typeof sweep.unref === "function") sweep.unref();

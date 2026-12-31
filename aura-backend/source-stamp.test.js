@@ -22,11 +22,15 @@ fs.writeFileSync(path.join(tmp, "b.json"), '{"b":2}\n');
 fs.writeFileSync(path.join(tmp, "boot.log"), "noise\n");
 fs.writeFileSync(path.join(tmp, ".hidden.js"), "hidden\n");
 fs.writeFileSync(path.join(tmp, "notes.txt"), "ignored\n");
+fs.writeFileSync(path.join(tmp, "study-memory.json"), '{"memory":[{"topic":"old"}]}\n');
 
 console.log("source stamp: it follows the bytes");
 const s1 = S.stamp(tmp);
 ok("same files give the same stamp", s1 === S.stamp(tmp) && /^[0-9a-f]{16}$/.test(s1), s1);
 ok("only .js and .json are counted", S.fileList(tmp).join(",") === "a.js,b.json", S.fileList(tmp));
+ok("runtime state is not source", S.isSource("study-memory.json") === false && S.isSource("a.js") === true && S.isSource("knowledge-data.json") === true);
+fs.writeFileSync(path.join(tmp, "study-memory.json"), '{"memory":[{"topic":"new"}]}\n');
+ok("a changed runtime file does not change the stamp", S.stamp(tmp) === s1);
 ok("a log and a hidden file do not change it", s1 === S.stamp(tmp));
 fs.writeFileSync(path.join(tmp, "a.js"), "const a = 2;\n");
 ok("one changed byte gives a new stamp", S.stamp(tmp) !== s1);
@@ -53,6 +57,11 @@ ok("no health answer is drift, not a crash", C.compare("abc", null).match === fa
 console.log("\nthis repo has a stamp");
 const here = S.stamp();
 ok("the backend stamp is stable and 16 hex chars", here === S.stamp() && /^[0-9a-f]{16}$/.test(here), here);
+ok("this repo's runtime memory file is not hashed", S.fileList().indexOf("study-memory.json") < 0, S.fileList().filter(f => /memory/.test(f)));
+for (const mirror of ["../publish-all.js", "../deploy.js"]) {
+  const text = fs.readFileSync(path.join(__dirname, mirror), "utf8");
+  ok(mirror + " uses the one source rule (never copies runtime state)", /source-stamp/.test(text) && /isSource|RUNTIME_ONLY/.test(text));
+}
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
