@@ -882,9 +882,9 @@ const ADMIN_ROOM = ADMIN.create({
   /* the owner signs the control room in with the same Google account AURA already
      trusts: verify the id token here, then admin.js checks the uid against MAKER_UIDS */
   verifyToken: async (idToken) => {
-    if (!fbAdmin) return null;
+    if (!fbAdmin || !fbAuth) return null;
     try {
-      const d = await fbAdmin.auth().verifyIdToken(String(idToken || ""));
+      const d = await fbAuth.verifyIdToken(String(idToken || ""));
       return { uid: d.uid, email: d.email || "", role: d.role || "" };
     } catch (e) { return null; }
   },
@@ -1234,7 +1234,7 @@ app.use(INTEGRATIONS.create({
    (service-account credentials — never in this repo), MAKER_UIDS (comma list).
    Until configured, every accounts endpoint degrades gracefully and the site
    keeps working exactly as before. */
-let fbAdmin = null, fbAuth = null, fbDb = null, fbDbErr = "", fbTried = false;
+let fbAdmin = null, fbAuth = null, fbDb = null, fbFieldValue = null, fbDbErr = "", fbTried = false;
 const FB_PROJECT = process.env.FB_PROJECT || "";
 const FB_EMAIL = process.env.FB_EMAIL || "";
 const FB_PRIVATE_KEY = (process.env.FB_PRIVATE_KEY || "").replace(/\\n/g, "\n");
@@ -1243,12 +1243,29 @@ function fbInit() {
   fbTried = true;
   if (!FB_PROJECT || !FB_EMAIL || !FB_PRIVATE_KEY) return null;
   try {
-    fbAdmin = require("firebase-admin");
-    fbAdmin.initializeApp({ credential: fbAdmin.credential.cert({ projectId: FB_PROJECT, clientEmail: FB_EMAIL, privateKey: FB_PRIVATE_KEY }) });
-    fbAuth = fbAdmin.auth();
-    try { fbDb = fbAdmin.firestore(); fbDbErr = ""; } catch (e) { fbDb = null; fbDbErr = String(e.message || e).slice(0, 180); }
+    /* firebase-admin 12 exposed credential/auth/firestore on the package; v14 dropped
+       the namespaced API (cert + initializeApp at the root, getAuth/getFirestore in
+       subpaths). Both shapes are accepted so an older install keeps working. */
+    const pkg = require("firebase-admin");
+    const certFn = (pkg.credential && pkg.credential.cert) || pkg.cert;
+    if (typeof certFn !== "function") throw new Error("firebase-admin has no cert() export");
+    if (!pkg.getApps || pkg.getApps().length === 0) {
+      pkg.initializeApp({ credential: certFn({ projectId: FB_PROJECT, clientEmail: FB_EMAIL, privateKey: FB_PRIVATE_KEY }) });
+    }
+    if (typeof pkg.auth === "function") {
+      fbAuth = pkg.auth();
+      try { fbDb = pkg.firestore(); fbFieldValue = (pkg.firestore && pkg.firestore.FieldValue) || null; fbDbErr = ""; }
+      catch (e) { fbDb = null; fbFieldValue = null; fbDbErr = String(e.message || e).slice(0, 180); }
+    } else {
+      fbAuth = require("firebase-admin/auth").getAuth();
+      try {
+        const fsMod = require("firebase-admin/firestore");
+        fbDb = fsMod.getFirestore(); fbFieldValue = fsMod.FieldValue || null; fbDbErr = "";
+      } catch (e) { fbDb = null; fbFieldValue = null; fbDbErr = String(e.message || e).slice(0, 180); }
+    }
+    fbAdmin = pkg;
     console.log("accounts backend: online");
-  } catch (e) { console.log("accounts backend: package missing —", e.message); fbAdmin = null; }
+  } catch (e) { console.log("accounts backend: package missing —", e.message); fbAdmin = null; fbAuth = null; fbDb = null; fbFieldValue = null; }
   return fbAdmin;
 }
 /* Usage counters need one stable salt. Prefer METRICS_SALT; when the dashboard does
@@ -1263,7 +1280,7 @@ function metricsSalt(){
 METRICS.configure({
   salt: metricsSalt(),
   getDb: () => fbDb,
-  getFieldValue: () => (fbAdmin && fbAdmin.firestore ? fbAdmin.firestore.FieldValue : null),
+  getFieldValue: () => fbFieldValue,
   resetDbState: true
 });
 const tokCache = new Map(); /* uid → {role, exp} — verified tokens, never client claims */

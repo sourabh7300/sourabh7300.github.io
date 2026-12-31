@@ -12,17 +12,23 @@
      · when Firestore is configured but every call fails, the counters fall back
        to memory, the fallback shows in /health and /v1/demo/status (store
        "memory", degraded true, fsFails > 0) and the per-IP limit still holds.
+     · with the installed firebase-admin (v14 modular API: cert/initializeApp at
+       the root, getAuth/getFirestore in subpaths) and a generated service key,
+       fbInit() still comes online — /health accounts is "online", not
+       "package-missing" (the 31 Dec 2026 regression after the v14 bump).
 
    Run: node demo-route.test.js        (a few seconds, no keys, no network)
 */
 "use strict";
 const { spawn } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
 const PORT = 8879;
 const PORT_FS = 8880;
+const PORT_FB = 8881;
 let activePort = PORT;
 const LOG = path.join(os.tmpdir(), "aura-demo-route-" + Date.now() + ".jsonl");
 const LOG2 = path.join(os.tmpdir(), "aura-demo-route-fs-" + Date.now() + ".jsonl");
@@ -203,6 +209,39 @@ function readLog() {
   } finally {
     try { child2.kill(); await new Promise(r => { child2.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
     try { fs.unlinkSync(LOG2); } catch (e) { /* no log written */ }
+  }
+
+  /* 10. the installed firebase-admin (v14 modular exports) must initialise:
+     a real generated key, no firebase stub, /health reports accounts online */
+  console.log("accounts backend with the installed firebase-admin");
+  activePort = PORT_FB;
+  const { privateKey } = crypto.generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" }
+  });
+  const child3 = spawn(process.execPath, ["-r", "./demo-route.stub.js", "server.js"], {
+    cwd: __dirname,
+    env: Object.assign({}, process.env, {
+      PORT: String(PORT_FB), AI_KEY_PRIMARY: "gsk_testkey1234567890",
+      FB_PROJECT: "aura-test", FB_EMAIL: "test@aura-test.iam.gserviceaccount.com",
+      FB_PRIVATE_KEY: privateKey.replace(/\n/g, "\\n"),
+      AURA_DEBUG: "", VISITOR_DAILY_CAP: "0", SQUAD_AUTOPILOT: "0", SQUAD_AUTO: "0", SQUAD_NONSTOP: "0"
+    }),
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let out3 = "";
+  child3.stdout.on("data", d => { out3 += d; });
+  child3.stderr.on("data", d => { out3 += d; });
+  try {
+    ok("the real server boots with firebase-admin configured", await waitUp(45000), out3.slice(-300));
+    if (await waitUp(1)) {
+      const h = await health();
+      ok("/health accounts is online, not package-missing", h.j.accounts === "online", { accounts: h.j.accounts, log: out3.slice(-300) });
+      ok("the boot log says the accounts backend is online", /accounts backend: online/.test(out3) && !/accounts backend: package missing/.test(out3), out3.slice(-300));
+    }
+  } finally {
+    try { child3.kill(); await new Promise(r => { child3.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
   }
   console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
   process.exit(fail ? 1 : 0);
