@@ -15,7 +15,8 @@
      · with the installed firebase-admin (v14 modular API: cert/initializeApp at
        the root, getAuth/getFirestore in subpaths) and a generated service key,
        fbInit() still comes online — /health accounts is "online", not
-       "package-missing" (the 31 Dec 2026 regression after the v14 bump).
+       "package-missing" (the 31 Dec 2026 regression after the v14 bump);
+     · a bad key reports accounts "init-failed", not "package-missing".
 
    Run: node demo-route.test.js        (a few seconds, no keys, no network)
 */
@@ -29,6 +30,7 @@ const path = require("path");
 const PORT = 8879;
 const PORT_FS = 8880;
 const PORT_FB = 8881;
+const PORT_BAD = 8882;
 let activePort = PORT;
 const LOG = path.join(os.tmpdir(), "aura-demo-route-" + Date.now() + ".jsonl");
 const LOG2 = path.join(os.tmpdir(), "aura-demo-route-fs-" + Date.now() + ".jsonl");
@@ -242,6 +244,32 @@ function readLog() {
     }
   } finally {
     try { child3.kill(); await new Promise(r => { child3.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
+  }
+
+  /* 11. a bad service key fails init, and that state is named for what it is */
+  activePort = PORT_BAD;
+  const child4 = spawn(process.execPath, ["-r", "./demo-route.stub.js", "server.js"], {
+    cwd: __dirname,
+    env: Object.assign({}, process.env, {
+      PORT: String(PORT_BAD), AI_KEY_PRIMARY: "gsk_testkey1234567890",
+      FB_PROJECT: "aura-test", FB_EMAIL: "test@aura-test.iam.gserviceaccount.com",
+      FB_PRIVATE_KEY: "not-a-valid-private-key",
+      AURA_DEBUG: "", VISITOR_DAILY_CAP: "0", SQUAD_AUTOPILOT: "0", SQUAD_AUTO: "0", SQUAD_NONSTOP: "0"
+    }),
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let out4 = "";
+  child4.stdout.on("data", d => { out4 += d; });
+  child4.stderr.on("data", d => { out4 += d; });
+  try {
+    ok("the real server boots with a bad service key", await waitUp(45000), out4.slice(-300));
+    if (await waitUp(1)) {
+      const h = await health();
+      ok("a failed SDK init is reported as init-failed, not package-missing", h.j.accounts === "init-failed", { accounts: h.j.accounts, log: out4.slice(-300) });
+      ok("the boot log says init failed, not package missing", /accounts backend: init failed/.test(out4) && !/accounts backend: package missing/.test(out4), out4.slice(-300));
+    }
+  } finally {
+    try { child4.kill(); await new Promise(r => { child4.once("exit", r); setTimeout(r, 3000); }); } catch (e) { /* already gone */ }
   }
   console.log("\n" + (fail ? "FAILED " + fail + " (" + pass + " passed)" : "all " + pass + " checks passed"));
   process.exit(fail ? 1 : 0);

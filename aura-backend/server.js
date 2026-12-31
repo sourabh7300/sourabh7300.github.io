@@ -1234,7 +1234,7 @@ app.use(INTEGRATIONS.create({
    (service-account credentials — never in this repo), MAKER_UIDS (comma list).
    Until configured, every accounts endpoint degrades gracefully and the site
    keeps working exactly as before. */
-let fbAdmin = null, fbAuth = null, fbDb = null, fbFieldValue = null, fbDbErr = "", fbTried = false;
+let fbAdmin = null, fbAuth = null, fbDb = null, fbFieldValue = null, fbDbErr = "", fbErr = "", fbTried = false;
 const FB_PROJECT = process.env.FB_PROJECT || "";
 const FB_EMAIL = process.env.FB_EMAIL || "";
 const FB_PRIVATE_KEY = (process.env.FB_PRIVATE_KEY || "").replace(/\\n/g, "\n");
@@ -1242,11 +1242,13 @@ function fbInit() {
   if (fbTried) return fbAdmin;
   fbTried = true;
   if (!FB_PROJECT || !FB_EMAIL || !FB_PRIVATE_KEY) return null;
+  let pkg;
+  try { pkg = require("firebase-admin"); }
+  catch (e) { fbErr = "package: " + String((e && e.message) || e).slice(0, 160); console.log("accounts backend: package missing —", (e && e.message) || e); return null; }
   try {
     /* firebase-admin 12 exposed credential/auth/firestore on the package; v14 dropped
        the namespaced API (cert + initializeApp at the root, getAuth/getFirestore in
        subpaths). Both shapes are accepted so an older install keeps working. */
-    const pkg = require("firebase-admin");
     const certFn = (pkg.credential && pkg.credential.cert) || pkg.cert;
     if (typeof certFn !== "function") throw new Error("firebase-admin has no cert() export");
     if (!pkg.getApps || pkg.getApps().length === 0) {
@@ -1263,10 +1265,18 @@ function fbInit() {
         fbDb = fsMod.getFirestore(); fbFieldValue = fsMod.FieldValue || null; fbDbErr = "";
       } catch (e) { fbDb = null; fbFieldValue = null; fbDbErr = String(e.message || e).slice(0, 180); }
     }
+    fbErr = "";
     fbAdmin = pkg;
     console.log("accounts backend: online");
-  } catch (e) { console.log("accounts backend: package missing —", e.message); fbAdmin = null; fbAuth = null; fbDb = null; fbFieldValue = null; }
+  } catch (e) { fbErr = "init: " + String((e && e.message) || e).slice(0, 160); console.log("accounts backend: init failed —", (e && e.message) || e); fbAdmin = null; fbAuth = null; fbDb = null; fbFieldValue = null; }
   return fbAdmin;
+}
+/* honest state: a failed SDK init is not a missing package */
+function accountsState() {
+  if (!fbTried) return "pending";
+  if (fbAdmin) return "online";
+  if (!FB_PROJECT) return "not-configured";
+  return /^package:/.test(fbErr) ? "package-missing" : "init-failed";
 }
 /* Usage counters need one stable salt. Prefer METRICS_SALT; when the dashboard does
    not set it, derive one from a secret the server already has (Firebase service key or
@@ -2476,7 +2486,7 @@ app.get("/v1/identity", (req, res) => {
    cards start disagreeing about what is live */
 function capabilitySignals() {
   try { fbInit(); } catch (e) { noteCrash("fb-init", e); }
-  const fbState = fbTried ? (fbAdmin ? "online" : (FB_PROJECT ? "package-missing" : "not-configured")) : "pending";
+  const fbState = accountsState();
   const pushEnv = (function () {
     const p = String(process.env.VAPID_PUBLIC || "").trim(), s = String(process.env.VAPID_PRIVATE || "").trim();
     if (!p || !s) return "missing";
@@ -3563,7 +3573,7 @@ app.get("/health", (req, res) => {
   const demoHealth = { cap: DEMO_DAILY_CAP, perIp: DEMO_IP_DAILY, store: (fbDb && !demoStore.fsFails) ? "firestore" : "memory", fsFails: demoStore.fsFails, lastFailAt: demoStore.lastFailAt || null, lastErr: demoStore.lastErr || null };
   const now = Date.now();
   try { fbInit(); } catch (e) { noteCrash("fb-init", e); } /* lazy+eager both fine: it caches its verdict */
-  const fbState = fbTried ? (fbAdmin ? "online" : (FB_PROJECT ? "package-missing" : "not-configured")) : "pending";
+  const fbState = accountsState();
   res.json({ ok: true, build: BUILD, srcBuild: SRC_BUILD, copilot: copilotStats, demo: demoHealth, node: process.version, rssMB: Math.round(process.memoryUsage().rss / 1048576), crashes: bootCrashes.length, lastCrash: bootCrashes[bootCrashes.length - 1] || null, lessons: LESSONS ? LESSONS.stats() : { lessons: 0, repeated: 0 }, errors: DEBUG.stats(), started: new Date(Date.now() - process.uptime() * 1000).toISOString(), uptime: process.uptime(), keysTotal: KEY_POOL.length, publicKeys: PUBLIC_KEYS.length, makerReserved: KEY_POOL.length > 1, keysLive: KEY_POOL.filter(k => !(keyCool.get(k) > now)).length, keyHealth: KEYREPORT.summary(keyRows()), reserve: !!RESERVE_KEY, nimKey: !!NVIDIA_NIM_KEY, codeLane: !!CODE_KEY, adminLane: !!ADMIN_KEY, vision: !!GEMINI_API_KEY, claude: CLAUDE.status(),
     /* Web Push: "missing" = env vars not set on this service, "ready" = a full 87-char
        public key + 43-char private key pair is present (checked in /v1/push/* too). */
