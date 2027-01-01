@@ -121,15 +121,18 @@ function releaseExcerpt(text, v) {
    release notes for a version, a plain news phrasing for a person */
 function variants(q) {
   const s = String(q || "").replace(/\s+/g, " ").trim();
+  /* the year is read from the clock at call time: a typed "2026" kept searching the
+     old year after New Year (1 Jan 2027) */
+  const year = String(new Date().getFullYear());
   const out = [s];
   if (isVersionAsk(s)) {
     out.push(s.replace(/\b(kya hai|kya|hai|abhi|aaj)\b/gi, " ").replace(/\s+/g, " ").trim() + " official release notes");
     out.push("newest stable " + s.replace(/\b(latest|newest|current(ly)?|kya hai|kya|hai|abhi|aaj)\b/gi, " ").replace(/\s+/g, " ").trim());
   } else if (isIdentityAsk(s)) {
-    out.push(s.replace(/\b(who is|who's|who|kaun hai|kaun|current(ly)?|abhi|aaj)\b/gi, " ").replace(/\s+/g, " ").trim() + " 2026");
+    out.push(s.replace(/\b(who is|who's|who|kaun hai|kaun|current(ly)?|abhi|aaj)\b/gi, " ").replace(/\s+/g, " ").trim() + " " + year);
     out.push(s + " news");
   } else {
-    out.push(s + " 2026");
+    out.push(s + " " + year);
   }
   const seen = new Set();
   return out.filter(x => x && x.length > 3 && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 3);

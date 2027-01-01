@@ -67,6 +67,9 @@ ok("an explicit year is respected",
 ok("a stable question is untouched",
   mod.withYearAnchor("what is the capital of australia") === "what is the capital of australia",
   mod.withYearAnchor("what is the capital of australia"));
+ok("a variant query carries the current year, not a typed one",
+  require("./freshness").variants("best phone under 30000").indexOf("best phone under 30000 " + year) > 0,
+  require("./freshness").variants("best phone under 30000"));
 
 console.log("D. the 2024 excuse is recognised");
 [
@@ -92,20 +95,20 @@ console.log("E. a confident stale answer is caught, not just a cutoff excuse");
 const ASK = "python ka latest version kya hai abhi";
 ok("3.13 / October 2024 draft is stale",
   mod2.staleFact(ASK, "Abhi Python ka latest stable version 3.13 hai, October 2024 mein release hua.", "old blog 2024") === true);
-ok("3.14.8 / October 2026 draft is fresh",
-  mod2.staleFact(ASK, "Python 3.14.8 latest hai (October 2026).", "blog 2026") === false);
+ok("3.14.8 / October " + year + " draft is fresh",
+  mod2.staleFact(ASK, "Python 3.14.8 latest hai (October " + year + ").", "blog " + year) === false);
 ok("a stable fact from the past is not stale",
   mod2.staleFact("what is python", "Python was created in 1991.", "") === false);
 ok("a non-fresh question is never flagged",
-  mod2.staleFact("reverse a string in python", "Use s[::-1] - a 1991 trick.", "2026 news") === false);
+  mod2.staleFact("reverse a string in python", "Use s[::-1] - a 1991 trick.", year + " news") === false);
 
 console.log("F. a date line is not current evidence, and the typed lane grounds");
 ok("the page's own date line is not a results block",
-  mod2.evidenceIsCurrent([{ role: "system", content: "CURRENT DATE & TIME: Wednesday, 4 November 2026." }]) === false);
+  mod2.evidenceIsCurrent([{ role: "system", content: "CURRENT DATE & TIME: Wednesday, 4 November " + year + "." }]) === false);
 ok("a block naming this year counts",
-  mod2.evidenceIsCurrent([{ role: "system", content: "LIVE WEB RESULTS: Python 3.15 released October 2026." }]) === true);
+  mod2.evidenceIsCurrent([{ role: "system", content: "LIVE WEB RESULTS: Python 3.15 released October " + year + "." }]) === true);
 ok("a block from an older year does not",
-  mod2.evidenceIsCurrent([{ role: "system", content: "LIVE WEB RESULTS: Python 3.13, October 2024." }]) === false);
+  mod2.evidenceIsCurrent([{ role: "system", content: "LIVE WEB RESULTS: Python 3.13, October " + (year - 2) + "." }]) === false);
 {
   const route = src.slice(src.indexOf('app.post("/v1/chat/completions"'), src.indexOf('app.post("/v1/chat/stream"'));
   ok("the non-stream lane runs the same grounding", /groundChat\(messages\)/.test(route));
