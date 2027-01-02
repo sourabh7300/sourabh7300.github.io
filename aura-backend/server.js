@@ -1327,11 +1327,30 @@ async function requireRole(req, res, roles) {
   if (owners.length && !owners.includes(u.uid)) { res.status(403).json({ error: "owner-only: this console answers to exactly one account" }); return null; }
   return u;
 }
+/* ---- lessons for the signed-in owner survive a restart (roadmap Phase 4, 2 Jan 2027) ----
+   Only the owner's own lessons are written to the owner's account document, as the
+   `lessons` field, and only while a valid owner token is on the request. The field is
+   deleted with the account by POST /v1/privacy/purge; /health keeps counts only. */
+function isOwnerReq(req) {
+  if (!req || !req.__uid) return false;
+  const makers = (process.env.MAKER_UIDS || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (makers.length) return makers.includes(req.__uid);
+  return req.__role === "maker" || req.__role === "ceo";
+}
+function lessonScope(req) { return isOwnerReq(req) ? String(req.__uid) : undefined; }
+async function hydrateOwnerLessons(req) {
+  if (!LESSONS || !isOwnerReq(req) || !fbDb) return;
+  try { await LESSONS.loadOwner(fbDb, String(req.__uid)); } catch (e) { dbg(e); }
+}
+function saveOwnerLessons(req) {
+  if (!LESSONS || !isOwnerReq(req) || !fbDb) return;
+  try { LESSONS.saveOwner(fbDb, String(req.__uid)); } catch (e) { dbg(e); }
+}
 /* attach identity (if any) early so the rate limiter can key on uid */
 app.use(async (req, res, next) => {
   if (req.path === "/health" || req.path === "/") return next();
   const u = await verifyUser(req).catch(() => null);
-  if (u) { req.__uid = u.uid; req.__role = u.role; }
+  if (u) { req.__uid = u.uid; req.__role = u.role; await hydrateOwnerLessons(req); }
   next();
 });
 
@@ -1826,20 +1845,21 @@ const RAG = require("./rag").createRag({
 app.use(SECURITY.createPrivacy({
   verify: (req) => verifyUser(req),
   inspect: async (u) => {
-    let userBlobBytes = 0, userUpdated = 0, ragFiles = 0, integrations = 0;
+    let userBlobBytes = 0, userUpdated = 0, ragFiles = 0, integrations = 0, lessons = 0;
     try {
       if (fbDb) {
         const d = await fbDb.collection("aura_users").doc(String(u.uid)).get();
-        if (d.exists) { const v = d.data() || {}; userBlobBytes = JSON.stringify(v.blob || {}).length; userUpdated = v.updated || 0; }
+        if (d.exists) { const v = d.data() || {}; userBlobBytes = JSON.stringify(v.blob || {}).length; userUpdated = v.updated || 0; lessons = Array.isArray(v.lessons) ? v.lessons.length : 0; }
       }
     } catch (e) { dbg(e); }
     try { ragFiles = (await RAG.list(String(u.uid)) || []).length; } catch (e) { dbg(e); }
     try { integrations = INTEGRATIONS.count("u:" + u.uid); } catch (e) { dbg(e); }
-    return { holds: { userBlobBytes: userBlobBytes, userUpdated: userUpdated, ragFiles: ragFiles, integrations: integrations } };
+    return { holds: { userBlobBytes: userBlobBytes, userUpdated: userUpdated, ragFiles: ragFiles, integrations: integrations, lessons: lessons } };
   },
   purge: async (u) => {
     const out = { account: false, documents: 0, integrations: 0 };
     try { if (fbDb) { await fbDb.collection("aura_users").doc(String(u.uid)).delete(); out.account = true; } } catch (e) { dbg(e); }
+    try { if (LESSONS) LESSONS.forget(String(u.uid)); } catch (e) { dbg(e); }
     try { out.documents = await RAG.removeAll(String(u.uid)); } catch (e) { dbg(e); }
     try { out.integrations = INTEGRATIONS.count("u:" + u.uid); INTEGRATIONS.wipe("u:" + u.uid); } catch (e) { dbg(e); }
     return out;
@@ -3918,7 +3938,7 @@ async function finalizeAnswer(messages, text, req) {
     const fixed = await rewriteAnswer(messages, t, req);
     if (fixed && !needsRewrite(q, fixed)) {
       /* the pair is the lesson: this question, the fault, the fix */
-      if (LESSONS) LESSONS.remember({ ask: q, bad: t, good: fixed });
+      if (LESSONS) { LESSONS.remember({ ask: q, bad: t, good: fixed }, lessonScope(req)); saveOwnerLessons(req); }
       t = fixed;
     }
   }
@@ -4334,10 +4354,11 @@ function withUserNotes(messages, notes) {
   if (!block) return messages;
   return messages.concat([{ role: "system", content: block }]);
 }
-/* the matching correction from this session, quoted; silent when there is none */
-function withLessons(messages, ask) {
+/* the matching correction from this session (or, for the owner, from an earlier run),
+   quoted; silent when there is none */
+function withLessons(messages, ask, scope) {
   try {
-    const text = LESSONS ? LESSONS.block(ask || lastUserMsg(messages)) : "";
+    const text = LESSONS ? LESSONS.block(ask || lastUserMsg(messages), scope) : "";
     if (!text) return messages;
     return messages.concat([{ role: "system", content: text }]);
   } catch (e) { return messages; }
@@ -5304,7 +5325,7 @@ app.post("/v1/chat/completions", async (req, res) => {
   messages = withProductFacts(injectFollowUp(messages));
   messages = withUserState(messages, body.user_state);
   messages = withUserNotes(messages, body.notes);
-  messages = withLessons(messages);
+  messages = withLessons(messages, undefined, lessonScope(req));
   messages = withPoliteRules(messages);
   /* the script the visitor typed in, appended last so every lane below obeys it */
   { const _sn = scriptNote(lastUserMsg(messages)); if (_sn) messages = messages.concat([{ role: "system", content: _sn }]); }
@@ -6634,7 +6655,7 @@ app.post("/v1/chat/stream", async (req, res) => {
   messages = withProductFacts(injectFollowUp(messages));
   messages = withUserState(messages, body.user_state);
   messages = withUserNotes(messages, body.notes);
-  messages = withLessons(messages);
+  messages = withLessons(messages, undefined, lessonScope(req));
   messages = withPoliteRules(messages);
   /* the visitor's own script, last thing the model reads (same rule as the proxy lane) */
   { const _sn = scriptNote(lastUserMsg(messages)); if (_sn) messages = messages.concat([{ role: "system", content: _sn }]); }
@@ -6880,7 +6901,7 @@ app.post("/v1/chat/stream", async (req, res) => {
   if (!delivered && droppedBad) {
     const fixed = await rewriteAnswer(messages, droppedBad, req);
     if (fixed && !needsRewrite(lastUserMsg(messages), fixed)) {
-      if (LESSONS) LESSONS.remember({ ask: lastUserMsg(messages), bad: droppedBad, good: fixed });
+      if (LESSONS) { LESSONS.remember({ ask: lastUserMsg(messages), bad: droppedBad, good: fixed }, lessonScope(req)); saveOwnerLessons(req); }
       send({ model: "rewrite" });
       send({ delta: fixed });
       delivered = true;

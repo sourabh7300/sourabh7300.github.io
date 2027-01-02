@@ -30,14 +30,14 @@ const PILLARS = Object.freeze([
   { what: "Open the same live session on a second device through the mesh relay", where: "server.js" },
   { what: "Keep working offline from the cached shell and local fallback", where: "sw.js" },
   { what: "Refuse a vendor identity leak and rewrite the answer in your script", where: "server.js" },
-  { what: "Learn from a corrected answer inside the session", where: "lessons.js" },
+  { what: "Learn from a corrected answer inside the session, and keep the owner's lessons across restarts", where: "lessons.js" },
   { what: "Ground time-sensitive answers in dated live sources", where: "freshness.js" }
 ].map(Object.freeze));
 
 /* the honest edge of the build, said plainly, so nobody has to find it by failing */
 const LIMITS = Object.freeze([
   "The model weights are rented, not owned: this build cannot retrain them.",
-  "Lessons live in memory only, for one process, for seven days.",
+  "Lessons live in memory for seven days; when the owner is signed in, they are also saved to the owner's account and deleted with it.",
   "A stalled or rate-limited provider can slow an answer; the lanes fall back, they do not multiply.",
   "Live figures are only as good as the source that answered; a missing source is said, not filled."
 ]);
